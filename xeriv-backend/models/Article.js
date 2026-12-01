@@ -7,6 +7,8 @@ const articleSchema = new mongoose.Schema({
         heading: { type: String },
         body: { type: String }
     }],
+    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    authorName: { type: String, default: 'XERIV AutoFactory' },
     createdAt: { type: Date, default: Date.now }
 });
 

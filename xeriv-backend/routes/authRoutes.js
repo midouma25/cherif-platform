@@ -6,7 +6,6 @@ const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// إنشاء حساب جديد (Register)
 router.post('/register', async (req, res) => {
     try {
         const { fullName, email, password, companyName } = req.body;
@@ -27,7 +26,10 @@ router.post('/register', async (req, res) => {
             fullName,
             email,
             password: hashedPassword,
-            companyName
+            companyName: companyName || '',
+            role: 'client',
+            isActive: true,
+            exp: 100
         });
 
         const token = jwt.sign(
@@ -36,24 +38,14 @@ router.post('/register', async (req, res) => {
             { expiresIn: '30d' }
         );
 
-        res.status(201).json({
-            success: true,
-            token,
-            user: {
-                id: user._id,
-                fullName: user.fullName,
-                email: user.email,
-                role: user.role,
-                companyName: user.companyName
-            }
-        });
+        const userSafe = await User.findById(user._id).select('-password');
+        res.status(201).json({ success: true, token, user: userSafe });
     } catch (error) {
         console.error('❌ Register Error:', error.message);
         res.status(500).json({ success: false, error: 'حدث خطأ أثناء إنشاء الحساب.' });
     }
 });
 
-// تسجيل الدخول (Login)
 router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
@@ -61,6 +53,10 @@ router.post('/login', async (req, res) => {
         const user = await User.findOne({ email });
         if (!user) {
             return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        if (user.isActive === false) {
+            return res.status(403).json({ success: false, error: 'تم تعليق هذا الحساب من قبل الإدارة.' });
         }
 
         const isMatch = await bcrypt.compare(password, user.password);
@@ -74,27 +70,20 @@ router.post('/login', async (req, res) => {
             { expiresIn: '30d' }
         );
 
-        res.json({
-            success: true,
-            token,
-            user: {
-                id: user._id,
-                fullName: user.fullName,
-                email: user.email,
-                role: user.role,
-                companyName: user.companyName
-            }
-        });
+        const userSafe = await User.findById(user._id).select('-password').populate('savedArticles');
+        res.json({ success: true, token, user: userSafe });
     } catch (error) {
         console.error('❌ Login Error:', error.message);
         res.status(500).json({ success: false, error: 'حدث خطأ أثناء تسجيل الدخول.' });
     }
 });
 
-// جلب بيانات المستخدم الحالي (Protected Route)
 router.get('/me', protect, async (req, res) => {
     try {
-        const user = await User.findById(req.user.id).select('-password');
+        const user = await User.findById(req.user.id).select('-password').populate('savedArticles');
+        if (!user || user.isActive === false) {
+            return res.status(403).json({ success: false, error: 'الحساب غير متاح أو تم تعليقه.' });
+        }
         res.json({ success: true, user });
     } catch (error) {
         res.status(500).json({ success: false, error: 'تعذر جلب بيانات الحساب.' });

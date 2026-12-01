@@ -18,4 +18,18 @@ const protect = (req, res, next) => {
     }
 };
 
-module.exports = { protect };
+const adminOrSuper = (req, res, next) => {
+    if (req.user && (req.user.role === 'admin' || req.user.role === 'superadmin')) {
+        return next();
+    }
+    return res.status(403).json({ success: false, error: 'صلاحيات مرفوضة: هذا القسم مخصص للناشرين والإدارة.' });
+};
+
+const superAdminOnly = (req, res, next) => {
+    if (req.user && req.user.role === 'superadmin') {
+        return next();
+    }
+    return res.status(403).json({ success: false, error: 'صلاحيات سيادية مطلوبة: مخصص للسوبر أدمن فقط.' });
+};
+
+module.exports = { protect, adminOrSuper, superAdminOnly };
