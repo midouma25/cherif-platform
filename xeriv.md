@@ -2,6 +2,7 @@
 
 ```text
 platformauto/
+    ├── extract_code.py
     ├── xeriv.md
 ├── XERIV/
     ├── README.md
@@ -33,12 +34,223 @@ platformauto/
             ├── Pulse.jsx
             ├── Systems.jsx
         ├── utils/
+├── models/
+├── xeriv-backend/
+    ├── .env
+    ├── package.json
+    ├── server.js
+    ├── middleware/
+        ├── authMiddleware.js
+    ├── models/
+        ├── Article.js
+        ├── User.js
+        ├── server.js
+    ├── routes/
+        ├── authRoutes.js
 ```
 
 
 ---
 
 # Source Code
+
+## `extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xeriv.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
 
 ## `xeriv.md`
 
@@ -335,6 +547,7 @@ if __name__ == "__main__":
     "preview": "vite preview"
   },
   "dependencies": {
+    "axios": "^1.21.1",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.77.0",
     "react": "^19.3.1",
@@ -830,54 +1043,87 @@ export default MainLayout;
 ## `XERIV\src\pages\ArticleDetails.jsx`
 
 ```javascript
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowRight, Clock, User, Share2, MonitorSmartphone, Zap, CheckCircle2, Hexagon } from 'lucide-react';
+import axios from 'axios';
+import { ArrowRight, Clock, User, Share2, MonitorSmartphone, Zap, CheckCircle2, Hexagon, Loader2 } from 'lucide-react';
 
 const ArticleDetails = () => {
   const { id } = useParams();
+  const [article, setArticle] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // تمرير الشاشة للأعلى عند فتح المقال
   useEffect(() => {
     window.scrollTo(0, 0);
+    const fetchArticle = async () => {
+      try {
+        const res = await axios.get(`http://localhost:5001/api/articles/${id}`);
+        if (res.data.success) {
+          setArticle(res.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching article:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticle();
   }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center pt-32 text-cyan-500">
+        <Loader2 size={48} className="animate-spin mb-4" />
+        <h2 className="heading-xeriv text-xl text-white">جاري تحميل المعرفة...</h2>
+      </div>
+    );
+  }
+
+  if (!article) {
+    return (
+      <div className="min-h-screen flex items-center justify-center pt-32">
+        <h2 className="heading-xeriv text-3xl text-rose-500">المقال غير موجود أو تم حذفه!</h2>
+      </div>
+    );
+  }
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+  };
 
   return (
     <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative">
-      
-      {/* إضاءة علوية خافتة */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-96 bg-indigo-900/10 rounded-full blur-[150px] pointer-events-none"></div>
 
       <div className="w-full max-w-4xl mx-auto relative z-10">
         
-        {/* ========================================= */}
-        {/* 1. ترويسة المقال (Article Header) */}
-        {/* ========================================= */}
+        {/* ترويسة المقال */}
         <div className="mb-12 space-y-6 border-b border-slate-800/80 pb-10">
           <Link to="/pulse" className="inline-flex items-center gap-2 text-slate-400 hover:text-cyan-400 transition-colors font-bold text-sm">
             <ArrowRight size={16} /> العودة لمرصد Pulse
           </Link>
           
           <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
-            <span className="uppercase tracking-wider text-indigo-400">هندسة النظم (Systems)</span>
+            <span className="uppercase tracking-wider text-indigo-400">هندسة النظم التقنية</span>
             <span>•</span>
-            <span className="flex items-center gap-1"><Clock size={14} /> 7 دقائق قراءة</span>
+            <span className="flex items-center gap-1"><Clock size={14} /> مقال دسم</span>
             <span>•</span>
-            <span>23 نوفمبر 2026</span>
+            <span>{formatDate(article.createdAt)}</span>
           </div>
 
-          <h1 className="heading-xeriv text-4xl md:text-5xl lg:text-6xl font-black text-white leading-tight">
-            كيف تبني نظام POS متكامل بـ Electron.js وتتجاوز مشكلة الاتصال بالإنترنت؟
+          <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
+            {article.articleTitle}
           </h1>
+          <p className="text-xl text-slate-400 font-medium leading-relaxed">
+            {article.articleExcerpt}
+          </p>
 
           <div className="flex items-center justify-between pt-6">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-cyan-900/40 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black">
-                MC
-              </div>
+              <div className="w-12 h-12 rounded-full bg-cyan-900/40 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black">MC</div>
               <div>
-                <p className="text-white font-bold text-sm">غربي محمد الشريف</p>
-                <p className="text-xs text-slate-400">كبير مهندسي النظم - XERIV</p>
+                <p className="text-white font-bold text-sm">مهندس الذكاء الاصطناعي</p>
+                <p className="text-xs text-slate-400">المحرر التقني - XERIV Pulse</p>
               </div>
             </div>
             <button className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 w-10 h-10 rounded-full flex items-center justify-center transition-colors">
@@ -886,89 +1132,56 @@ const ArticleDetails = () => {
           </div>
         </div>
 
-        {/* ========================================= */}
-        {/* 2. محتوى المقال (The Content) */}
-        {/* ========================================= */}
+        {/* محتوى المقال (الفصول) */}
         <div className="text-slate-300 text-lg leading-[2.2] space-y-8 font-medium">
-          <p>
-            في عصر الحوسبة السحابية، يرتكب الكثير من المبرمجين خطأً قاتلاً عند بناء أنظمة نقاط البيع (POS) للمحلات والشركات المتوسطة: يعتمدون 100% على الويب والاتصال المستمر بالإنترنت. ماذا يحدث عندما تنقطع الشبكة في متجر مزدحم؟ كارثة تشغيلية وتوقف للمبيعات.
-          </p>
-
-          <h2 className="heading-xeriv text-2xl font-black text-white mt-12 mb-6">الحل: معمارية Offline-First</h2>
-          <p>
-            المعمارية الصحيحة هي بناء نظام هجين باستخدام <strong className="text-cyan-400">Electron.js</strong> للواجهة، و <strong className="text-indigo-400">SQLite</strong> لقاعدة البيانات المحلية. هذا يضمن أن النظام يعمل بسرعة البرق (زمن استجابة 0.1 ثانية) دون الحاجة لأي اتصال بالإنترنت.
-          </p>
-
-          <div className="bg-[#0b1120] border border-slate-800 p-6 rounded-2xl my-8 font-mono text-sm text-emerald-400 overflow-x-auto shadow-inner" dir="ltr">
-            <code>
-              {`// مثال مبسط لإنشاء اتصال آمن بالقاعدة المحلية
-const sqlite3 = require('sqlite3').verbose();
-const db = new sqlite3.Database('./xeriv_pos.db', (err) => {
-  if (err) {
-    console.error('Database connection failed', err.message);
-  }
-  console.log('Connected to the local POS database.');
-});`}
-            </code>
-          </div>
-
-          <p>
-            بمجرد عودة الإنترنت، تقوم "خدمة مزامنة خلفية" (Background Sync Worker) بنقل كل البيانات والمبيعات المتراكمة إلى السيرفر السحابي المركزي بسلاسة تامة، مما يعطي الإدارة العليا تقارير لحظية عن المبيعات.
-          </p>
-
-          {/* ========================================= */}
-          {/* 3. الفخ التسويقي المركزي (The Conversion Hook) */}
-          {/* ========================================= */}
-          <div className="my-14 bg-gradient-to-r from-[#0b1120] to-[#071324] border border-cyan-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_40px_rgba(34,211,238,0.1)] relative overflow-hidden group">
-            <div className="absolute top-0 right-0 w-1 h-full bg-gradient-to-b from-cyan-400 to-blue-600"></div>
-            <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
-            
-            <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
-              <div className="w-20 h-20 shrink-0 bg-cyan-950/50 border border-cyan-500/30 rounded-2xl flex items-center justify-center text-cyan-400 shadow-inner">
-                <MonitorSmartphone size={40} strokeWidth={1.5} />
-              </div>
+          {article.sections.map((section, idx) => (
+            <div key={idx} className="mb-10">
+              <h2 className="heading-xeriv text-2xl font-black text-white mb-6 text-cyan-400">
+                {section.heading}
+              </h2>
+              <p className="whitespace-pre-line text-slate-300">
+                {section.body}
+              </p>
               
-              <div className="flex-1 text-center md:text-right space-y-3">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-cyan-400 bg-cyan-950/50 px-3 py-1 rounded-full mb-1">
-                  <Zap size={12} className="animate-pulse" /> حلول جاهزة للشركات
+              {/* الفخ التسويقي يظهر بعد الفصل الثاني كفاصل استراتيجي */}
+              {idx === 1 && (
+                <div className="my-14 bg-gradient-to-r from-[#0b1120] to-[#071324] border border-cyan-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_40px_rgba(34,211,238,0.1)] relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-1 h-full bg-gradient-to-b from-cyan-400 to-blue-600"></div>
+                  <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+                  <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+                    <div className="w-20 h-20 shrink-0 bg-cyan-950/50 border border-cyan-500/30 rounded-2xl flex items-center justify-center text-cyan-400 shadow-inner">
+                      <MonitorSmartphone size={40} strokeWidth={1.5} />
+                    </div>
+                    <div className="flex-1 text-center md:text-right space-y-3">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-cyan-400 bg-cyan-950/50 px-3 py-1 rounded-full mb-1">
+                        <Zap size={12} className="animate-pulse" /> حلول جاهزة للشركات
+                      </div>
+                      <h3 className="heading-xeriv text-2xl font-black text-white">لماذا تكتفي بالأدوات إذا كان يمكنك امتلاك النظام بالكامل؟</h3>
+                      <p className="text-sm text-slate-400 leading-relaxed max-w-lg">
+                        نحن في XERIV نبني أنظمة ERP و POS متكاملة باستخدام أحدث التقنيات لعام 2026. أنظمة مصممة للعمل تحت الضغط وتتضمن أقوى محركات الذكاء الاصطناعي.
+                      </p>
+                    </div>
+                    <div className="shrink-0 w-full md:w-auto">
+                      <Link to="/systems" className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(8,145,178,0.4)] hover:scale-105">
+                        استكشف أنظمة XERIV <ArrowRight size={18} className="rotate-180" />
+                      </Link>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="heading-xeriv text-2xl font-black text-white">هل تبحث عن نظام POS لا يتعطل أبداً؟</h3>
-                <p className="text-sm text-slate-400 leading-relaxed max-w-lg">
-                  لقد قمنا بهندسة نظام <strong>XERIV ERP & POS</strong> باستخدام هذه التقنيات الدقيقة. نظام مصمم للعمل تحت الضغط بلا إنترنت، مع تصميم زجاجي عصري وسرعة خرافية.
-                </p>
-                <div className="flex flex-wrap gap-4 pt-3 justify-center md:justify-start">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-300 font-bold"><CheckCircle2 size={14} className="text-emerald-400"/> يعمل بلا إنترنت</div>
-                  <div className="flex items-center gap-1.5 text-xs text-slate-300 font-bold"><CheckCircle2 size={14} className="text-emerald-400"/> لوحة تحكم سحابية</div>
-                </div>
-              </div>
-
-              <div className="shrink-0 w-full md:w-auto">
-                <Link to="/systems" className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(8,145,178,0.4)] hover:scale-105">
-                  اكتشف النظام الآن <ArrowRight size={18} className="rotate-180" />
-                </Link>
-              </div>
+              )}
             </div>
-          </div>
-          {/* نهاية الفخ التسويقي */}
-
-          <h2 className="heading-xeriv text-2xl font-black text-white mt-12 mb-6">الخلاصة للشركات التقنية</h2>
-          <p>
-            تجنب الاعتماد الأعمى على الكلاود (Cloud). المستخدم النهائي لا يهتم بنوع قاعدة البيانات التي تستخدمها، هو يهتم فقط بمرور العميل بسلاسة أمام شاشة الدفع. كمهندس، يجب أن تبني الأنظمة لتتحمل أسوأ ظروف التشغيل.
-          </p>
+          ))}
         </div>
 
-        {/* ========================================= */}
-        {/* 4. تذييل المقال (Article Footer) */}
-        {/* ========================================= */}
+        {/* تذييل المقال */}
         <div className="mt-16 pt-8 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-bold text-slate-400">التقنيات المذكورة:</span>
-            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">Electron.js</span>
-            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">SQLite</span>
+            <span className="text-sm font-bold text-slate-400">التصنيفات:</span>
+            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">XERIV Pulse 2026</span>
+            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">AI Ecosystem</span>
           </div>
-          
           <Link to="/auth" className="text-sm font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-2 transition-colors">
-            <Hexagon size={16} /> انضم لمجتمع XERIV
+            <Hexagon size={16} /> انضم لمركز القيادة الموحد
           </Link>
         </div>
 
@@ -1621,176 +1834,130 @@ export default LandingPage;
 ## `XERIV\src\pages\Pulse.jsx`
 
 ```javascript
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Clock, ArrowUpLeft, ChevronLeft, Zap, Sparkles, BookOpen } from 'lucide-react';
+import axios from 'axios';
+import { Activity, Clock, ArrowUpLeft, Zap, Sparkles, BookOpen, Loader2 } from 'lucide-react';
 
 const Pulse = () => {
-  // بيانات وهمية للمقالات (تمثل ما سيولده AutoFactory لاحقاً)
-  const articles = [
-    {
-      id: 1,
-      title: "كيف تبني نظام POS متكامل بـ Electron.js وتتجاوز مشكلة الاتصال بالإنترنت؟",
-      excerpt: "اكتشف المعمارية الصحيحة لبناء نظام إدارة نقاط بيع (Offline-First) باستخدام React و SQLite، ولماذا تعتبر هذه التقنية منقذة للشركات المتوسطة.",
-      category: "هندسة النظم (Systems)",
-      readTime: "7 دقائق",
-      date: "23 نوفمبر 2026",
-      isHot: true,
-    },
-    {
-      id: 2,
-      title: "أسرار التداول الكمي: كيف حللنا زلازل الأسعار (Z-Score) لبناء بوت Phoenix",
-      excerpt: "شرح تطبيقي لخوارزميات التداول المتقدمة، وكيف يمكن للذكاء الاصطناعي قراءة بيانات Binance بشكل أسرع من المحللين البشريين بألف مرة.",
-      category: "الذكاء المالي (FinTech)",
-      readTime: "12 دقيقة",
-      date: "20 نوفمبر 2026",
-      isHot: false,
-    },
-    {
-      id: 3,
-      title: "وداعاً للاشتراكات: كيف تبني AI Agent خاصاً بشركتك بـ 5 دولارات شهرياً",
-      excerpt: "دليل عملي لتجاوز منصات الذكاء الاصطناعي المكلفة، وبناء وكيل ذكي ومستقل لخدمة العملاء باستخدام Node.js ومفتوح المصدر.",
-      category: "الذكاء الاصطناعي (AI)",
-      readTime: "5 دقائق",
-      date: "15 نوفمبر 2026",
-      isHot: false,
-    },
-    {
-      id: 4,
-      title: "الدليل الشامل لأمان واجهات الـ APIs في 2026 (OWASP Top 10)",
-      excerpt: "لا تطلق مشروعك قبل قراءة هذا الدليل. الثغرات القاتلة التي تدمر تطبيقات الـ SaaS وكيف تغلقها كمهندس خبير.",
-      category: "الأمن السيبراني (Security)",
-      readTime: "9 دقائق",
-      date: "10 نوفمبر 2026",
-      isHot: false,
-    }
-  ];
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchArticles = async () => {
+      try {
+        const res = await axios.get('http://localhost:5001/api/articles/latest');
+        if (res.data.success) {
+          setArticles(res.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching articles:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticles();
+  }, []);
+
+  const formatDate = (dateString) => {
+    const options = { year: 'numeric', month: 'long', day: 'numeric' };
+    return new Date(dateString).toLocaleDateString('ar-EG', options);
+  };
 
   return (
     <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden">
-      
-      {/* إضاءات الخلفية (Pulse effect) */}
       <div className="absolute top-20 right-10 w-[400px] h-[400px] bg-indigo-900/10 rounded-full blur-[100px] pointer-events-none"></div>
       <div className="absolute top-1/2 left-0 w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
 
       <div className="w-full max-w-7xl mx-auto space-y-16 relative z-10">
         
-        {/* ========================================= */}
-        {/* الترويسة (Hero Section) */}
-        {/* ========================================= */}
+        {/* الترويسة */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-slate-800/80 pb-8">
           <div className="space-y-4 max-w-3xl">
             <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase text-indigo-400">
               <Activity size={14} className="animate-pulse" />
               <span>XERIV Pulse — The Radar</span>
             </div>
-            
             <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
               نبض <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">التكنولوجيا.</span>
             </h1>
-            
             <p className="text-slate-400 text-lg leading-relaxed">
               تحليلات هندسية، أدلة تطبيقية، وأسرار وادي السيليكون التقنية. هنا نكتب بشغف للمهندسين والمؤسسين الذين يرفضون السطحية.
             </p>
           </div>
-
           <div className="bg-[#0b1120] border border-slate-800 rounded-2xl p-5 flex flex-col justify-center shrink-0 w-full md:w-64">
             <span className="text-xs font-black text-slate-500 uppercase tracking-wider mb-2">النشرة البريدية</span>
             <p className="text-white font-bold text-sm mb-4">انضم لـ 500+ مطور يستقبلون شفراتنا الأسبوعية.</p>
             <Link to="/auth" className="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2.5 rounded-xl transition-colors flex justify-center items-center gap-2">
-              <Sparkles size={14} className="text-cyan-400" />
-              اشترك مجاناً
+              <Sparkles size={14} className="text-cyan-400" /> اشترك مجاناً
             </Link>
           </div>
         </div>
 
-        {/* ========================================= */}
-        {/* شبكة المقالات (Articles Grid) */}
-        {/* ========================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* المقال الرئيسي (Featured Article) - يأخذ مساحة أكبر */}
-          <div className="lg:col-span-8">
-            <Link to="/article/1" className="group block bg-[#0b1120] border border-slate-800 hover:border-indigo-500/40 rounded-3xl p-6 md:p-10 transition-all duration-300 h-full relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
-              
-              <div className="relative z-10 flex flex-col h-full justify-between gap-8">
-                <div className="flex justify-between items-start gap-4">
-                  <span className="inline-flex items-center gap-1.5 bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1.5 rounded-lg border border-indigo-500/30">
-                    <Zap size={14} className="text-amber-400" />
-                    مقال مميز (Hot)
-                  </span>
-                  <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
-                    <ArrowUpLeft size={18} />
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="flex items-center gap-4 text-xs font-bold text-slate-500">
-                    <span className="uppercase tracking-wider text-cyan-400">{articles[0].category}</span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1"><Clock size={12} /> {articles[0].readTime}</span>
-                    <span>•</span>
-                    <span>{articles[0].date}</span>
-                  </div>
-                  
-                  <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight group-hover:text-indigo-100 transition-colors">
-                    {articles[0].title}
-                  </h2>
-                  
-                  <p className="text-slate-400 text-base md:text-lg leading-relaxed">
-                    {articles[0].excerpt}
-                  </p>
-                </div>
-              </div>
-            </Link>
+        {/* شبكة المقالات */}
+        {loading ? (
+          <div className="flex justify-center items-center py-20 text-indigo-400">
+            <Loader2 size={40} className="animate-spin" />
           </div>
-
-          {/* باقي المقالات في قائمة جانبية */}
-          <div className="lg:col-span-4 flex flex-col gap-6">
-            <h3 className="text-sm font-black text-slate-400 tracking-widest uppercase mb-2 flex items-center gap-2">
-              <BookOpen size={16} className="text-cyan-400" />
-              أحدث الإصدارات
-            </h3>
-            
-            {articles.slice(1).map((article) => (
-              <Link 
-                key={article.id} 
-                to={`/article/${article.id}`} 
-                className="group block bg-[#0b1120] border border-slate-800/80 hover:border-slate-600 rounded-2xl p-5 transition-all hover:bg-slate-900/80"
-              >
-                <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500 mb-3">
-                  <span className="uppercase text-indigo-400">{article.category}</span>
-                  <span>•</span>
-                  <span className="flex items-center gap-1"><Clock size={12} /> {article.readTime}</span>
+        ) : articles.length === 0 ? (
+          <div className="text-center py-20 text-slate-500 font-bold text-xl">
+            لا توجد مقالات حالياً. استخدم AutoFactory لتوليد المقالات!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* المقال الرئيسي (الأحدث) */}
+            <div className="lg:col-span-8">
+              <Link to={`/article/${articles[0]._id}`} className="group block bg-[#0b1120] border border-slate-800 hover:border-indigo-500/40 rounded-3xl p-6 md:p-10 transition-all duration-300 h-full relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
+                <div className="relative z-10 flex flex-col h-full justify-between gap-8">
+                  <div className="flex justify-between items-start gap-4">
+                    <span className="inline-flex items-center gap-1.5 bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1.5 rounded-lg border border-indigo-500/30">
+                      <Zap size={14} className="text-amber-400" /> مقال مميز (أحدث إصدار)
+                    </span>
+                    <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
+                      <ArrowUpLeft size={18} />
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4 text-xs font-bold text-slate-500">
+                      <span className="uppercase tracking-wider text-cyan-400">XERIV Exclusive</span>
+                      <span>•</span>
+                      <span>{formatDate(articles[0].createdAt)}</span>
+                    </div>
+                    <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight group-hover:text-indigo-100 transition-colors">
+                      {articles[0].articleTitle}
+                    </h2>
+                    <p className="text-slate-400 text-base md:text-lg leading-relaxed">
+                      {articles[0].articleExcerpt}
+                    </p>
+                  </div>
                 </div>
-                
-                <h4 className="heading-xeriv text-lg font-bold text-slate-200 mb-2 group-hover:text-white transition-colors leading-snug">
-                  {article.title}
-                </h4>
-                
-                <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
-                  {article.excerpt}
-                </p>
               </Link>
-            ))}
+            </div>
+
+            {/* باقي المقالات القائمة الجانبية */}
+            <div className="lg:col-span-4 flex flex-col gap-6">
+              <h3 className="text-sm font-black text-slate-400 tracking-widest uppercase mb-2 flex items-center gap-2">
+                <BookOpen size={16} className="text-cyan-400" /> أرشيف المقالات
+              </h3>
+              {articles.slice(1).map((article) => (
+                <Link key={article._id} to={`/article/${article._id}`} className="group block bg-[#0b1120] border border-slate-800/80 hover:border-slate-600 rounded-2xl p-5 transition-all hover:bg-slate-900/80">
+                  <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500 mb-3">
+                    <span className="uppercase text-indigo-400">Tech & Auto</span>
+                    <span>•</span>
+                    <span>{formatDate(article.createdAt)}</span>
+                  </div>
+                  <h4 className="heading-xeriv text-lg font-bold text-slate-200 mb-2 group-hover:text-white transition-colors leading-snug">
+                    {article.articleTitle}
+                  </h4>
+                  <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
+                    {article.articleExcerpt}
+                  </p>
+                </Link>
+              ))}
+            </div>
           </div>
-
-        </div>
-
-        {/* ========================================= */}
-        {/* فخ التسويق المركزي (Central Lead Magnet) */}
-        {/* ========================================= */}
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-right mt-10">
-          <div>
-            <h3 className="heading-xeriv text-xl font-bold text-white mb-2">هل تريد أن نرسل لك المقالات الجديدة مباشرة؟</h3>
-            <p className="text-sm text-slate-400">لا تفوت أي تحديث تقني. اشترك في النشرة الخاصة بمهندسي وادي السيليكون العرب.</p>
-          </div>
-          <Link to="/auth" className="bg-white hover:bg-slate-200 text-slate-950 font-black py-3 px-6 rounded-xl transition-colors shrink-0">
-            اشترك في النشرة
-          </Link>
-        </div>
-
+        )}
       </div>
     </div>
   );
@@ -1962,6 +2129,366 @@ const Systems = () => {
 };
 
 export default Systems;
+```
+
+---
+
+## `xeriv-backend\package.json`
+
+```json
+{
+  "name": "xeriv-backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.21.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.1"
+  }
+}
+
+```
+
+---
+
+## `xeriv-backend\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const Article = require('./models/Article');
+const authRoutes = require('./routes/authRoutes');
+
+// التحقق الصارم من متغيرات البيئة قبل الإقلاع
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+    console.error('🚨 خطأ قاتل: تأكد من تعريف MONGO_URI و JWT_SECRET داخل ملف .env');
+    process.exit(1);
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// الاتصال بقاعدة البيانات
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+// مسارات المصادقة وبوابة العملاء
+app.use('/api/auth', authRoutes);
+
+// 1. مسار استقبال المقالات من AutoFactory
+app.post('/api/articles', async (req, res) => {
+    try {
+        const { articleTitle, articleExcerpt, sections } = req.body;
+        
+        if (!articleTitle) return res.status(400).json({ error: 'العنوان مطلوب' });
+
+        const newArticle = new Article({
+            articleTitle,
+            articleExcerpt: articleExcerpt || 'مقال تقني جديد من XERIV Pulse',
+            sections: sections || []
+        });
+
+        const savedArticle = await newArticle.save();
+        console.log(`📥 تم استلام وحفظ مقال جديد: ${articleTitle}`);
+        
+        res.status(201).json({ success: true, articleId: savedArticle._id });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المقال:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المقال' });
+    }
+});
+
+// 2. مسار جلب آخر المقالات لصفحة Pulse
+app.get('/api/articles/latest', async (req, res) => {
+    try {
+        const articles = await Article.find().sort({ createdAt: -1 }).limit(10);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقالات' });
+    }
+});
+
+// 3. مسار جلب مقال محدد بالـ ID لصفحة Article Details
+app.get('/api/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود' });
+        
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقال' });
+    }
+});
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Backend Server is running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\middleware\authMiddleware.js`
+
+```javascript
+const jwt = require('jsonwebtoken');
+
+const protect = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'غير مصرح بالدخول، التوكن مفقود.' });
+    }
+
+    const token = authHeader.split(' ')[1];
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+        next();
+    } catch (error) {
+        return res.status(401).json({ success: false, error: 'جلسة الدخول منتهية أو غير صالحة.' });
+    }
+};
+
+module.exports = { protect };
+```
+
+---
+
+## `xeriv-backend\models\Article.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const articleSchema = new mongoose.Schema({
+    articleTitle: { type: String, required: true },
+    articleExcerpt: { type: String, required: true },
+    sections: [{
+        heading: { type: String },
+        body: { type: String }
+    }],
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('Article', articleSchema);
+```
+
+---
+
+## `xeriv-backend\models\User.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const userSchema = new mongoose.Schema({
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: { type: String, required: true, minlength: 6 },
+    role: { type: String, enum: ['client', 'admin'], default: 'client' },
+    companyName: { type: String, default: '' },
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('User', userSchema);
+```
+
+---
+
+## `xeriv-backend\models\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const Article = require('./models/Article');
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// الاتصال بقاعدة البيانات
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+// 1. مسار استقبال المقالات من AutoFactory
+app.post('/api/articles', async (req, res) => {
+    try {
+        const { articleTitle, articleExcerpt, sections } = req.body;
+        
+        if (!articleTitle) return res.status(400).json({ error: 'العنوان مطلوب' });
+
+        const newArticle = new Article({
+            articleTitle,
+            articleExcerpt: articleExcerpt || 'مقال تقني جديد من XERIV Pulse',
+            sections: sections || []
+        });
+
+        const savedArticle = await newArticle.save();
+        console.log(`📥 تم استلام وحفظ مقال جديد: ${articleTitle}`);
+        
+        res.status(201).json({ success: true, articleId: savedArticle._id });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المقال:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المقال' });
+    }
+});
+
+// 2. مسار جلب آخر المقالات لصفحة Pulse
+app.get('/api/articles/latest', async (req, res) => {
+    try {
+        const articles = await Article.find().sort({ createdAt: -1 }).limit(10);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقالات' });
+    }
+});
+
+// 3. مسار جلب مقال محدد بالـ ID لصفحة Article Details
+app.get('/api/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود' });
+        
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقال' });
+    }
+});
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Backend Server is running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\routes\authRoutes.js`
+
+```javascript
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { protect } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+// إنشاء حساب جديد (Register)
+router.post('/register', async (req, res) => {
+    try {
+        const { fullName, email, password, companyName } = req.body;
+
+        if (!fullName || !email || !password) {
+            return res.status(400).json({ success: false, error: 'يرجى ملء جميع الحقول المطلوبة.' });
+        }
+
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({ success: false, error: 'هذا البريد الإلكتروني مسجل مسبقاً.' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const user = await User.create({
+            fullName,
+            email,
+            password: hashedPassword,
+            companyName
+        });
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        res.status(201).json({
+            success: true,
+            token,
+            user: {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                role: user.role,
+                companyName: user.companyName
+            }
+        });
+    } catch (error) {
+        console.error('❌ Register Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء إنشاء الحساب.' });
+    }
+});
+
+// تسجيل الدخول (Login)
+router.post('/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        res.json({
+            success: true,
+            token,
+            user: {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                role: user.role,
+                companyName: user.companyName
+            }
+        });
+    } catch (error) {
+        console.error('❌ Login Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء تسجيل الدخول.' });
+    }
+});
+
+// جلب بيانات المستخدم الحالي (Protected Route)
+router.get('/me', protect, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select('-password');
+        res.json({ success: true, user });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب بيانات الحساب.' });
+    }
+});
+
+module.exports = router;
 ```
 
 ---
