@@ -1,22 +1,24 @@
 const express = require('express');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Article = require('../models/Article');
 const System = require('../models/System');
+const AuditLog = require('../models/AuditLog');
 const { protect, superAdminOnly } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
-// قفل كامل: لا يدخل هنا إلا superadmin
 router.use(protect, superAdminOnly);
 
-// 1. إحصائيات الإمبراطورية الشاملة
+// 1. نظرة شاملة + سجل المراقبة
 router.get('/overview', async (req, res) => {
     try {
-        const [users, articles, systems] = await Promise.all([
+        const [users, articles, systems, auditLogs] = await Promise.all([
             User.find().select('-password').sort({ createdAt: -1 }),
-            Article.find().sort({ createdAt: -1 }),
-            System.find().sort({ createdAt: -1 })
+            Article.find().sort({ isFeatured: -1, createdAt: -1 }),
+            System.find().sort({ createdAt: -1 }),
+            AuditLog.find().sort({ createdAt: -1 }).limit(30)
         ]);
 
         const totalLicenses = users.reduce((acc, u) => acc + (u.licenses?.length || 0), 0);
@@ -33,14 +35,43 @@ router.get('/overview', async (req, res) => {
             },
             users,
             articles,
-            systems
+            systems,
+            auditLogs
         });
     } catch (error) {
         res.status(500).json({ success: false, error: 'فشل جلب بيانات القيادة المركزية.' });
     }
 });
 
-// 2. تغيير رتبة أي حساب (client / admin / superadmin)
+// 2. تثبيت أو إلغاء تثبيت مقال في واجهة Pulse
+router.patch('/articles/:id/feature', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+
+        const nextState = !article.isFeatured;
+        if (nextState) {
+            // إلغاء التثبيت عن المقالات الأخرى ليتصدر هذا المقال الواجهة
+            await Article.updateMany({}, { isFeatured: false });
+        }
+        article.isFeatured = nextState;
+        await article.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: nextState ? 'تثبيت مقال في الصدارة' : 'إلغاء تثبيت مقال',
+            target: article.articleTitle
+        });
+
+        res.json({ success: true, isFeatured: article.isFeatured });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل تحديث حالة التثبيت.' });
+    }
+});
+
+// 3. تغيير رتبة أي حساب
 router.patch('/users/:id/role', async (req, res) => {
     try {
         const { role } = req.body;
@@ -57,13 +88,55 @@ router.patch('/users/:id/role', async (req, res) => {
             { returnDocument: 'after' }
         ).select('-password');
 
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: `تغيير رتبة إلى ${role}`,
+            target: updated.email
+        });
+
         res.json({ success: true, user: updated });
     } catch (error) {
         res.status(500).json({ success: false, error: 'فشل تحديث الرتبة.' });
     }
 });
 
-// 3. تجميد أو تفعيل أي حساب
+// 4. تعديل بيانات حساب (EXP / الشركة / إعادة تعيين كلمة المرور)
+router.patch('/users/:id/manage', async (req, res) => {
+    try {
+        const { exp, companyName, newPassword } = req.body;
+        const targetUser = await User.findById(req.params.id);
+        if (!targetUser) return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+
+        if (exp !== undefined && !isNaN(Number(exp))) {
+            targetUser.exp = Number(exp);
+        }
+        if (companyName !== undefined) {
+            targetUser.companyName = companyName;
+        }
+        if (newPassword && newPassword.trim().length >= 6) {
+            const salt = await bcrypt.genSalt(10);
+            targetUser.password = await bcrypt.hash(newPassword.trim(), salt);
+        }
+
+        await targetUser.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: 'تعديل سيادي لبيانات حساب',
+            target: targetUser.email
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر تحديث بيانات المستخدم.' });
+    }
+});
+
+// 5. تجميد أو تفعيل حساب
 router.patch('/users/:id/status', async (req, res) => {
     try {
         if (req.params.id === req.user.id) {
@@ -76,26 +149,44 @@ router.patch('/users/:id/status', async (req, res) => {
         user.isActive = !user.isActive;
         await user.save();
 
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: user.isActive ? 'إعادة تفعيل حساب' : 'تجميد حساب',
+            target: user.email
+        });
+
         res.json({ success: true, isActive: user.isActive });
     } catch (error) {
         res.status(500).json({ success: false, error: 'فشل تغيير حالة الحساب.' });
     }
 });
 
-// 4. حذف أي حساب نهائياً
+// 6. حذف حساب نهائياً
 router.delete('/users/:id', async (req, res) => {
     try {
         if (req.params.id === req.user.id) {
             return res.status(400).json({ success: false, error: 'لا يمكنك حذف حسابك السيادي.' });
         }
+        const target = await User.findById(req.params.id);
         await User.findByIdAndDelete(req.params.id);
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: 'حذف حساب نهائياً',
+            target: target?.email || req.params.id
+        });
+
         res.json({ success: true });
     } catch (error) {
         res.status(500).json({ success: false, error: 'فشل حذف الحساب.' });
     }
 });
 
-// 5. إصدار ترخيص B2B لأي مستخدم
+// 7. إصدار ترخيص B2B لأي مستخدم
 router.post('/users/:id/licenses', async (req, res) => {
     try {
         const { systemName } = req.body;
@@ -111,9 +202,40 @@ router.post('/users/:id/licenses', async (req, res) => {
         user.exp += 500;
         await user.save();
 
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: `إصدار ترخيص (${systemName})`,
+            target: user.email
+        });
+
         res.json({ success: true, licenseKey });
     } catch (error) {
         res.status(500).json({ success: false, error: 'فشل إصدار الترخيص.' });
+    }
+});
+
+// 8. سحب وإلغاء ترخيص محدد من مستخدم
+router.delete('/users/:userId/licenses/:licenseId', async (req, res) => {
+    try {
+        const user = await User.findById(req.params.userId);
+        if (!user) return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+
+        user.licenses = user.licenses.filter(l => l._id.toString() !== req.params.licenseId);
+        await user.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: 'سحب ترخيص برمجي',
+            target: user.email
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل سحب الترخيص.' });
     }
 });
 

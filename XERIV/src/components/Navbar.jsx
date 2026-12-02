@@ -26,7 +26,7 @@ const Navbar = () => {
   };
 
   const getRoleBadge = () => {
-    if (user.role === 'superadmin') {
+    if (user?.role === 'superadmin') {
       return {
         to: '/super-admin',
         label: 'القيادة السيادية',
@@ -34,7 +34,7 @@ const Navbar = () => {
         style: 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
       };
     }
-    if (user.role === 'admin') {
+    if (user?.role === 'admin') {
       return {
         to: '/studio',
         label: 'استوديو الأدمن',
@@ -42,9 +42,12 @@ const Navbar = () => {
         style: 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/25'
       };
     }
+
+    const safeName = (user?.fullName || user?.email?.split('@')[0] || 'العميل').trim().split(' ')[0];
+
     return {
       to: '/dashboard',
-      label: user.fullName.split(' ')[0],
+      label: safeName,
       icon: <LayoutDashboard size={15} />,
       style: 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/20'
     };

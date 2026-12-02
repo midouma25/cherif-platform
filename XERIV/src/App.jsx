@@ -1,7 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
-import { ProtectedRoute, AdminRoute } from './components/RouteGuards';
+import { ProtectedRoute, AdminRoute, SuperAdminRoute } from './components/RouteGuards';
 import MainLayout from './layouts/MainLayout';
 import LandingPage from './pages/LandingPage';
 import Systems from './pages/Systems';
@@ -9,7 +9,8 @@ import Pulse from './pages/Pulse';
 import ArticleDetails from './pages/ArticleDetails';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
-import AdminDashboard from './pages/AdminDashboard';
+import AdminStudio from './pages/AdminStudio';
+import SuperAdminDashboard from './pages/SuperAdminDashboard';
 
 const App = () => {
   return (
@@ -35,11 +36,19 @@ const App = () => {
                 }
               />
               <Route
-                path="/admin"
+                path="/studio"
                 element={
                   <AdminRoute>
-                    <AdminDashboard />
+                    <AdminStudio />
                   </AdminRoute>
+                }
+              />
+              <Route
+                path="/super-admin"
+                element={
+                  <SuperAdminRoute>
+                    <SuperAdminDashboard />
+                  </SuperAdminRoute>
                 }
               />
             </Routes>

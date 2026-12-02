@@ -73,12 +73,23 @@ const ArticleDetails = () => {
             {article.articleExcerpt}
           </p>
 
-          <div className="flex items-center justify-between pt-6">
+
+
+
+<div className="flex items-center justify-between pt-6">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-cyan-900/40 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black">MC</div>
+              <div className="w-12 h-12 rounded-full bg-cyan-900/40 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black uppercase">
+                {(article.authorName || 'XA').slice(0, 2)}
+              </div>
               <div>
-                <p className="text-white font-bold text-sm">مهندس الذكاء الاصطناعي</p>
-                <p className="text-xs text-slate-400">المحرر التقني - XERIV Pulse</p>
+                <p className="text-white font-bold text-sm">
+                  {article.authorName || 'XERIV AutoFactory'}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {article.authorName && article.authorName !== 'XERIV AutoFactory'
+                    ? 'مهندس نظم ومؤلف معتمد - XERIV Pulse'
+                    : 'محرك النشر الآلي - XERIV Pulse'}
+                </p>
               </div>
             </div>
             <button className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 w-10 h-10 rounded-full flex items-center justify-center transition-colors">
@@ -86,6 +97,9 @@ const ArticleDetails = () => {
             </button>
           </div>
         </div>
+
+
+
 
         {/* محتوى المقال (الفصول) */}
         <div className="text-slate-300 text-lg leading-[2.2] space-y-8 font-medium">
