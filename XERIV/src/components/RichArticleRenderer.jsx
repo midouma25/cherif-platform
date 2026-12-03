@@ -4,7 +4,8 @@ import { ExternalLink, Copy, Check, Lightbulb, Sparkles, Terminal } from 'lucide
 function getCleanDomain(url) {
   try {
     const normalized = url.startsWith('http') ? url : `https://${url}`;
-    return new URL(normalized).hostname.replace(/^www\./, '');
+    const parts = new URL(normalized).hostname.replace(/^www\./, '').split('.');
+    return parts.length > 2 ? parts.slice(-2).join('.') : parts.join('.');
   } catch {
     return '';
   }
