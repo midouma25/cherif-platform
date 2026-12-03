@@ -3,16 +3,25 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   Crown, Users, FileText, Terminal, LogOut, Hexagon,
   Trash2, PlusCircle, ExternalLink, Loader2, Ban, CheckCircle,
-  PenTool, LayoutDashboard, Star, Edit3, ShieldCheck, Sliders, X, Save, UserCheck
+  PenTool, LayoutDashboard, Star, Edit3, ShieldCheck, Sliders, X, Save, UserCheck,
+  Eye, EyeOff, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import SectionContentEditor from '../components/SectionContentEditor';
+import RichArticleRenderer from '../components/RichArticleRenderer';
 
 const SuperAdminDashboard = () => {
   const { user, logout, authAxios } = useAuth();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('users');
-  const [stats, setStats] = useState({ totalUsers: 0, adminsCount: 0, totalArticles: 0, totalSystems: 0, totalLicenses: 0 });
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    adminsCount: 0,
+    totalArticles: 0,
+    totalSystems: 0,
+    totalLicenses: 0
+  });
   const [usersList, setUsersList] = useState([]);
   const [articlesList, setArticlesList] = useState([]);
   const [systemsList, setSystemsList] = useState([]);
@@ -22,10 +31,15 @@ const SuperAdminDashboard = () => {
 
   // نافذة الإنشاء / التعديل الشامل لأي مقال
   const [articleModal, setArticleModal] = useState(null);
+  const [modalPreviewMode, setModalPreviewMode] = useState(false);
 
   // نافذة إدارة مستخدم
   const [managingUser, setManagingUser] = useState(null);
-  const [userManageForm, setUserManageForm] = useState({ exp: 100, companyName: '', newPassword: '' });
+  const [userManageForm, setUserManageForm] = useState({
+    exp: 100,
+    companyName: '',
+    newPassword: ''
+  });
 
   const fetchAllPlatformData = async () => {
     setLoading(true);
@@ -50,6 +64,7 @@ const SuperAdminDashboard = () => {
   }, []);
 
   const openCreateSovereignArticle = () => {
+    setModalPreviewMode(false);
     setArticleModal({
       _id: null,
       articleTitle: '',
@@ -63,17 +78,41 @@ const SuperAdminDashboard = () => {
   };
 
   const openEditSovereignArticle = (art) => {
+    setModalPreviewMode(false);
     setArticleModal({
       ...art,
+      category: art.category || 'هندسة النظم التقنية',
+      status: art.status || 'published',
       tags: Array.isArray(art.tags) ? art.tags.join(', ') : (art.tags || ''),
       authorId: art.author?._id || art.author || 'autofactory',
-      sections: art.sections && art.sections.length > 0
-        ? art.sections
-        : [{ heading: '', body: '', codeSnippet: '', callout: '' }]
+      sections:
+        art.sections && art.sections.length > 0
+          ? art.sections
+          : [{ heading: '', body: '', codeSnippet: '', callout: '' }]
     });
   };
 
-const handleSaveGlobalArticle = async (e) => {
+  const updateModalSection = (index, field, value) => {
+    setArticleModal((prev) => {
+      if (!prev) return prev;
+      const updated = [...prev.sections];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, sections: updated };
+    });
+  };
+
+  const moveModalSection = (index, direction) => {
+    setArticleModal((prev) => {
+      if (!prev) return prev;
+      const target = index + direction;
+      if (target < 0 || target >= prev.sections.length) return prev;
+      const updated = [...prev.sections];
+      [updated[index], updated[target]] = [updated[target], updated[index]];
+      return { ...prev, sections: updated };
+    });
+  };
+
+  const handleSaveGlobalArticle = async (e) => {
     e.preventDefault();
     try {
       const payload = {
@@ -99,12 +138,12 @@ const handleSaveGlobalArticle = async (e) => {
         alert('🚀 تم نشر المقال السيادي وإسناده بنجاح!');
       }
       setArticleModal(null);
+      setModalPreviewMode(false);
       await fetchAllPlatformData();
     } catch (err) {
       alert(err.response?.data?.error || 'فشل حفظ المقال');
     }
   };
-
 
   const handleRoleChange = async (userId, newRole) => {
     try {
@@ -136,7 +175,9 @@ const handleSaveGlobalArticle = async (e) => {
 
   const handleGrantLicense = async (userId) => {
     try {
-      const res = await authAxios.post(`/superadmin/users/${userId}/licenses`, { systemName: selectedSystem });
+      const res = await authAxios.post(`/superadmin/users/${userId}/licenses`, {
+        systemName: selectedSystem
+      });
       if (res.data.success) {
         alert(`✅ تم إصدار الترخيص: ${res.data.licenseKey}`);
         fetchAllPlatformData();
@@ -247,7 +288,9 @@ const handleSaveGlobalArticle = async (e) => {
           <button
             onClick={() => setActiveTab('users')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'users' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+              activeTab === 'users'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
             }`}
           >
             <Users size={18} /> الحسابات والتراخيص ({usersList.length})
@@ -256,7 +299,9 @@ const handleSaveGlobalArticle = async (e) => {
           <button
             onClick={() => setActiveTab('articles')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'articles' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+              activeTab === 'articles'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
             }`}
           >
             <FileText size={18} /> كل المقالات والإسناد ({articlesList.length})
@@ -265,7 +310,9 @@ const handleSaveGlobalArticle = async (e) => {
           <button
             onClick={() => setActiveTab('systems')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'systems' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+              activeTab === 'systems'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
             }`}
           >
             <Terminal size={18} /> كل برامج Systems ({systemsList.length})
@@ -274,17 +321,25 @@ const handleSaveGlobalArticle = async (e) => {
           <button
             onClick={() => setActiveTab('audit')}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'audit' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+              activeTab === 'audit'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
             }`}
           >
             <ShieldCheck size={18} /> سجل المراقبة الأمني ({auditLogs.length})
           </button>
 
           <div className="pt-4 mt-4 border-t border-slate-800/80 space-y-2">
-            <Link to="/studio" className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-indigo-400 hover:bg-indigo-500/10">
+            <Link
+              to="/studio"
+              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-indigo-400 hover:bg-indigo-500/10"
+            >
               <PenTool size={16} /> الدخول لاستوديو النشر
             </Link>
-            <Link to="/dashboard" className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-cyan-400 hover:bg-cyan-500/10">
+            <Link
+              to="/dashboard"
+              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-cyan-400 hover:bg-cyan-500/10"
+            >
               <LayoutDashboard size={16} /> معاينة واجهة العميل
             </Link>
           </div>
@@ -304,8 +359,12 @@ const handleSaveGlobalArticle = async (e) => {
         <div className="max-w-7xl mx-auto space-y-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
             <div>
-              <h1 className="heading-xeriv text-3xl font-black text-white">غرفة القيادة السيادية (Super Admin)</h1>
-              <p className="text-sm text-slate-400 mt-1">تحكم مطلق في الحسابات، الرتب، التراخيص، وإسناد المقالات لأي مستخدم.</p>
+              <h1 className="heading-xeriv text-3xl font-black text-white">
+                غرفة القيادة السيادية (Super Admin)
+              </h1>
+              <p className="text-sm text-slate-400 mt-1">
+                تحكم مطلق في الحسابات، الرتب، التراخيص، وإسناد المقالات لأي مستخدم.
+              </p>
             </div>
 
             <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 p-2 rounded-xl">
@@ -319,7 +378,9 @@ const handleSaveGlobalArticle = async (e) => {
                 <option value="Phoenix Algorithmic Bot">Phoenix Algorithmic Bot</option>
                 <option value="Vision & DSP Engines">Vision & DSP Engines</option>
                 {systemsList.map((s) => (
-                  <option key={s._id} value={s.title}>{s.title}</option>
+                  <option key={s._id} value={s.title}>
+                    {s.title}
+                  </option>
                 ))}
               </select>
             </div>
@@ -349,7 +410,9 @@ const handleSaveGlobalArticle = async (e) => {
           </div>
 
           {loading ? (
-            <div className="flex justify-center py-20 text-amber-400"><Loader2 size={40} className="animate-spin" /></div>
+            <div className="flex justify-center py-20 text-amber-400">
+              <Loader2 size={40} className="animate-spin" />
+            </div>
           ) : activeTab === 'users' ? (
             <div className="bg-[#0b1120] border border-slate-800 rounded-3xl overflow-hidden">
               <div className="overflow-x-auto">
@@ -386,9 +449,13 @@ const handleSaveGlobalArticle = async (e) => {
                         <td className="py-4 px-5 font-mono text-xs text-amber-400">{u.exp || 100}</td>
                         <td className="py-4 px-5">
                           {u.isActive !== false ? (
-                            <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1"><CheckCircle size={13} /> نشط</span>
+                            <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
+                              <CheckCircle size={13} /> نشط
+                            </span>
                           ) : (
-                            <span className="text-[11px] font-bold text-rose-400 flex items-center gap-1"><Ban size={13} /> مجمد</span>
+                            <span className="text-[11px] font-bold text-rose-400 flex items-center gap-1">
+                              <Ban size={13} /> مجمد
+                            </span>
                           )}
                         </td>
                         <td className="py-4 px-5 font-mono text-xs">{u.licenses?.length || 0}</td>
@@ -431,7 +498,9 @@ const handleSaveGlobalArticle = async (e) => {
           ) : activeTab === 'articles' ? (
             <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-                <h2 className="heading-xeriv text-lg font-black text-white">إدارة مقالات Pulse وإسناد الحسابات</h2>
+                <h2 className="heading-xeriv text-lg font-black text-white">
+                  إدارة مقالات Pulse وإسناد الحسابات
+                </h2>
                 <button
                   onClick={openCreateSovereignArticle}
                   className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 w-fit shadow-lg"
@@ -441,7 +510,10 @@ const handleSaveGlobalArticle = async (e) => {
               </div>
 
               {articlesList.map((art) => (
-                <div key={art._id} className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div
+                  key={art._id}
+                  className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       {art.isFeatured && (
@@ -476,10 +548,16 @@ const handleSaveGlobalArticle = async (e) => {
                     >
                       <Edit3 size={13} /> تعديل وإسناد
                     </button>
-                    <Link to={`/article/${art._id}`} className="p-2 bg-slate-800 hover:bg-cyan-600 rounded-lg text-slate-300 hover:text-white">
+                    <Link
+                      to={`/article/${art._id}`}
+                      className="p-2 bg-slate-800 hover:bg-cyan-600 rounded-lg text-slate-300 hover:text-white"
+                    >
                       <ExternalLink size={14} />
                     </Link>
-                    <button onClick={() => handleDeleteArticle(art._id)} className="p-2 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white">
+                    <button
+                      onClick={() => handleDeleteArticle(art._id)}
+                      className="p-2 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white"
+                    >
                       <Trash2 size={14} />
                     </button>
                   </div>
@@ -492,12 +570,21 @@ const handleSaveGlobalArticle = async (e) => {
                 <p className="text-sm text-slate-500">لا توجد برامج مضافة ديناميكياً بعد.</p>
               ) : (
                 systemsList.map((sys) => (
-                  <div key={sys._id} className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex items-center justify-between gap-4">
+                  <div
+                    key={sys._id}
+                    className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex items-center justify-between gap-4"
+                  >
                     <div>
                       <h3 className="font-bold text-white text-sm">{sys.title}</h3>
-                      <p className="text-xs text-slate-400 mt-1">المطور: <span className="text-cyan-400 font-mono">{sys.authorName}</span> • {sys.category}</p>
+                      <p className="text-xs text-slate-400 mt-1">
+                        المطور: <span className="text-cyan-400 font-mono">{sys.authorName}</span> •{' '}
+                        {sys.category}
+                      </p>
                     </div>
-                    <button onClick={() => handleDeleteSystem(sys._id)} className="p-2 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white">
+                    <button
+                      onClick={() => handleDeleteSystem(sys._id)}
+                      className="p-2 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white"
+                    >
                       <Trash2 size={15} />
                     </button>
                   </div>
@@ -506,16 +593,27 @@ const handleSaveGlobalArticle = async (e) => {
             </div>
           ) : (
             <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-3">
-              <h2 className="heading-xeriv text-lg font-black text-white mb-4">سجل العمليات الحية (Security Audit Log)</h2>
+              <h2 className="heading-xeriv text-lg font-black text-white mb-4">
+                سجل العمليات الحية (Security Audit Log)
+              </h2>
               {auditLogs.map((log) => (
-                <div key={log._id} className="bg-slate-900/60 border border-slate-800/80 p-3.5 rounded-xl flex items-center justify-between text-xs">
+                <div
+                  key={log._id}
+                  className="bg-slate-900/60 border border-slate-800/80 p-3.5 rounded-xl flex items-center justify-between text-xs"
+                >
                   <div className="flex items-center gap-3 flex-wrap">
-                    <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono uppercase">{log.actorRole}</span>
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono uppercase">
+                      {log.actorRole}
+                    </span>
                     <span className="font-bold text-white">{log.actorName}</span>
-                    <span className="text-slate-400">قام بـ: <strong className="text-cyan-300">{log.action}</strong></span>
+                    <span className="text-slate-400">
+                      قام بـ: <strong className="text-cyan-300">{log.action}</strong>
+                    </span>
                     <span className="text-slate-300 font-mono">({log.target})</span>
                   </div>
-                  <span className="text-slate-500 font-mono">{new Date(log.createdAt).toLocaleString('ar-EG')}</span>
+                  <span className="text-slate-500 font-mono">
+                    {new Date(log.createdAt).toLocaleString('ar-EG')}
+                  </span>
                 </div>
               ))}
             </div>
@@ -523,124 +621,242 @@ const handleSaveGlobalArticle = async (e) => {
         </div>
       </main>
 
-      {/* نافذة الإنشاء / التعديل السيادي للمقال + إسناد الحساب */}
+      {/* نافذة الإنشاء / التعديل السيادي للمقال + المحرر المرئي + المعاينة الحية */}
       {articleModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[200] flex items-center justify-center p-6">
-          <form onSubmit={handleSaveGlobalArticle} className="bg-[#0b1120] border border-slate-700 rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 sm:p-6">
+          <form
+            onSubmit={handleSaveGlobalArticle}
+            className="bg-[#0b1120] border border-slate-700 rounded-3xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 custom-scrollbar"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4 sticky top-0 bg-[#0b1120] z-20">
               <h3 className="heading-xeriv text-xl font-black text-white">
                 {articleModal._id ? 'تعديل سيادي للمقال' : 'إنشاء مقال سيادي جديد'}
               </h3>
-              <button type="button" onClick={() => setArticleModal(null)} className="text-slate-400 hover:text-white"><X size={20} /></button>
-            </div>
-
-            {/* شريط إسناد المقال إلى حساب */}
-{/* شريط إسناد المقال إلى حساب */}
-            <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 space-y-2">
-              <label className="text-xs font-black text-amber-300 flex items-center gap-2">
-                <UserCheck size={16} /> إسناد المقال إلى حساب (صاحب المقال المعروض في المنصة):
-              </label>
-              <select
-                value={articleModal.authorId || 'autofactory'}
-                onChange={(e) => setArticleModal({ ...articleModal, authorId: e.target.value })}
-                className="w-full bg-slate-950 border border-amber-500/40 rounded-xl p-3 text-xs font-bold text-white outline-none focus:border-amber-400"
-              >
-                <option value="autofactory">
-                  🤖 XERIV AutoFactory (النظام الآلي)
-                </option>
-{usersList.map((u) => {
-  const displayName = u.fullName || u.name || u.username || u.email;
-  return (
-    <option key={u._id} value={u._id}>
-      {u._id === (user?._id || user?.id) ? '👑 ' : ''}
-      {displayName} ({u.email}) — [{getRoleLabel(u.role)}]
-    </option>
-  );
-})}
-              </select>
-            </div>
-
-            <input
-              type="text"
-              required
-              placeholder="عنوان المقال الرئيسي"
-              value={articleModal.articleTitle}
-              onChange={(e) => setArticleModal({ ...articleModal, articleTitle: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white font-bold"
-            />
-            <textarea
-              rows={2}
-              required
-              placeholder="مقتطف المقال..."
-              value={articleModal.articleExcerpt}
-              onChange={(e) => setArticleModal({ ...articleModal, articleExcerpt: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white"
-            />
-
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs font-bold text-slate-400">فصول المقال ({articleModal.sections.length})</span>
-              <button
-                type="button"
-                onClick={() =>
-                  setArticleModal({
-                    ...articleModal,
-                    sections: [...articleModal.sections, { heading: '', body: '', codeSnippet: '', callout: '' }]
-                  })
-                }
-                className="text-xs font-bold text-cyan-400 hover:underline flex items-center gap-1"
-              >
-                <PlusCircle size={14} /> إضافة فصل
-              </button>
-            </div>
-
-            {(articleModal.sections || []).map((sec, idx) => (
-              <div key={idx} className="bg-slate-900 p-4 rounded-2xl space-y-2 border border-slate-800">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono text-slate-500">Section #{idx + 1}</span>
-                  {articleModal.sections.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setArticleModal({
-                          ...articleModal,
-                          sections: articleModal.sections.filter((_, i) => i !== idx)
-                        })
-                      }
-                      className="text-rose-400 hover:text-rose-300 text-xs"
-                    >
-                      حذف الفصل
-                    </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setModalPreviewMode(!modalPreviewMode)}
+                  className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-400 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  {modalPreviewMode ? (
+                    <>
+                      <EyeOff size={15} /> العودة للمحرر
+                    </>
+                  ) : (
+                    <>
+                      <Eye size={15} /> معاينة حية
+                    </>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArticleModal(null);
+                    setModalPreviewMode(false);
+                  }}
+                  className="text-slate-400 hover:text-white p-1"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+
+            {modalPreviewMode ? (
+              <div className="bg-[#070d19] border border-cyan-500/30 rounded-2xl p-6 sm:p-8 space-y-6">
+                <div className="flex items-center gap-3 text-xs font-bold text-indigo-400">
+                  <span>{articleModal.category}</span>
+                  <span>•</span>
+                  <span className="uppercase">
+                    {articleModal.status === 'draft' ? 'مسودة' : 'منشور'}
+                  </span>
                 </div>
+                <h2 className="heading-xeriv text-2xl sm:text-3xl font-black text-white">
+                  {articleModal.articleTitle || 'عنوان المقال سيظهر هنا...'}
+                </h2>
+                <p className="text-slate-400 text-sm sm:text-base border-b border-slate-800 pb-5">
+                  {articleModal.articleExcerpt || 'مقتطف المقال...'}
+                </p>
+                <div className="space-y-8">
+                  {(articleModal.sections || []).map((sec, idx) => (
+                    <div key={idx} className="space-y-4">
+                      <h4 className="heading-xeriv text-lg sm:text-xl font-black text-cyan-400">
+                        {sec.heading || `الفصل ${idx + 1}`}
+                      </h4>
+                      <RichArticleRenderer section={sec} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* شريط إسناد المقال إلى حساب */}
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 space-y-2">
+                  <label className="text-xs font-black text-amber-300 flex items-center gap-2">
+                    <UserCheck size={16} /> إسناد المقال إلى حساب (صاحب المقال المعروض في المنصة):
+                  </label>
+                  <select
+                    value={articleModal.authorId || 'autofactory'}
+                    onChange={(e) =>
+                      setArticleModal({ ...articleModal, authorId: e.target.value })
+                    }
+                    className="w-full bg-slate-950 border border-amber-500/40 rounded-xl p-3 text-xs font-bold text-white outline-none focus:border-amber-400"
+                  >
+                    <option value="autofactory">🤖 XERIV AutoFactory (النظام الآلي)</option>
+                    {usersList.map((u) => {
+                      const displayName = u.fullName || u.name || u.username || u.email;
+                      return (
+                        <option key={u._id} value={u._id}>
+                          {u._id === (user?._id || user?.id) ? '👑 ' : ''}
+                          {displayName} ({u.email}) — [{getRoleLabel(u.role)}]
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
                 <input
                   type="text"
                   required
-                  placeholder={`عنوان الفصل ${idx + 1}`}
-                  value={sec.heading}
-                  onChange={(e) => {
-                    const updated = [...articleModal.sections];
-                    updated[idx] = { ...updated[idx], heading: e.target.value };
-                    setArticleModal({ ...articleModal, sections: updated });
-                  }}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-cyan-400 font-bold"
+                  placeholder="عنوان المقال الرئيسي"
+                  value={articleModal.articleTitle}
+                  onChange={(e) =>
+                    setArticleModal({ ...articleModal, articleTitle: e.target.value })
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white font-bold outline-none focus:border-amber-400"
                 />
                 <textarea
-                  rows={3}
+                  rows={2}
                   required
-                  placeholder="محتوى الفصل..."
-                  value={sec.body}
-                  onChange={(e) => {
-                    const updated = [...articleModal.sections];
-                    updated[idx] = { ...updated[idx], body: e.target.value };
-                    setArticleModal({ ...articleModal, sections: updated });
-                  }}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200"
+                  placeholder="مقتطف المقال..."
+                  value={articleModal.articleExcerpt}
+                  onChange={(e) =>
+                    setArticleModal({ ...articleModal, articleExcerpt: e.target.value })
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white outline-none focus:border-amber-400"
                 />
-              </div>
-            ))}
 
-            <button type="submit" className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-xl flex items-center justify-center gap-2">
-              <Save size={18} /> {articleModal._id ? 'حفظ التعديلات والإسناد' : 'نشر المقال السيادي'}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <select
+                    value={articleModal.category || 'هندسة النظم التقنية'}
+                    onChange={(e) =>
+                      setArticleModal({ ...articleModal, category: e.target.value })
+                    }
+                    className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-bold text-cyan-400 outline-none"
+                  >
+                    <option value="هندسة النظم التقنية">هندسة النظم التقنية</option>
+                    <option value="الذكاء الاصطناعي والأتمتة">الذكاء الاصطناعي والأتمتة</option>
+                    <option value="الأمن السيبراني والبنية التحتية">
+                      الأمن السيبراني والبنية التحتية
+                    </option>
+                    <option value="تطوير المنتجات الرقمية">تطوير المنتجات الرقمية</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="الوسوم (XERIV, Architecture, AI)"
+                    value={articleModal.tags || ''}
+                    onChange={(e) => setArticleModal({ ...articleModal, tags: e.target.value })}
+                    className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white outline-none focus:border-amber-400"
+                  />
+                  <select
+                    value={articleModal.status || 'published'}
+                    onChange={(e) => setArticleModal({ ...articleModal, status: e.target.value })}
+                    className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-bold text-amber-300 outline-none"
+                  >
+                    <option value="published">نشر مباشر (Published)</option>
+                    <option value="draft">حفظ كمسودة (Draft)</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <span className="text-xs font-bold text-slate-400">
+                    فصول المقال ({articleModal.sections.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setArticleModal((prev) => ({
+                        ...prev,
+                        sections: [
+                          ...prev.sections,
+                          { heading: '', body: '', codeSnippet: '', callout: '' }
+                        ]
+                      }))
+                    }
+                    className="text-xs font-bold text-cyan-400 hover:underline flex items-center gap-1"
+                  >
+                    <PlusCircle size={14} /> إضافة فصل
+                  </button>
+                </div>
+
+                {(articleModal.sections || []).map((sec, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-slate-900/70 p-4 rounded-2xl space-y-3 border border-slate-800"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                      <span className="text-[11px] font-mono text-indigo-400 font-bold">
+                        Section #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => moveModalSection(idx, -1)}
+                          disabled={idx === 0}
+                          className="p-1 bg-slate-800 rounded-lg text-slate-400 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveModalSection(idx, 1)}
+                          disabled={idx === articleModal.sections.length - 1}
+                          className="p-1 bg-slate-800 rounded-lg text-slate-400 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                        {articleModal.sections.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setArticleModal((prev) => ({
+                                ...prev,
+                                sections: prev.sections.filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="text-rose-400 hover:text-rose-300 text-xs px-2 py-0.5 rounded bg-rose-500/10"
+                          >
+                            حذف الفصل
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      required
+                      placeholder={`عنوان الفصل ${idx + 1}`}
+                      value={sec.heading}
+                      onChange={(e) => updateModalSection(idx, 'heading', e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs sm:text-sm text-cyan-400 font-bold outline-none focus:border-cyan-500"
+                    />
+
+                    {/* المحرر الهجين للجداول والنصوص والأكواد والملاحظات */}
+                    <SectionContentEditor
+                      section={sec}
+                      index={idx}
+                      onChange={updateModalSection}
+                    />
+                  </div>
+                ))}
+              </>
+            )}
+
+            <button
+              type="submit"
+              className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+            >
+              <Save size={18} />{' '}
+              {articleModal._id ? 'حفظ التعديلات والإسناد' : 'نشر المقال السيادي'}
             </button>
           </form>
         </div>
@@ -651,40 +867,64 @@ const handleSaveGlobalArticle = async (e) => {
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[200] flex items-center justify-center p-6">
           <div className="bg-[#0b1120] border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-              <h3 className="heading-xeriv text-lg font-black text-white">إدارة حساب: {managingUser.fullName}</h3>
-              <button type="button" onClick={() => setManagingUser(null)} className="text-slate-400 hover:text-white"><X size={20} /></button>
+              <h3 className="heading-xeriv text-lg font-black text-white">
+                إدارة حساب: {managingUser.fullName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setManagingUser(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X size={20} />
+              </button>
             </div>
 
             <form onSubmit={handleSaveUserManage} className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-400 block mb-1">رصيد الخبرة (EXP)</label>
+                <label className="text-xs font-bold text-slate-400 block mb-1">
+                  رصيد الخبرة (EXP)
+                </label>
                 <input
                   type="number"
                   value={userManageForm.exp}
-                  onChange={(e) => setUserManageForm({ ...userManageForm, exp: e.target.value })}
+                  onChange={(e) =>
+                    setUserManageForm({ ...userManageForm, exp: e.target.value })
+                  }
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-amber-400 font-mono"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-400 block mb-1">إعادة تعيين كلمة المرور (اتركه فارغاً للإبقاء)</label>
+                <label className="text-xs font-bold text-slate-400 block mb-1">
+                  إعادة تعيين كلمة المرور (اتركه فارغاً للإبقاء)
+                </label>
                 <input
                   type="text"
                   placeholder="كلمة مرور جديدة (6 أحرف على الأقل)"
                   value={userManageForm.newPassword}
-                  onChange={(e) => setUserManageForm({ ...userManageForm, newPassword: e.target.value })}
+                  onChange={(e) =>
+                    setUserManageForm({ ...userManageForm, newPassword: e.target.value })
+                  }
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white"
                 />
               </div>
-              <button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 rounded-xl">
+              <button
+                type="submit"
+                className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 rounded-xl"
+              >
                 حفظ إعدادات الحساب
               </button>
             </form>
 
             {managingUser.licenses && managingUser.licenses.length > 0 && (
               <div className="border-t border-slate-800 pt-4 space-y-2">
-                <p className="text-xs font-bold text-slate-400">التراخيص الممنوحة (اضغط لسحب الترخيص):</p>
+                <p className="text-xs font-bold text-slate-400">
+                  التراخيص الممنوحة (اضغط لسحب الترخيص):
+                </p>
                 {managingUser.licenses.map((lic) => (
-                  <div key={lic._id} className="bg-slate-900 p-3 rounded-xl flex items-center justify-between text-xs">
+                  <div
+                    key={lic._id}
+                    className="bg-slate-900 p-3 rounded-xl flex items-center justify-between text-xs"
+                  >
                     <div>
                       <p className="font-bold text-white">{lic.systemName}</p>
                       <p className="font-mono text-cyan-400">{lic.licenseKey}</p>

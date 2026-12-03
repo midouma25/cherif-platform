@@ -10,9 +10,15 @@ const Pulse = () => {
   useEffect(() => {
     const fetchArticles = async () => {
       try {
-        const res = await axios.get('http://localhost:5001/api/articles/latest');
+      const res = await axios.get('http://localhost:5001/api/articles/latest');
         if (res.data.success) {
-          setArticles(res.data.data);
+          const pureArticles = (res.data.data || []).filter(
+            (item) =>
+              item.contentType !== 'crash_course' &&
+              item.studioType !== 'business_saas' &&
+              item.studioType !== 'roadmap_steps'
+          );
+          setArticles(pureArticles);
         }
       } catch (error) {
         console.error("Error fetching articles:", error);

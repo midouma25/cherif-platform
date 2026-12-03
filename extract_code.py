@@ -4,7 +4,7 @@ import os
 # الإعدادات
 # ==============================
 
-OUTPUT_FILE = "xeriv.md"
+OUTPUT_FILE = "xerivnew.md"
 MAX_DEPTH = 3                 # أقصى عمق للشجرة
 MAX_FILE_SIZE = 200 * 1024    # 200KB
 

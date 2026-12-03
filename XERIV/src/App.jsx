@@ -7,6 +7,8 @@ import LandingPage from './pages/LandingPage';
 import Systems from './pages/Systems';
 import Pulse from './pages/Pulse';
 import ArticleDetails from './pages/ArticleDetails';
+import Forge from './pages/Forge';
+import CrashCourseDetails from './pages/CrashCourseDetails';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
 import AdminStudio from './pages/AdminStudio';
@@ -26,6 +28,8 @@ const App = () => {
               <Route path="/systems" element={<Systems />} />
               <Route path="/pulse" element={<Pulse />} />
               <Route path="/article/:id" element={<ArticleDetails />} />
+              <Route path="/forge" element={<Forge />} />
+              <Route path="/forge/:id" element={<CrashCourseDetails />} />
               <Route path="/auth" element={<Auth />} />
               <Route
                 path="/dashboard"

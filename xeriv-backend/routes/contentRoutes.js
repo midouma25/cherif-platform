@@ -17,7 +17,6 @@ const calculateReadingTime = (sections = []) => {
     return Math.max(2, Math.ceil(words / 180));
 };
 
-// دالة ذكية لاستخراج اسم المستخدم أياً كان اسم الحقل في User Schema
 const getUserDisplayName = (userDoc) => {
     if (!userDoc) return '';
     if (userDoc.fullName && String(userDoc.fullName).trim()) return String(userDoc.fullName).trim();
@@ -32,7 +31,6 @@ const getUserDisplayName = (userDoc) => {
     return 'XERIV Engineer';
 };
 
-// دالة مركزية لحسم هوية صاحب المقال المسند إليه
 const resolveAuthorAttribution = async ({ authorId, authorEmail, fallbackAuthorName }) => {
     const cleanId = authorId ? String(authorId).trim() : '';
 
@@ -66,10 +64,10 @@ const resolveAuthorAttribution = async ({ authorId, authorEmail, fallbackAuthorN
 };
 
 // ==========================================
-// 📰 مسارات المقالات (Articles CMS)
+// 📰 مسارات المحتوى (Articles Pulse & Crash Courses Forge)
 // ==========================================
 
-// 1. قائمة الحسابات المتاحة لإسناد المقالات (مخصصة لـ AutoFactory ولوحات التحكم)
+// 1. قائمة الحسابات المتاحة لإسناد المحتوى
 router.get('/articles/authors', async (req, res) => {
     try {
         const users = await User.find({ isActive: { $ne: false } })
@@ -89,7 +87,7 @@ router.get('/articles/authors', async (req, res) => {
     }
 });
 
-// 2. إنشاء مقال جديد (يدعم SuperAdmin + Admin + AutoFactory مع إسناد الحساب)
+// 2. إنشاء مقال أو كراش كورس جديد (يدعم SuperAdmin + Admin + AutoFactory)
 router.post('/articles', async (req, res) => {
     try {
         const {
@@ -99,13 +97,16 @@ router.post('/articles', async (req, res) => {
             tags,
             status,
             sections,
+            contentType,
+            studioType,
+            courseBlueprint,
             authorId,
             authorEmail,
             authorName: customAuthorName
         } = req.body;
 
         if (!articleTitle) {
-            return res.status(400).json({ success: false, error: 'عنوان المقال مطلوب.' });
+            return res.status(400).json({ success: false, error: 'العنوان مطلوب.' });
         }
 
         let callerUser = null;
@@ -116,7 +117,7 @@ router.post('/articles', async (req, res) => {
             try {
                 const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
                 if (decoded.role !== 'admin' && decoded.role !== 'superadmin') {
-                    return res.status(403).json({ success: false, error: 'غير مصرح لك بنشر المقالات.' });
+                    return res.status(403).json({ success: false, error: 'غير مصرح لك بنشر المحتوى.' });
                 }
                 callerUser = await User.findById(decoded.id);
                 actorRole = decoded.role;
@@ -125,13 +126,11 @@ router.post('/articles', async (req, res) => {
             }
         }
 
-        // تحديد الحساب المسند إليه المقال
         let resolved = { author: null, authorName: 'XERIV AutoFactory' };
         let assignedBy = 'XERIV AutoFactory';
 
         if (callerUser) {
             assignedBy = callerUser.fullName;
-            // السوبر أدمن يستطيع إسناد المقال لأي حساب أو لنفسه؛ الأدمن العادي يسنده لنفسه فقط
             if (actorRole === 'superadmin' && (authorId || authorEmail)) {
                 resolved = await resolveAuthorAttribution({
                     authorId,
@@ -142,13 +141,22 @@ router.post('/articles', async (req, res) => {
                 resolved = { author: callerUser._id, authorName: callerUser.fullName };
             }
         } else {
-            // طلب قادم من AutoFactory: يقبل authorId أو authorEmail لاختيار صاحب المقال
             resolved = await resolveAuthorAttribution({
                 authorId,
                 authorEmail,
                 fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
             });
         }
+
+        // تحديد نوع المحتوى بدقة (كراش كورس Forge أم مقال Pulse)
+        const isCrashCourse =
+            contentType === 'crash_course' ||
+            studioType === 'business_saas' ||
+            studioType === 'roadmap_steps' ||
+            Boolean(courseBlueprint);
+
+        const resolvedContentType = isCrashCourse ? 'crash_course' : 'article';
+        const resolvedStudioType = studioType || (isCrashCourse ? 'business_saas' : 'template_binary');
 
         const cleanTags = Array.isArray(tags)
             ? tags
@@ -158,13 +166,21 @@ router.post('/articles', async (req, res) => {
 
         const newArticle = await Article.create({
             articleTitle,
-            articleExcerpt: articleExcerpt || 'تحليل تقني معمق من مرصد XERIV Pulse',
-            category: category || 'هندسة النظم التقنية',
+            articleExcerpt: articleExcerpt || (
+                isCrashCourse
+                    ? 'كراش كورس تطبيقي متكامل من أكاديمية XERIV Forge'
+                    : 'تحليل تقني معمق من مرصد XERIV Pulse'
+            ),
+            category: category || (isCrashCourse ? 'خرائط التنفيذ التقنية' : 'هندسة النظم التقنية'),
             tags: cleanTags,
             status: status === 'draft' ? 'draft' : 'published',
             readingTime: calculateReadingTime(parsedSections),
             sections: parsedSections,
+            contentType: resolvedContentType,
+            studioType: resolvedStudioType,
+            courseBlueprint: courseBlueprint || null,
             author: resolved.author,
+            authorId: authorId || 'autofactory',
             authorName: resolved.authorName,
             assignedBy
         });
@@ -172,62 +188,94 @@ router.post('/articles', async (req, res) => {
         await AuditLog.create({
             actorName: assignedBy,
             actorRole,
-            action: `نشر مقال مسند إلى (${resolved.authorName})`,
+            action: `نشر ${isCrashCourse ? 'كراش كورس' : 'مقال'} مسند إلى (${resolved.authorName})`,
             target: newArticle.articleTitle
         });
 
-        res.status(201).json({ success: true, articleId: newArticle._id, data: newArticle });
+        console.log(`📥 تم حفظ [${resolvedContentType}] بنجاح: "${newArticle.articleTitle}" | ID: ${newArticle._id}`);
+
+        res.status(201).json({
+            success: true,
+            articleId: newArticle._id,
+            contentType: newArticle.contentType,
+            data: newArticle
+        });
     } catch (error) {
-        console.error('❌ خطأ في حفظ المقال:', error);
-        res.status(500).json({ success: false, error: 'تعذر حفظ المقال.' });
+        console.error('❌ خطأ في حفظ المحتوى:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المحتوى.' });
     }
 });
 
-// 3. جلب المقالات المنشورة للجمهور
+// 3. جلب المحتوى المنشور للجمهور (يدعم الفلترة عبر ?contentType=crash_course أو article)
 router.get('/articles/latest', async (req, res) => {
     try {
-        const articles = await Article.find({ status: { $ne: 'draft' } })
+        const filter = { status: { $ne: 'draft' } };
+
+        if (req.query.contentType === 'crash_course') {
+            filter.$or = [
+                { contentType: 'crash_course' },
+                { studioType: { $in: ['business_saas', 'roadmap_steps'] } }
+            ];
+        } else if (req.query.contentType === 'article') {
+            filter.contentType = { $ne: 'crash_course' };
+            filter.studioType = { $nin: ['business_saas', 'roadmap_steps'] };
+        }
+
+        const articles = await Article.find(filter)
             .sort({ isFeatured: -1, createdAt: -1 })
-            .limit(30);
+            .limit(50);
+
         res.json({ success: true, data: articles });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب المقالات.' });
+        res.status(500).json({ success: false, error: 'تعذر جلب المحتوى.' });
     }
 });
 
-// 4. جلب مقالات المستخدم الحالي (المسندة إليه)
+// 4. جلب محتوى المستخدم الحالي
 router.get('/articles/my', protect, adminOrSuper, async (req, res) => {
     try {
         const articles = await Article.find({ author: req.user.id }).sort({ updatedAt: -1 });
         res.json({ success: true, data: articles });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب مقالاتك.' });
+        res.status(500).json({ success: false, error: 'تعذر جلب محتواك.' });
     }
 });
 
-// 5. جلب مقال واحد بالتفصيل
+// 5. جلب مقال أو كراش كورس واحد بالتفصيل
 router.get('/articles/:id', async (req, res) => {
     try {
         const article = await Article.findById(req.params.id);
-        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+        if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
         res.json({ success: true, data: article });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب المقال.' });
+        res.status(500).json({ success: false, error: 'تعذر جلب المحتوى.' });
     }
 });
 
-// 6. تعديل مقال قائم + إعادة إسناد الحساب (للسوبر أدمن)
+// 6. تعديل مقال أو كراش كورس قائم
 router.put('/articles/:id', protect, adminOrSuper, async (req, res) => {
     try {
         const article = await Article.findById(req.params.id);
-        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+        if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
 
         const isOwner = article.author && article.author.toString() === req.user.id;
         if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل مقال لا يخصك.' });
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل محتوى لا يخصك.' });
         }
 
-        const { articleTitle, articleExcerpt, category, tags, status, sections, authorId } = req.body;
+        const {
+            articleTitle,
+            articleExcerpt,
+            category,
+            tags,
+            status,
+            sections,
+            contentType,
+            studioType,
+            courseBlueprint,
+            authorId
+        } = req.body;
+
         const cleanTags = Array.isArray(tags)
             ? tags
             : String(tags || '').split(',').map(t => t.trim()).filter(Boolean);
@@ -237,12 +285,15 @@ router.put('/articles/:id', protect, adminOrSuper, async (req, res) => {
         article.category = category || article.category;
         article.tags = cleanTags;
         if (status) article.status = status;
+        if (contentType) article.contentType = contentType;
+        if (studioType) article.studioType = studioType;
+        if (courseBlueprint !== undefined) article.courseBlueprint = courseBlueprint;
+
         if (Array.isArray(sections)) {
             article.sections = sections;
             article.readingTime = calculateReadingTime(sections);
         }
 
-        // السوبر أدمن يمكنه تغيير الحساب المسند إليه المقال أثناء التعديل
         if (req.user.role === 'superadmin' && authorId !== undefined) {
             const resolved = await resolveAuthorAttribution({
                 authorId,
@@ -259,25 +310,25 @@ router.put('/articles/:id', protect, adminOrSuper, async (req, res) => {
         await AuditLog.create({
             actorName: actor?.fullName || 'Admin',
             actorRole: req.user.role,
-            action: `تعديل مقال (المؤلف: ${article.authorName})`,
+            action: `تعديل محتوى (المؤلف: ${article.authorName})`,
             target: article.articleTitle
         });
 
         res.json({ success: true, data: article });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر تحديث المقال.' });
+        res.status(500).json({ success: false, error: 'تعذر تحديث المحتوى.' });
     }
 });
 
-// 7. حذف مقال (المالك أو السوبر أدمن فقط)
+// 7. حذف مقال أو كراش كورس
 router.delete('/articles/:id', protect, adminOrSuper, async (req, res) => {
     try {
         const article = await Article.findById(req.params.id);
-        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+        if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
 
         const isOwner = article.author && article.author.toString() === req.user.id;
         if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف مقال لم تقم بنشره.' });
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف محتوى لم تقم بنشره.' });
         }
 
         const title = article.articleTitle;
@@ -287,13 +338,13 @@ router.delete('/articles/:id', protect, adminOrSuper, async (req, res) => {
         await AuditLog.create({
             actorName: actor?.fullName || 'Admin',
             actorRole: req.user.role,
-            action: 'حذف مقال',
+            action: 'حذف محتوى',
             target: title
         });
 
         res.json({ success: true });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر حذف المقال.' });
+        res.status(500).json({ success: false, error: 'تعذر حذف المحتوى.' });
     }
 });
 

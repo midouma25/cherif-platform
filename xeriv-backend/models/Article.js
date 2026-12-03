@@ -1,26 +1,36 @@
 const mongoose = require('mongoose');
 
-const sectionSchema = new mongoose.Schema({
-    heading: { type: String, required: true },
-    body: { type: String, required: true },
-    codeSnippet: { type: String, default: '' },
-    callout: { type: String, default: '' }
-});
+const ArticleSchema = new mongoose.Schema(
+    {
+        articleTitle: { type: String, required: true, trim: true },
+        articleExcerpt: { type: String, default: '' },
+        category: { type: String, default: 'هندسة النظم التقنية' },
+        tags: { type: [String], default: [] },
+        status: {
+            type: String,
+            enum: ['draft', 'published'],
+            default: 'published'
+        },
+        readingTime: { type: Number, default: 5 },
+        isFeatured: { type: Boolean, default: false },
+        sections: { type: Array, default: [] },
 
-const articleSchema = new mongoose.Schema({
-    articleTitle: { type: String, required: true, trim: true },
-    articleExcerpt: { type: String, required: true, trim: true },
-    category: { type: String, default: 'هندسة النظم التقنية' },
-    tags: [{ type: String }],
-    status: { type: String, enum: ['published', 'draft'], default: 'published' },
-    isFeatured: { type: Boolean, default: false },
-    readingTime: { type: Number, default: 5 },
-    sections: [sectionSchema],
-    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    authorName: { type: String, default: 'XERIV AutoFactory' },
-    assignedBy: { type: String, default: 'System' },
-    createdAt: { type: Date, default: Date.now },
-    updatedAt: { type: Date, default: Date.now }
-});
+        // حقول XERIV Forge (الكراش كورسات)
+        contentType: {
+            type: String,
+            enum: ['article', 'crash_course'],
+            default: 'article'
+        },
+        studioType: { type: String, default: 'template_binary' },
+        courseBlueprint: { type: mongoose.Schema.Types.Mixed, default: null },
 
-module.exports = mongoose.model('Article', articleSchema);
+        // حقول الإسناد والمؤلف
+        author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        authorId: { type: String, default: 'autofactory' },
+        authorName: { type: String, default: 'XERIV AutoFactory' },
+        assignedBy: { type: String, default: 'XERIV AutoFactory' }
+    },
+    { timestamps: true }
+);
+
+module.exports = mongoose.model('Article', ArticleSchema);

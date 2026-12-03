@@ -117,25 +117,30 @@ const LandingPage = () => {
               </div>
             </Link>
 
-            {/* 3. Forge (قريباً) */}
-            <div className="relative bg-[#050914] border border-slate-800/50 rounded-3xl p-8 md:p-10 flex flex-col justify-between h-[320px] opacity-60 cursor-not-allowed">
+{/* 3. Forge (مفتوح الآن) */}
+            <Link to="/forge" className="group relative bg-[#0b1120] border border-slate-800 hover:border-amber-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(245,158,11,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-amber-500/20 transition-all"></div>
+              
               <div className="relative z-10 flex justify-between items-start">
-                <div className="w-14 h-14 rounded-2xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-500">
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
                   <BookOpen size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-amber-500 group-hover:text-slate-950 group-hover:border-amber-400 transition-all">
+                  <ArrowUpLeft size={20} />
                 </div>
               </div>
               
               <div className="relative z-10 space-y-2">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-black text-slate-500 tracking-widest uppercase font-mono">Xeriv Forge</span>
-                  <span className="bg-amber-500/10 text-amber-500 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-amber-500/20">Coming Soon</span>
+                  <span className="text-xs font-black text-amber-400 tracking-widest uppercase font-mono">Xeriv Forge</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
                 </div>
-                <h4 className="heading-xeriv text-2xl font-black text-slate-300">أكاديمية المهندسين</h4>
-                <p className="text-sm text-slate-500 leading-relaxed">
-                  مصنع العقول. شهادات مهنية خارقة وكراش كورسات تبنيك من الصفر المطلق إلى الاحتراف المعماري. (جاري التجهيز).
+                <h4 className="heading-xeriv text-2xl font-black text-white">أكاديمية المهندسين (Crash Courses)</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  مصنع العقول. كراش كورسات هندسية وتجارية تطبيقية بالأكواد الجاهزة ومصفوفات التنفيذ لبناء أنظمة الـ SaaS والأتمتة.
                 </p>
               </div>
-            </div>
+            </Link>
 
             {/* 4. Prime (قريباً) */}
             <div className="relative bg-[#050914] border border-slate-800/50 rounded-3xl p-8 md:p-10 flex flex-col justify-between h-[320px] opacity-60 cursor-not-allowed">

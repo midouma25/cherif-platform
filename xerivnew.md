@@ -1,0 +1,12138 @@
+# Project Structure
+
+```text
+platformauto/
+    ├── extract_code.py
+    ├── xeriv.md
+    ├── xerivnew.md
+├── XERIV/
+    ├── README.md
+    ├── eslint.config.js
+    ├── extract_code.py
+    ├── index.html
+    ├── package.json
+    ├── postcss.config.js
+    ├── tailwind.config.js
+    ├── vite.config.js
+    ├── public/
+    ├── src/
+        ├── App.css
+        ├── App.jsx
+        ├── index.css
+        ├── main.jsx
+        ├── assets/
+        ├── components/
+            ├── Footer.jsx
+            ├── Navbar.jsx
+            ├── RichArticleRenderer.jsx
+            ├── RouteGuards.jsx
+            ├── SectionContentEditor.jsx
+        ├── contexts/
+            ├── AuthContext.jsx
+        ├── layouts/
+            ├── MainLayout.jsx
+        ├── pages/
+            ├── AdminDashboard.jsx
+            ├── AdminStudio.jsx
+            ├── ArticleDetails.jsx
+            ├── Auth.jsx
+            ├── CrashCourseDetails.jsx
+            ├── Dashboard.jsx
+            ├── Forge.jsx
+            ├── LandingPage.jsx
+            ├── Pulse.jsx
+            ├── SuperAdminDashboard.jsx
+            ├── Systems.jsx
+        ├── utils/
+├── models/
+├── xeriv-backend/
+    ├── .env
+    ├── package.json
+    ├── server.js
+    ├── middleware/
+        ├── authMiddleware.js
+    ├── models/
+        ├── Article.js
+        ├── AuditLog.js
+        ├── System.js
+        ├── User.js
+        ├── server.js
+    ├── routes/
+        ├── adminRoutes.js
+        ├── authRoutes.js
+        ├── contentRoutes.js
+        ├── superAdminRoutes.js
+```
+
+
+---
+
+# Source Code
+
+## `extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xerivnew.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
+
+## `xeriv.md`
+
+```markdown
+# Project Structure
+
+```text
+platformauto/
+    ├── extract_code.py
+    ├── xeriv.md
+├── XERIV/
+    ├── README.md
+    ├── eslint.config.js
+    ├── extract_code.py
+    ├── index.html
+    ├── package.json
+    ├── postcss.config.js
+    ├── tailwind.config.js
+    ├── vite.config.js
+    ├── public/
+    ├── src/
+        ├── App.css
+        ├── App.jsx
+        ├── index.css
+        ├── main.jsx
+        ├── assets/
+        ├── components/
+            ├── Footer.jsx
+            ├── Navbar.jsx
+        ├── contexts/
+        ├── layouts/
+            ├── MainLayout.jsx
+        ├── pages/
+            ├── ArticleDetails.jsx
+            ├── Auth.jsx
+            ├── Dashboard.jsx
+            ├── LandingPage.jsx
+            ├── Pulse.jsx
+            ├── Systems.jsx
+        ├── utils/
+├── models/
+├── xeriv-backend/
+    ├── .env
+    ├── package.json
+    ├── server.js
+    ├── middleware/
+        ├── authMiddleware.js
+    ├── models/
+        ├── Article.js
+        ├── User.js
+        ├── server.js
+    ├── routes/
+        ├── authRoutes.js
+```
+
+
+---
+
+# Source Code
+
+## `extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xeriv.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
+
+## `xeriv.md`
+
+```markdown
+
+```
+
+---
+
+## `XERIV\README.md`
+
+```markdown
+# React + Vite
+
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the ESLint configuration
+
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+```
+
+---
+
+## `XERIV\eslint.config.js`
+
+```javascript
+import js from '@eslint/js'
+import globals from 'globals'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+import { defineConfig, globalIgnores } from 'eslint/config'
+
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{js,jsx}'],
+    extends: [
+      js.configs.recommended,
+      reactHooks.configs.flat.recommended,
+      reactRefresh.configs.vite,
+    ],
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
+])
+
+```
+
+---
+
+## `XERIV\extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xeriv.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
+
+## `XERIV\index.html`
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>xeriv</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+```
+
+---
+
+## `XERIV\package.json`
+
+```json
+{
+  "name": "xeriv",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.21.1",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.77.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "autoprefixer": "^10.7.0",
+    "eslint": "^10.14.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.7",
+    "globals": "^17.13.0",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.3.6"
+  }
+}
+
+```
+
+---
+
+## `XERIV\postcss.config.js`
+
+```javascript
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+```
+
+---
+
+## `XERIV\tailwind.config.js`
+
+```javascript
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+```
+
+---
+
+## `XERIV\vite.config.js`
+
+```javascript
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+})
+
+```
+
+---
+
+## `XERIV\src\App.css`
+
+```css
+.counter {
+  font-size: 16px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 2px solid transparent;
+  transition: border-color 0.3s;
+  margin-bottom: 24px;
+
+  &:hover {
+    border-color: var(--accent-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.hero {
+  position: relative;
+
+  .base,
+  .framework,
+  .vite {
+    inset-inline: 0;
+    margin: 0 auto;
+  }
+
+  .base {
+    width: 170px;
+    position: relative;
+    z-index: 0;
+  }
+
+  .framework,
+  .vite {
+    position: absolute;
+  }
+
+  .framework {
+    z-index: 1;
+    top: 34px;
+    height: 28px;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
+      scale(1.4);
+  }
+
+  .vite {
+    z-index: 0;
+    top: 107px;
+    height: 26px;
+    width: auto;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
+      scale(0.8);
+  }
+}
+
+#center {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  place-content: center;
+  place-items: center;
+  flex-grow: 1;
+
+  @media (max-width: 1024px) {
+    padding: 32px 20px 24px;
+    gap: 18px;
+  }
+}
+
+#next-steps {
+  display: flex;
+  border-top: 1px solid var(--border);
+  text-align: left;
+
+  & > div {
+    flex: 1 1 0;
+    padding: 32px;
+    @media (max-width: 1024px) {
+      padding: 24px 20px;
+    }
+  }
+
+  .icon {
+    margin-bottom: 16px;
+    width: 22px;
+    height: 22px;
+  }
+
+  @media (max-width: 1024px) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+#docs {
+  border-right: 1px solid var(--border);
+
+  @media (max-width: 1024px) {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+#next-steps ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  margin: 32px 0 0;
+
+  .logo {
+    height: 18px;
+  }
+
+  a {
+    color: var(--text-h);
+    font-size: 16px;
+    border-radius: 6px;
+    background: var(--social-bg);
+    display: flex;
+    padding: 6px 12px;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: box-shadow 0.3s;
+
+    &:hover {
+      box-shadow: var(--shadow);
+    }
+    .button-icon {
+      height: 18px;
+      width: 18px;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    margin-top: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    li {
+      flex: 1 1 calc(50% - 8px);
+    }
+
+    a {
+      width: 100%;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+  }
+}
+
+#spacer {
+  height: 88px;
+  border-top: 1px solid var(--border);
+  @media (max-width: 1024px) {
+    height: 48px;
+  }
+}
+
+.ticks {
+  position: relative;
+  width: 100%;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -4.5px;
+    border: 5px solid transparent;
+  }
+
+  &::before {
+    left: 0;
+    border-left-color: var(--border);
+  }
+  &::after {
+    right: 0;
+    border-right-color: var(--border);
+  }
+}
+
+```
+
+---
+
+## `XERIV\src\App.jsx`
+
+```javascript
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import MainLayout from './layouts/MainLayout';
+import LandingPage from './pages/LandingPage';
+import Systems from './pages/Systems';
+import Pulse from './pages/Pulse';
+import ArticleDetails from './pages/ArticleDetails';
+import Auth from './pages/Auth';
+import Dashboard from './pages/Dashboard'; // 👈 استيراد لوحة القيادة المركزية
+
+const App = () => {
+  return (
+    <Router>
+      <div 
+        className="bg-[#030712] min-h-screen text-slate-300 font-sans flex flex-col overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-100" 
+        dir="rtl"
+      >
+        <MainLayout>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/systems" element={<Systems />} />
+            <Route path="/pulse" element={<Pulse />} />
+            <Route path="/article/:id" element={<ArticleDetails />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/dashboard" element={<Dashboard />} /> {/* 👈 مسار لوحة القيادة */}
+          </Routes>
+        </MainLayout>
+      </div>
+    </Router>
+  );
+};
+
+export default App;
+```
+
+---
+
+## `XERIV\src\index.css`
+
+```css
+@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#030712] text-slate-300 font-sans antialiased overflow-x-hidden;
+    font-family: 'Readex Pro', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5, h6, .heading-xeriv {
+    font-family: 'Alexandria', sans-serif;
+  }
+
+  ::selection {
+    @apply bg-cyan-500/30 text-cyan-100;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in-up {
+    animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  
+  .glass-panel {
+    @apply bg-[#0b1120]/80 backdrop-blur-xl border border-slate-800 shadow-2xl;
+  }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #030712; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+```
+
+---
+
+## `XERIV\src\main.jsx`
+
+```javascript
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App.jsx';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
+```
+
+---
+
+## `XERIV\src\components\Footer.jsx`
+
+```javascript
+import React from 'react';
+
+const Footer = () => {
+  return (
+    <footer className="bg-[#030712] border-t border-slate-800/50 py-8 text-center text-slate-500 text-xs font-bold">
+      <p>جميع الحقوق محفوظة © {new Date().getFullYear()} - إمبراطورية XERIV.</p>
+    </footer>
+  );
+};
+
+export default Footer;
+```
+
+---
+
+## `XERIV\src\components\Navbar.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Hexagon, Layers, Activity, User, ChevronLeft } from 'lucide-react';
+
+const Navbar = () => {
+  const location = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const navLinks = [
+    { path: '/systems', name: 'Systems', desc: 'الأنظمة والحلول', icon: <Layers size={16} /> },
+    { path: '/pulse', name: 'Pulse', desc: 'المرصد والمقالات', icon: <Activity size={16} /> },
+  ];
+
+  return (
+    <nav className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+      scrolled ? 'bg-[#030712]/80 backdrop-blur-xl border-b border-slate-800/80 py-3' : 'bg-transparent py-5'
+    }`}>
+      <div className="max-w-7xl mx-auto px-6 lg:px-12 flex justify-between items-center">
+        
+        {/* اللوجو - XERIV */}
+        <Link to="/" className="flex items-center gap-2.5 group">
+          <div className="relative flex items-center justify-center">
+            <Hexagon size={32} className="text-cyan-500 group-hover:text-cyan-400 transition-colors" strokeWidth={1.5} />
+            <div className="absolute w-2 h-2 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,211,238,0.8)]"></div>
+          </div>
+          <span className="text-2xl font-black text-white tracking-[0.2em] font-mono mt-1">
+            XERIV
+          </span>
+        </Link>
+
+        {/* الروابط المركزية (لشاشات الديسكتوب) */}
+        <div className="hidden md:flex items-center gap-8">
+          {navLinks.map((link) => {
+            const isActive = location.pathname.includes(link.path);
+            return (
+              <Link
+                key={link.path}
+                to={link.path}
+                className="group flex items-center gap-2 relative"
+              >
+                <div className={`transition-colors ${isActive ? 'text-cyan-400' : 'text-slate-400 group-hover:text-cyan-300'}`}>
+                  {link.icon}
+                </div>
+                <span className={`text-sm font-black uppercase tracking-widest transition-colors ${isActive ? 'text-white' : 'text-slate-300 group-hover:text-white'}`}>
+                  {link.name}
+                </span>
+                {isActive && (
+                  <div className="absolute -bottom-3 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-500 to-transparent"></div>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* بوابة العملاء (SSO) */}
+        <Link 
+          to="/auth" 
+          className="bg-slate-900/50 hover:bg-slate-800 border border-slate-700 hover:border-cyan-500/50 text-white px-5 py-2.5 rounded-full font-bold text-xs flex items-center gap-2 transition-all shadow-lg backdrop-blur-sm group"
+        >
+          <User size={16} className="text-cyan-400" />
+          <span className="tracking-wide">بوابة العملاء</span>
+          <ChevronLeft size={14} className="text-slate-500 group-hover:text-white group-hover:-translate-x-1 transition-all" />
+        </Link>
+      </div>
+    </nav>
+  );
+};
+
+export default Navbar;
+```
+
+---
+
+## `XERIV\src\layouts\MainLayout.jsx`
+
+```javascript
+import React from 'react';
+import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
+
+const MainLayout = ({ children }) => {
+  return (
+    <div className="flex flex-col min-h-screen" dir="rtl">
+      <Navbar />
+      <main className="flex-grow w-full">
+        {children}
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default MainLayout;
+```
+
+---
+
+## `XERIV\src\pages\ArticleDetails.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import axios from 'axios';
+import { ArrowRight, Clock, User, Share2, MonitorSmartphone, Zap, CheckCircle2, Hexagon, Loader2 } from 'lucide-react';
+
+const ArticleDetails = () => {
+  const { id } = useParams();
+  const [article, setArticle] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const fetchArticle = async () => {
+      try {
+        const res = await axios.get(`http://localhost:5001/api/articles/${id}`);
+        if (res.data.success) {
+          setArticle(res.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching article:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticle();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center pt-32 text-cyan-500">
+        <Loader2 size={48} className="animate-spin mb-4" />
+        <h2 className="heading-xeriv text-xl text-white">جاري تحميل المعرفة...</h2>
+      </div>
+    );
+  }
+
+  if (!article) {
+    return (
+      <div className="min-h-screen flex items-center justify-center pt-32">
+        <h2 className="heading-xeriv text-3xl text-rose-500">المقال غير موجود أو تم حذفه!</h2>
+      </div>
+    );
+  }
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+  };
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-96 bg-indigo-900/10 rounded-full blur-[150px] pointer-events-none"></div>
+
+      <div className="w-full max-w-4xl mx-auto relative z-10">
+        
+        {/* ترويسة المقال */}
+        <div className="mb-12 space-y-6 border-b border-slate-800/80 pb-10">
+          <Link to="/pulse" className="inline-flex items-center gap-2 text-slate-400 hover:text-cyan-400 transition-colors font-bold text-sm">
+            <ArrowRight size={16} /> العودة لمرصد Pulse
+          </Link>
+          
+          <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
+            <span className="uppercase tracking-wider text-indigo-400">هندسة النظم التقنية</span>
+            <span>•</span>
+            <span className="flex items-center gap-1"><Clock size={14} /> مقال دسم</span>
+            <span>•</span>
+            <span>{formatDate(article.createdAt)}</span>
+          </div>
+
+          <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
+            {article.articleTitle}
+          </h1>
+          <p className="text-xl text-slate-400 font-medium leading-relaxed">
+            {article.articleExcerpt}
+          </p>
+
+          <div className="flex items-center justify-between pt-6">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-cyan-900/40 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black">MC</div>
+              <div>
+                <p className="text-white font-bold text-sm">مهندس الذكاء الاصطناعي</p>
+                <p className="text-xs text-slate-400">المحرر التقني - XERIV Pulse</p>
+              </div>
+            </div>
+            <button className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 w-10 h-10 rounded-full flex items-center justify-center transition-colors">
+              <Share2 size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* محتوى المقال (الفصول) */}
+        <div className="text-slate-300 text-lg leading-[2.2] space-y-8 font-medium">
+          {article.sections.map((section, idx) => (
+            <div key={idx} className="mb-10">
+              <h2 className="heading-xeriv text-2xl font-black text-white mb-6 text-cyan-400">
+                {section.heading}
+              </h2>
+              <p className="whitespace-pre-line text-slate-300">
+                {section.body}
+              </p>
+              
+              {/* الفخ التسويقي يظهر بعد الفصل الثاني كفاصل استراتيجي */}
+              {idx === 1 && (
+                <div className="my-14 bg-gradient-to-r from-[#0b1120] to-[#071324] border border-cyan-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_40px_rgba(34,211,238,0.1)] relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-1 h-full bg-gradient-to-b from-cyan-400 to-blue-600"></div>
+                  <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+                  <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+                    <div className="w-20 h-20 shrink-0 bg-cyan-950/50 border border-cyan-500/30 rounded-2xl flex items-center justify-center text-cyan-400 shadow-inner">
+                      <MonitorSmartphone size={40} strokeWidth={1.5} />
+                    </div>
+                    <div className="flex-1 text-center md:text-right space-y-3">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-cyan-400 bg-cyan-950/50 px-3 py-1 rounded-full mb-1">
+                        <Zap size={12} className="animate-pulse" /> حلول جاهزة للشركات
+                      </div>
+                      <h3 className="heading-xeriv text-2xl font-black text-white">لماذا تكتفي بالأدوات إذا كان يمكنك امتلاك النظام بالكامل؟</h3>
+                      <p className="text-sm text-slate-400 leading-relaxed max-w-lg">
+                        نحن في XERIV نبني أنظمة ERP و POS متكاملة باستخدام أحدث التقنيات لعام 2026. أنظمة مصممة للعمل تحت الضغط وتتضمن أقوى محركات الذكاء الاصطناعي.
+                      </p>
+                    </div>
+                    <div className="shrink-0 w-full md:w-auto">
+                      <Link to="/systems" className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(8,145,178,0.4)] hover:scale-105">
+                        استكشف أنظمة XERIV <ArrowRight size={18} className="rotate-180" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* تذييل المقال */}
+        <div className="mt-16 pt-8 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold text-slate-400">التصنيفات:</span>
+            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">XERIV Pulse 2026</span>
+            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">AI Ecosystem</span>
+          </div>
+          <Link to="/auth" className="text-sm font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-2 transition-colors">
+            <Hexagon size={16} /> انضم لمركز القيادة الموحد
+          </Link>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default ArticleDetails;
+```
+
+---
+
+## `XERIV\src\pages\Auth.jsx`
+
+```javascript
+import React, { useState } from 'react';
+import { Hexagon, Mail, Lock, User, LogIn, UserPlus, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+
+const Auth = () => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    
+    setTimeout(() => {
+      setIsLoading(false);
+      navigate('/dashboard');
+    }, 1500);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+      
+      {/* ========================================= */}
+      {/* فيديو الخلفية السينمائي */}
+      {/* ========================================= */}
+      <video 
+        autoPlay 
+        loop 
+        muted 
+        playsInline 
+        className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-screen"
+      >
+        <source src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4" type="video/mp4" />
+      </video>
+
+      <div className="absolute inset-0 bg-[#030712]/80"></div>
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-900/20 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-indigo-900/20 rounded-full blur-[120px] pointer-events-none"></div>
+
+      <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 bg-[#0b1120]/60 backdrop-blur-3xl border border-slate-800/80 rounded-[2rem] shadow-[0_0_50px_rgba(8,145,178,0.15)] overflow-hidden relative z-10 animate-fade-in-up">
+        
+        {/* ========================================= */}
+        {/* القسم الأيمن: الرسالة التسويقية والهوية */}
+        {/* ========================================= */}
+        <div className="p-10 md:p-14 flex flex-col justify-center relative overflow-hidden border-b md:border-b-0 md:border-l border-slate-800/50">
+          
+          <Link to="/" className="inline-flex items-center gap-2 mb-10 group w-fit relative z-10">
+            <Hexagon size={28} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono">XERIV</span>
+          </Link>
+
+          <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight mb-6 relative z-10">
+            مرحباً بك في <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
+              مركز القيادة الموحد.
+            </span>
+          </h2>
+          
+          <p className="text-slate-400 text-sm leading-relaxed mb-8 relative z-10">
+            حساب واحد يمنحك وصولاً كاملاً لإمبراطورية XERIV. أدر أنظمتك، اقرأ تحليلاتنا الحصرية، واستعد لانطلاق أكاديمية المهندسين.
+          </p>
+
+          <div className="space-y-4 relative z-10">
+            <div className="flex items-center gap-3 text-sm text-slate-300 font-medium bg-slate-900/40 p-4 rounded-xl border border-slate-800/50 backdrop-blur-md">
+              <ShieldCheck className="text-emerald-400 shrink-0" size={20} />
+              <span>تشفير عسكري (End-to-End Encryption) لبياناتك.</span>
+            </div>
+            <div className="flex items-center gap-3 text-sm text-slate-300 font-medium bg-slate-900/40 p-4 rounded-xl border border-slate-800/50 backdrop-blur-md">
+              <Zap className="text-amber-400 shrink-0" size={20} />
+              <span>وصول فوري لتراخيص أنظمة (B2B) والمقالات المدفوعة.</span>
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================= */}
+        {/* القسم الأيسر: نموذج الدخول / التسجيل */}
+        {/* ========================================= */}
+        <div className="p-10 md:p-14 flex flex-col justify-center bg-[#050810]/80">
+          
+          <div className="flex bg-slate-900/80 border border-slate-800/80 p-1.5 rounded-2xl mb-10 relative">
+            <button 
+              onClick={() => setIsLogin(true)} 
+              className={`flex-1 py-3 rounded-xl text-sm font-black transition-all z-10 ${isLogin ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              تسجيل الدخول
+            </button>
+            <button 
+              onClick={() => setIsLogin(false)} 
+              className={`flex-1 py-3 rounded-xl text-sm font-black transition-all z-10 ${!isLogin ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              حساب جديد
+            </button>
+            <div 
+              className={`absolute top-1.5 bottom-1.5 w-[calc(50%-6px)] bg-slate-800 border border-slate-700/50 rounded-xl shadow-md transition-all duration-300 ease-in-out`}
+              style={{
+                transform: isLogin ? 'translateX(0)' : 'translateX(-100%)',
+                right: '6px'
+              }}
+            ></div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5 flex flex-col items-center">
+            {!isLogin && (
+              <div className="space-y-1.5 animate-fade-in-up w-full max-w-sm" style={{animationDuration: '0.3s'}}>
+                <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase w-full text-right block">الاسم الكامل</label>
+                <div className="relative group w-full">
+                  <User className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                  <input 
+                    type="text" 
+                    required 
+                    placeholder="مثال: أحمد عبد الله"
+                    className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pr-12 pl-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 backdrop-blur-sm"
+                    value={formData.name} 
+                    onChange={(e) => setFormData({...formData, name: e.target.value})} 
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5 w-full max-w-sm">
+              <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase w-full text-right block">البريد الإلكتروني</label>
+              <div className="relative group w-full">
+                <Mail className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                <input 
+                  type="email" 
+                  required 
+                  dir="ltr"
+                  placeholder="name@company.com"
+                  className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pl-4 pr-12 text-left focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 backdrop-blur-sm"
+                  value={formData.email} 
+                  onChange={(e) => setFormData({...formData, email: e.target.value})} 
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 w-full max-w-sm">
+              <div className="flex justify-between items-center w-full">
+                <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase text-right">كلمة المرور</label>
+                {isLogin && <a href="#" className="text-[11px] font-bold text-cyan-500 hover:text-cyan-400 transition-colors">نسيت الكلمة؟</a>}
+              </div>
+              <div className="relative group w-full">
+                <Lock className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                <input 
+                  type="password" 
+                  required 
+                  placeholder="••••••••"
+                  className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pr-12 pl-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 tracking-widest backdrop-blur-sm"
+                  value={formData.password} 
+                  onChange={(e) => setFormData({...formData, password: e.target.value})} 
+                />
+              </div>
+            </div>
+
+            <button 
+              disabled={isLoading} 
+              type="submit" 
+              className="w-full max-w-sm bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black py-4 rounded-xl transition-all flex justify-center items-center gap-2 mt-6 shadow-[0_0_20px_rgba(8,145,178,0.3)] hover:shadow-[0_0_30px_rgba(8,145,178,0.5)] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading ? (
+                <span className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  جاري المصادقة...
+                </span>
+              ) : isLogin ? (
+                <>الدخول للنظام <LogIn size={18} className="transform scale-x-[-1]" /></>
+              ) : (
+                <>إنشاء حسابي الموحد <UserPlus size={18} className="transform scale-x-[-1]" /></>
+              )}
+            </button>
+          </form>
+          
+          <div className="mt-8 text-center">
+            <Link to="/" className="text-xs font-bold text-slate-500 hover:text-white transition-colors flex items-center justify-center gap-1">
+              <ArrowRight size={14} /> العودة للصفحة الرئيسية
+            </Link>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Auth;
+```
+
+---
+
+## `XERIV\src\pages\Dashboard.jsx`
+
+```javascript
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { 
+  LayoutDashboard, Terminal, Activity, BookOpen, ShieldCheck, 
+  Settings, LogOut, Bell, Search, Hexagon, Zap, ArrowUpLeft, 
+  Clock, CheckCircle2, AlertTriangle, CreditCard, ChevronLeft,
+  MonitorSmartphone // 👈 تم إضافة الأيقونة المفقودة هنا
+} from 'lucide-react';
+
+const Dashboard = () => {
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // بيانات العميل الوهمية (سيتم ربطها بـ Backend لاحقاً)
+  const user = {
+    name: "أحمد عبد الله",
+    role: "Enterprise Member",
+    exp: 2450,
+    joinDate: "نوفمبر 2026"
+  };
+
+  const sidebarLinks = [
+    { id: 'overview', name: 'نظرة عامة', icon: <LayoutDashboard size={18} /> },
+    { id: 'licenses', name: 'تراخيص الأنظمة (B2B)', icon: <Terminal size={18} /> },
+    { id: 'reading', name: 'مكتبة Pulse', icon: <Activity size={18} /> },
+    { id: 'academy', name: 'الأكاديمية (قريباً)', icon: <BookOpen size={18} /> },
+    { id: 'billing', name: 'الفواتير والاشتراكات', icon: <CreditCard size={18} /> },
+    { id: 'settings', name: 'الإعدادات', icon: <Settings size={18} /> },
+  ];
+
+  return (
+    // حاوية تمتد على كامل الشاشة (تخفي الـ Navbar العادي للموقع وتصنع App Shell خاص بها)
+    <div className="fixed inset-0 bg-[#030712] text-slate-300 flex overflow-hidden z-[100]" dir="rtl">
+      
+      {/* ========================================= */}
+      {/* 1. الشريط الجانبي (Sidebar) */}
+      {/* ========================================= */}
+      <aside className="w-72 bg-[#0b1120] border-l border-slate-800/80 flex flex-col relative z-20 shadow-[0_0_50px_rgba(0,0,0,0.5)] shrink-0">
+        
+        {/* اللوجو والهوية */}
+        <div className="h-20 flex items-center px-6 border-b border-slate-800/80">
+          <Link to="/" className="flex items-center gap-2.5 group w-fit">
+            <Hexagon size={24} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono mt-1">XERIV</span>
+          </Link>
+        </div>
+
+        {/* بطاقة المستخدم السريعة */}
+        <div className="p-6 border-b border-slate-800/50 bg-slate-900/20">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-cyan-600 to-blue-600 flex items-center justify-center text-white font-black text-lg shadow-[0_0_15px_rgba(8,145,178,0.4)] border border-cyan-400/30">
+              {user.name.charAt(0)}
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm truncate">{user.name}</h3>
+              <p className="text-xs text-cyan-400 font-mono mt-0.5">{user.role}</p>
+            </div>
+          </div>
+          <div className="mt-4 bg-slate-900 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-400">
+              <Zap size={14} className="animate-pulse" /> رصيد الخبرة:
+            </div>
+            <span className="font-mono text-white text-xs">{user.exp} EXP</span>
+          </div>
+        </div>
+
+        {/* روابط التنقل (Navigation) */}
+        <nav className="flex-1 overflow-y-auto custom-scrollbar py-6 px-4 space-y-2">
+          <p className="px-3 text-[10px] font-black tracking-widest text-slate-500 uppercase mb-2">لوحة القيادة</p>
+          {sidebarLinks.map(link => (
+            <button
+              key={link.id}
+              onClick={() => setActiveTab(link.id)}
+              className={`w-full flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold transition-all ${
+                activeTab === link.id 
+                  ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-inner' 
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-white border border-transparent'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                {link.icon}
+                <span>{link.name}</span>
+              </div>
+              {activeTab === link.id && <ChevronLeft size={16} className="text-cyan-500" />}
+            </button>
+          ))}
+        </nav>
+
+        {/* تذييل الشريط الجانبي (تسجيل الخروج) */}
+        <div className="p-4 border-t border-slate-800/80">
+          <Link to="/" className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors">
+            <LogOut size={18} />
+            <span>تسجيل الخروج</span>
+          </Link>
+        </div>
+      </aside>
+
+      {/* ========================================= */}
+      {/* 2. منطقة المحتوى الرئيسية (Main Content) */}
+      {/* ========================================= */}
+      <main className="flex-1 flex flex-col relative overflow-hidden bg-[#030712]">
+        
+        {/* إضاءة خلفية ناعمة */}
+        <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+        {/* شريط الأدوات العلوي (Topbar) */}
+        <header className="h-20 border-b border-slate-800/80 bg-[#0b1120]/50 backdrop-blur-xl flex items-center justify-between px-8 relative z-10 shrink-0">
+          <div className="flex items-center gap-4 w-full max-w-md">
+            <div className="relative w-full group">
+              <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={16} />
+              <input 
+                type="text" 
+                placeholder="ابحث عن نظام، ترخيص، أو مقال..." 
+                className="w-full bg-slate-900 border border-slate-800 rounded-full py-2.5 pr-11 pl-4 text-sm text-white focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-full">
+              <ShieldCheck size={14} className="text-emerald-400" />
+              <span className="text-[11px] font-bold text-emerald-300 tracking-wider">الاتصال مشفر وآمن</span>
+            </div>
+            <button className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-600 transition-all relative">
+              <Bell size={18} />
+              <span className="absolute top-2 right-2.5 w-2 h-2 bg-rose-500 rounded-full animate-pulse border border-slate-900"></span>
+            </button>
+          </div>
+        </header>
+
+        {/* المحتوى المتغير (Dynamic Content) */}
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 relative z-10 custom-scrollbar">
+          
+          {activeTab === 'overview' && (
+            <div className="max-w-6xl mx-auto space-y-8 animate-fade-in-up">
+              
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                  <h2 className="heading-xeriv text-3xl font-black text-white">نظرة عامة على الأنظمة</h2>
+                  <p className="text-sm text-slate-400 mt-2">إليك ملخص سريع لحالة حسابك وتراخيصك الحالية.</p>
+                </div>
+                <Link to="/systems" className="bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-[0_0_15px_rgba(8,145,178,0.3)] flex items-center gap-2 w-fit">
+                  تصفح أنظمة جديدة <ArrowUpLeft size={16} />
+                </Link>
+              </div>
+
+              {/* بطاقات الإحصائيات (Stats Widgets) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-cyan-500/10 rounded-xl text-cyan-400"><Terminal size={20} /></div>
+                    <span className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-md">مُفعّل</span>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">1</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">تراخيص الأنظمة النشطة (B2B)</p>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-indigo-500/10 rounded-xl text-indigo-400"><Activity size={20} /></div>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">14</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">المقالات والتحليلات المحفوظة</p>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-amber-500/10 rounded-xl text-amber-400"><Zap size={20} /></div>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">{user.exp}</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">رصيد الخبرة (EXP)</p>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-rose-500/10 rounded-xl text-rose-400"><AlertTriangle size={20} /></div>
+                  </div>
+                  <p className="text-lg font-black text-white mt-1.5">لا توجد تنبيهات</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">حالة الأمان والمدفوعات</p>
+                </div>
+              </div>
+
+              {/* تراخيصي (My Licenses) + أحدث المقالات (Recent Pulse) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
+                
+                {/* قائمة التراخيص النشطة */}
+                <div className="lg:col-span-8 bg-[#0b1120]/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col">
+                  <h3 className="text-lg font-black text-white mb-6 flex items-center gap-2">
+                    <Terminal className="text-cyan-400" size={20} /> تراخيص الأنظمة الخاصة بي
+                  </h3>
+                  
+                  <div className="bg-slate-900/50 border border-slate-800 hover:border-cyan-500/30 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-6 transition-all group mt-auto mb-auto">
+                    <div className="flex items-center gap-4 w-full md:w-auto">
+                      <div className="w-14 h-14 bg-cyan-950/50 border border-cyan-500/30 rounded-xl flex items-center justify-center text-cyan-400 shrink-0">
+                        <MonitorSmartphone size={24} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="heading-xeriv font-black text-white text-base">XERIV ERP & POS</h4>
+                          <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/30 flex items-center gap-1">
+                            <CheckCircle2 size={10} /> نشط
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 font-mono tracking-wider">License: XRV-9942-AXB-2026</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 w-full md:w-auto">
+                      <button className="flex-1 md:flex-none bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition-colors">
+                        تحميل (v2.1)
+                      </button>
+                      <button className="flex-1 md:flex-none bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black px-4 py-2.5 rounded-lg transition-colors shadow-lg">
+                        لوحة النظام
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* أحدث ما تم رصده في Pulse */}
+                <div className="lg:col-span-4 bg-[#0b1120]/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-lg font-black text-white flex items-center gap-2">
+                      <Activity className="text-indigo-400" size={20} /> مقالات محفوظة
+                    </h3>
+                    <Link to="/pulse" className="text-xs font-bold text-indigo-400 hover:text-indigo-300">المرصد كامل ➔</Link>
+                  </div>
+
+                  <div className="space-y-4 flex-1">
+                    <Link to="/article/1" className="block bg-slate-900 hover:bg-slate-800 border border-slate-800/80 p-4 rounded-2xl transition-all">
+                      <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 mb-1.5">
+                        <Clock size={12} /> منذ يومين
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-200 line-clamp-2 leading-snug">
+                        كيف تبني نظام POS متكامل بـ Electron.js وتتجاوز مشكلة الاتصال بالإنترنت؟
+                      </h4>
+                    </Link>
+                    <div className="block bg-slate-900 border border-slate-800/80 p-4 rounded-2xl opacity-60">
+                      <h4 className="text-sm font-bold text-slate-400 line-clamp-2 leading-snug">
+                        وداعاً للاشتراكات: كيف تبني AI Agent خاصاً بشركتك بـ 5 دولارات شهرياً
+                      </h4>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* الرسالة التحذيرية المؤقتة للأجنحة التي لم تبرمج بعد داخل لوحة القيادة */}
+          {activeTab !== 'overview' && (
+            <div className="h-full flex flex-col items-center justify-center text-center animate-fade-in-up mt-20">
+              <Hexagon size={64} className="text-slate-700 mb-6" strokeWidth={1} />
+              <h2 className="heading-xeriv text-3xl font-black text-white mb-2">جاري تجهيز هذا الجناح</h2>
+              <p className="text-slate-400 max-w-md">أنت تحاول الوصول إلى جناح ( {sidebarLinks.find(l => l.id === activeTab)?.name} ) وهو حالياً قيد التطوير في مركز الهندسة. سيتم إطلاقه قريباً.</p>
+              <button onClick={() => setActiveTab('overview')} className="mt-8 bg-cyan-600/10 text-cyan-400 border border-cyan-500/30 px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-cyan-600 hover:text-white transition-all">
+                العودة للوحة الرئيسية
+              </button>
+            </div>
+          )}
+
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default Dashboard;
+```
+
+---
+
+## `XERIV\src\pages\LandingPage.jsx`
+
+```javascript
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Layers, Activity, BookOpen, ShieldCheck, ArrowUpLeft, ChevronDown } from 'lucide-react';
+
+const LandingPage = () => {
+  return (
+    <div className="flex flex-col min-h-screen">
+      
+      {/* ========================================= */}
+      {/* 1. الحاوية السينمائية (The Cinematic Hero) */}
+      {/* ========================================= */}
+      <div className="relative w-full h-screen flex items-center justify-center overflow-hidden">
+        
+{/* فيديو الخلفية التكنولوجي */}
+        <video 
+          autoPlay 
+          loop 
+          muted 
+          playsInline 
+          className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen"
+        >
+          {/* رابط فيديو احترافي ومستقر للخوادم والبيانات */}
+          <source src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4" type="video/mp4" />
+        </video>
+
+        {/* طبقات التدرج اللوني (Overlays) لدمج الفيديو مع الخلفية وإبراز النص */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 to-[#030712]"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-cyan-900/20 via-transparent to-transparent"></div>
+
+        {/* المحتوى المركزي */}
+        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto flex flex-col items-center animate-fade-in-up mt-16">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.1)]">
+            <span className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-pulse"></span>
+            Xeriv Ecosystem 1.0
+          </div>
+          
+          <h1 className="heading-xeriv text-5xl md:text-7xl font-black text-white leading-[1.2] mb-6 tracking-tight">
+            نهندس أنظمة الأعمال، <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500">
+              ونبني عقول المستقبل.
+            </span>
+          </h1>
+          
+          <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
+            نحن لسنا مجرد وكالة برمجيات؛ نحن بيئة متكاملة. من أنظمة الإدارة المعقدة (B2B) التي تضاعف أرباحك، إلى المرصد التقني الذي يبقيك في صدارة وادي السيليكون.
+          </p>
+
+          <button 
+            onClick={() => document.getElementById('ecosystem').scrollIntoView({ behavior: 'smooth' })}
+            className="bg-cyan-600 hover:bg-cyan-500 text-white px-8 py-4 rounded-full font-black flex items-center gap-2 transition-all shadow-[0_0_30px_rgba(8,145,178,0.4)] hover:scale-105"
+          >
+            استكشف الأجنحة <ChevronDown size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* ========================================= */}
+      {/* 2. شبكة النظام البيئي (Ecosystem Grid) */}
+      {/* ========================================= */}
+      <div id="ecosystem" className="relative bg-[#030712] py-24 px-6 z-20 border-t border-slate-800/50">
+        <div className="max-w-7xl mx-auto space-y-12">
+          
+          <div className="text-center space-y-4 mb-16">
+            <h2 className="text-sm font-black text-cyan-500 tracking-[0.2em] uppercase font-mono">The Infrastructure</h2>
+            <h3 className="heading-xeriv text-3xl md:text-4xl font-black text-white">اختر الجناح الذي تريده</h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* 1. Systems (مفتوح) */}
+            <Link to="/systems" className="group relative bg-[#0b1120] border border-slate-800 hover:border-cyan-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(8,145,178,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+              
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                  <Layers size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-cyan-500 group-hover:text-slate-900 group-hover:border-cyan-400 transition-all">
+                  <ArrowUpLeft size={20} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-cyan-400 tracking-widest uppercase font-mono">Xeriv Systems</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-white">أنظمة وحلول الأعمال (B2B)</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  ترسانة من البرمجيات القوية (Mini ERP, POS, Trading Bots) مصممة لتسريع نمو شركتك وأتمتة عملياتك بالكامل.
+                </p>
+              </div>
+            </Link>
+
+            {/* 2. Pulse (مفتوح) */}
+            <Link to="/pulse" className="group relative bg-[#0b1120] border border-slate-800 hover:border-indigo-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(99,102,241,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 left-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
+              
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                  <Activity size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
+                  <ArrowUpLeft size={20} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-indigo-400 tracking-widest uppercase font-mono">Xeriv Pulse</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-white">المرصد والمقالات التقنية</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  نبض وادي السيليكون في شاشتك. تحليلات عميقة، أدوات ذكاء اصطناعي، ومقالات تفصيلية تنقل معرفتك للمستوى التالي.
+                </p>
+              </div>
+            </Link>
+
+            {/* 3. Forge (قريباً) */}
+            <div className="relative bg-[#050914] border border-slate-800/50 rounded-3xl p-8 md:p-10 flex flex-col justify-between h-[320px] opacity-60 cursor-not-allowed">
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-500">
+                  <BookOpen size={28} strokeWidth={1.5} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-slate-500 tracking-widest uppercase font-mono">Xeriv Forge</span>
+                  <span className="bg-amber-500/10 text-amber-500 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-amber-500/20">Coming Soon</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-slate-300">أكاديمية المهندسين</h4>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  مصنع العقول. شهادات مهنية خارقة وكراش كورسات تبنيك من الصفر المطلق إلى الاحتراف المعماري. (جاري التجهيز).
+                </p>
+              </div>
+            </div>
+
+            {/* 4. Prime (قريباً) */}
+            <div className="relative bg-[#050914] border border-slate-800/50 rounded-3xl p-8 md:p-10 flex flex-col justify-between h-[320px] opacity-60 cursor-not-allowed">
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-500">
+                  <ShieldCheck size={28} strokeWidth={1.5} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-slate-500 tracking-widest uppercase font-mono">Xeriv Prime</span>
+                  <span className="bg-amber-500/10 text-amber-500 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-amber-500/20">Coming Soon</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-slate-300">مركز الاعتماد والتقييم</h4>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  امتحانات تحديد المستوى، وشارات رقمية مشفرة تثبت كفاءتك التقنية للشركات العالمية. (جاري التجهيز).
+                </p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  );
+};
+
+export default LandingPage;
+```
+
+---
+
+## `XERIV\src\pages\Pulse.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import axios from 'axios';
+import { Activity, Clock, ArrowUpLeft, Zap, Sparkles, BookOpen, Loader2 } from 'lucide-react';
+
+const Pulse = () => {
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchArticles = async () => {
+      try {
+        const res = await axios.get('http://localhost:5001/api/articles/latest');
+        if (res.data.success) {
+          setArticles(res.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching articles:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticles();
+  }, []);
+
+  const formatDate = (dateString) => {
+    const options = { year: 'numeric', month: 'long', day: 'numeric' };
+    return new Date(dateString).toLocaleDateString('ar-EG', options);
+  };
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden">
+      <div className="absolute top-20 right-10 w-[400px] h-[400px] bg-indigo-900/10 rounded-full blur-[100px] pointer-events-none"></div>
+      <div className="absolute top-1/2 left-0 w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+      <div className="w-full max-w-7xl mx-auto space-y-16 relative z-10">
+        
+        {/* الترويسة */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-slate-800/80 pb-8">
+          <div className="space-y-4 max-w-3xl">
+            <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase text-indigo-400">
+              <Activity size={14} className="animate-pulse" />
+              <span>XERIV Pulse — The Radar</span>
+            </div>
+            <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
+              نبض <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">التكنولوجيا.</span>
+            </h1>
+            <p className="text-slate-400 text-lg leading-relaxed">
+              تحليلات هندسية، أدلة تطبيقية، وأسرار وادي السيليكون التقنية. هنا نكتب بشغف للمهندسين والمؤسسين الذين يرفضون السطحية.
+            </p>
+          </div>
+          <div className="bg-[#0b1120] border border-slate-800 rounded-2xl p-5 flex flex-col justify-center shrink-0 w-full md:w-64">
+            <span className="text-xs font-black text-slate-500 uppercase tracking-wider mb-2">النشرة البريدية</span>
+            <p className="text-white font-bold text-sm mb-4">انضم لـ 500+ مطور يستقبلون شفراتنا الأسبوعية.</p>
+            <Link to="/auth" className="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2.5 rounded-xl transition-colors flex justify-center items-center gap-2">
+              <Sparkles size={14} className="text-cyan-400" /> اشترك مجاناً
+            </Link>
+          </div>
+        </div>
+
+        {/* شبكة المقالات */}
+        {loading ? (
+          <div className="flex justify-center items-center py-20 text-indigo-400">
+            <Loader2 size={40} className="animate-spin" />
+          </div>
+        ) : articles.length === 0 ? (
+          <div className="text-center py-20 text-slate-500 font-bold text-xl">
+            لا توجد مقالات حالياً. استخدم AutoFactory لتوليد المقالات!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* المقال الرئيسي (الأحدث) */}
+            <div className="lg:col-span-8">
+              <Link to={`/article/${articles[0]._id}`} className="group block bg-[#0b1120] border border-slate-800 hover:border-indigo-500/40 rounded-3xl p-6 md:p-10 transition-all duration-300 h-full relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
+                <div className="relative z-10 flex flex-col h-full justify-between gap-8">
+                  <div className="flex justify-between items-start gap-4">
+                    <span className="inline-flex items-center gap-1.5 bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1.5 rounded-lg border border-indigo-500/30">
+                      <Zap size={14} className="text-amber-400" /> مقال مميز (أحدث إصدار)
+                    </span>
+                    <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
+                      <ArrowUpLeft size={18} />
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4 text-xs font-bold text-slate-500">
+                      <span className="uppercase tracking-wider text-cyan-400">XERIV Exclusive</span>
+                      <span>•</span>
+                      <span>{formatDate(articles[0].createdAt)}</span>
+                    </div>
+                    <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight group-hover:text-indigo-100 transition-colors">
+                      {articles[0].articleTitle}
+                    </h2>
+                    <p className="text-slate-400 text-base md:text-lg leading-relaxed">
+                      {articles[0].articleExcerpt}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            </div>
+
+            {/* باقي المقالات القائمة الجانبية */}
+            <div className="lg:col-span-4 flex flex-col gap-6">
+              <h3 className="text-sm font-black text-slate-400 tracking-widest uppercase mb-2 flex items-center gap-2">
+                <BookOpen size={16} className="text-cyan-400" /> أرشيف المقالات
+              </h3>
+              {articles.slice(1).map((article) => (
+                <Link key={article._id} to={`/article/${article._id}`} className="group block bg-[#0b1120] border border-slate-800/80 hover:border-slate-600 rounded-2xl p-5 transition-all hover:bg-slate-900/80">
+                  <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500 mb-3">
+                    <span className="uppercase text-indigo-400">Tech & Auto</span>
+                    <span>•</span>
+                    <span>{formatDate(article.createdAt)}</span>
+                  </div>
+                  <h4 className="heading-xeriv text-lg font-bold text-slate-200 mb-2 group-hover:text-white transition-colors leading-snug">
+                    {article.articleTitle}
+                  </h4>
+                  <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
+                    {article.articleExcerpt}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Pulse;
+```
+
+---
+
+## `XERIV\src\pages\Systems.jsx`
+
+```javascript
+import React from 'react';
+import { Briefcase, BarChart, Server, MonitorSmartphone, Calendar, CheckCircle, Hexagon, Terminal, ArrowUpLeft } from 'lucide-react';
+
+const Systems = () => {
+  const products = [
+    {
+      id: 1,
+      title: "XERIV ERP & POS System",
+      category: "Desktop / Enterprise",
+      tech: ["Electron", "React", "SQLite", "Tailwind"],
+      results: "سرعة تنفيذ 0.1s مع دعم كامل للعمل بلا إنترنت (Offline-First).",
+      desc: "نظام إدارة موارد متكامل ونقاط بيع مخصص للشركات. يتميز بمحرك قيود مخصص، قاعدة بيانات محلية فائقة السرعة، وتصميم زجاجي (Glassmorphism) يسهل على الموظفين استخدامه بدون تدريب.",
+      icon: <MonitorSmartphone className="text-cyan-400" size={28} strokeWidth={1.5} />,
+      glow: "group-hover:bg-cyan-500/20",
+      border: "hover:border-cyan-500/50"
+    },
+    {
+      id: 2,
+      title: "Phoenix Algorithmic Bot",
+      category: "FinTech / Quantitative AI",
+      tech: ["Python", "XGBoost", "Binance API", "MQL5"],
+      results: "أتمتة استراتيجيات (SMC & ICT) بسرعة استجابة 0.02 ثانية.",
+      desc: "بوت تداول خوارزمي متقدم يعمل على تحليل البيانات الزمنية (Time-Series) وتنفيذ أوامر التداول آلياً بناءً على مؤشرات زلازل الأسعار (Z-Score) وإدارة مخاطر صارمة لحماية رأس المال.",
+      icon: <BarChart className="text-blue-400" size={28} strokeWidth={1.5} />,
+      glow: "group-hover:bg-blue-500/20",
+      border: "hover:border-blue-500/50"
+    },
+    {
+      id: 3,
+      title: "Vision & DSP Engines",
+      category: "AI Integration / Vision",
+      tech: ["OpenCV", "MediaPipe", "Node.js", "Python"],
+      results: "دقة 99% في التعرف على الإيماءات وتحليل الإشارات المعقدة.",
+      desc: "محركات ذكاء اصطناعي مخصصة قادرة على قراءة حركات الجسم في الوقت الفعلي، ومعالجة الصوت الرقمي المتقدم للأنظمة الأمنية والطبية والصناعية.",
+      icon: <Server className="text-indigo-400" size={28} strokeWidth={1.5} />,
+      glow: "group-hover:bg-indigo-500/20",
+      border: "hover:border-indigo-500/50"
+    }
+  ];
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden flex flex-col items-center">
+      
+      {/* إضاءات الخلفية */}
+      <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-blue-900/10 rounded-full blur-[150px] pointer-events-none"></div>
+      
+      <div className="w-full max-w-7xl mx-auto space-y-20 relative z-10">
+        
+        {/* ========================================= */}
+        {/* الترويسة (Hero Section) */}
+        {/* ========================================= */}
+        <div className="text-center space-y-6 flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 bg-[#0b1120] border border-cyan-500/30 px-4 py-2 rounded-full text-xs font-black tracking-widest uppercase text-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.15)]">
+            <Terminal size={14} />
+            <span>XERIV Systems — B2B Solutions</span>
+          </div>
+          
+          <h1 className="heading-xeriv text-4xl md:text-5xl lg:text-6xl font-black text-white leading-tight max-w-4xl mx-auto">
+            نحن لا نكتب الكود فحسب.. <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400">
+              نحن نهندس أنظمة تضاعف أرباحك.
+            </span>
+          </h1>
+          
+          <p className="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
+            من أنظمة إدارة الموارد (ERP) المعقدة، إلى بوتات التداول الكمي ومحركات الذكاء الاصطناعي. 
+            نوفر لشركتك بنية تحتية برمجية صلبة، سريعة، وقابلة للتوسع اللانهائي.
+          </p>
+        </div>
+
+        {/* ========================================= */}
+        {/* معرض الأنظمة والبرمجيات (Products Catalog) */}
+        {/* ========================================= */}
+        <div>
+          <div className="flex items-center gap-3 mb-10 border-b border-slate-800/80 pb-4">
+            <Hexagon className="text-cyan-500" size={24} />
+            <h2 className="heading-xeriv text-2xl font-black text-white">
+              ترسانة الأنظمة والبرمجيات (Software Arsenal)
+            </h2>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {products.map((product) => (
+              <div 
+                key={product.id} 
+                className={`bg-[#0b1120] border border-slate-800 rounded-3xl p-8 transition-all duration-300 group flex flex-col h-full relative overflow-hidden ${product.border} hover:shadow-[0_0_35px_rgba(34,211,238,0.1)]`}
+              >
+                {/* توهج داخلي عند المرور */}
+                <div className={`absolute -bottom-20 -right-20 w-64 h-64 rounded-full blur-[80px] pointer-events-none transition-all duration-500 opacity-0 group-hover:opacity-100 ${product.glow}`}></div>
+                
+                <div className="flex justify-between items-start mb-6 relative z-10">
+                  <div className="bg-slate-900/80 border border-slate-700/50 p-4 rounded-2xl shadow-inner">
+                    {product.icon}
+                  </div>
+                  <span className="text-[10px] font-black tracking-wider uppercase text-slate-400 bg-slate-900 px-3 py-1.5 rounded-full border border-slate-800">
+                    {product.category}
+                  </span>
+                </div>
+                
+                <h3 className="heading-xeriv text-2xl font-black text-white mb-3 relative z-10">
+                  {product.title}
+                </h3>
+                
+                <p className="text-slate-400 text-sm leading-[1.8] mb-8 flex-grow relative z-10">
+                  {product.desc}
+                </p>
+                
+                <div className="space-y-5 mt-auto relative z-10">
+                  <div className="bg-[#030712]/50 border border-slate-800 rounded-xl p-4 flex items-start gap-3">
+                    <CheckCircle className="text-emerald-400 mt-0.5 shrink-0" size={16} />
+                    <span className="text-xs font-bold text-slate-300 leading-relaxed">{product.results}</span>
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800/60">
+                    {product.tech.map((t, index) => (
+                      <span key={index} className="text-[10px] font-mono text-cyan-200/70 bg-cyan-950/30 px-2.5 py-1 rounded-md border border-cyan-900/50">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ========================================= */}
+        {/* الدعوة لاتخاذ إجراء (B2B CTA Booking) */}
+        {/* ========================================= */}
+        <div className="bg-gradient-to-r from-[#0b1120] to-[#0a192f] border border-cyan-900/50 rounded-3xl p-10 md:p-14 flex flex-col md:flex-row items-center justify-between gap-10 shadow-2xl relative overflow-hidden">
+          {/* خط علوي مضيء */}
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-70"></div>
+          
+          <div className="md:w-2/3 space-y-4 relative z-10">
+            <span className="text-xs font-black text-cyan-400 tracking-widest uppercase">XERIV Enterprise Consulting</span>
+            <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight">
+              هل يواجه مشروعك تعقيدات هندسية؟
+            </h2>
+            <p className="text-slate-400 leading-relaxed text-sm md:text-base">
+              توقف عن إضاعة الوقت والميزانية مع الهواة. احجز جلسة استشارية تقنية لنناقش المعمارية البرمجية الصحيحة لمشروعك، وكيف نحوله إلى نظام قوي قابل للتوسع.
+            </p>
+          </div>
+          
+          <div className="md:w-1/3 w-full flex justify-end relative z-10">
+            <button className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-[0_0_25px_rgba(8,145,178,0.4)] hover:scale-105 hover:-translate-y-1">
+              <Calendar size={20} />
+              احجز مكالمة استشارية
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default Systems;
+```
+
+---
+
+## `xeriv-backend\package.json`
+
+```json
+{
+  "name": "xeriv-backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.21.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.1"
+  }
+}
+
+```
+
+---
+
+## `xeriv-backend\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const Article = require('./models/Article');
+const authRoutes = require('./routes/authRoutes');
+
+// التحقق الصارم من متغيرات البيئة قبل الإقلاع
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+    console.error('🚨 خطأ قاتل: تأكد من تعريف MONGO_URI و JWT_SECRET داخل ملف .env');
+    process.exit(1);
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// الاتصال بقاعدة البيانات
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+// مسارات المصادقة وبوابة العملاء
+app.use('/api/auth', authRoutes);
+
+// 1. مسار استقبال المقالات من AutoFactory
+app.post('/api/articles', async (req, res) => {
+    try {
+        const { articleTitle, articleExcerpt, sections } = req.body;
+        
+        if (!articleTitle) return res.status(400).json({ error: 'العنوان مطلوب' });
+
+        const newArticle = new Article({
+            articleTitle,
+            articleExcerpt: articleExcerpt || 'مقال تقني جديد من XERIV Pulse',
+            sections: sections || []
+        });
+
+        const savedArticle = await newArticle.save();
+        console.log(`📥 تم استلام وحفظ مقال جديد: ${articleTitle}`);
+        
+        res.status(201).json({ success: true, articleId: savedArticle._id });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المقال:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المقال' });
+    }
+});
+
+// 2. مسار جلب آخر المقالات لصفحة Pulse
+app.get('/api/articles/latest', async (req, res) => {
+    try {
+        const articles = await Article.find().sort({ createdAt: -1 }).limit(10);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقالات' });
+    }
+});
+
+// 3. مسار جلب مقال محدد بالـ ID لصفحة Article Details
+app.get('/api/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود' });
+        
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقال' });
+    }
+});
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Backend Server is running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\middleware\authMiddleware.js`
+
+```javascript
+const jwt = require('jsonwebtoken');
+
+const protect = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'غير مصرح بالدخول، التوكن مفقود.' });
+    }
+
+    const token = authHeader.split(' ')[1];
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+        next();
+    } catch (error) {
+        return res.status(401).json({ success: false, error: 'جلسة الدخول منتهية أو غير صالحة.' });
+    }
+};
+
+module.exports = { protect };
+```
+
+---
+
+## `xeriv-backend\models\Article.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const articleSchema = new mongoose.Schema({
+    articleTitle: { type: String, required: true },
+    articleExcerpt: { type: String, required: true },
+    sections: [{
+        heading: { type: String },
+        body: { type: String }
+    }],
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('Article', articleSchema);
+```
+
+---
+
+## `xeriv-backend\models\User.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const userSchema = new mongoose.Schema({
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: { type: String, required: true, minlength: 6 },
+    role: { type: String, enum: ['client', 'admin'], default: 'client' },
+    companyName: { type: String, default: '' },
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('User', userSchema);
+```
+
+---
+
+## `xeriv-backend\models\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const Article = require('./models/Article');
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// الاتصال بقاعدة البيانات
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+// 1. مسار استقبال المقالات من AutoFactory
+app.post('/api/articles', async (req, res) => {
+    try {
+        const { articleTitle, articleExcerpt, sections } = req.body;
+        
+        if (!articleTitle) return res.status(400).json({ error: 'العنوان مطلوب' });
+
+        const newArticle = new Article({
+            articleTitle,
+            articleExcerpt: articleExcerpt || 'مقال تقني جديد من XERIV Pulse',
+            sections: sections || []
+        });
+
+        const savedArticle = await newArticle.save();
+        console.log(`📥 تم استلام وحفظ مقال جديد: ${articleTitle}`);
+        
+        res.status(201).json({ success: true, articleId: savedArticle._id });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المقال:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المقال' });
+    }
+});
+
+// 2. مسار جلب آخر المقالات لصفحة Pulse
+app.get('/api/articles/latest', async (req, res) => {
+    try {
+        const articles = await Article.find().sort({ createdAt: -1 }).limit(10);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقالات' });
+    }
+});
+
+// 3. مسار جلب مقال محدد بالـ ID لصفحة Article Details
+app.get('/api/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود' });
+        
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقال' });
+    }
+});
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Backend Server is running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\routes\authRoutes.js`
+
+```javascript
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { protect } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+// إنشاء حساب جديد (Register)
+router.post('/register', async (req, res) => {
+    try {
+        const { fullName, email, password, companyName } = req.body;
+
+        if (!fullName || !email || !password) {
+            return res.status(400).json({ success: false, error: 'يرجى ملء جميع الحقول المطلوبة.' });
+        }
+
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({ success: false, error: 'هذا البريد الإلكتروني مسجل مسبقاً.' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const user = await User.create({
+            fullName,
+            email,
+            password: hashedPassword,
+            companyName
+        });
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        res.status(201).json({
+            success: true,
+            token,
+            user: {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                role: user.role,
+                companyName: user.companyName
+            }
+        });
+    } catch (error) {
+        console.error('❌ Register Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء إنشاء الحساب.' });
+    }
+});
+
+// تسجيل الدخول (Login)
+router.post('/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        res.json({
+            success: true,
+            token,
+            user: {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                role: user.role,
+                companyName: user.companyName
+            }
+        });
+    } catch (error) {
+        console.error('❌ Login Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء تسجيل الدخول.' });
+    }
+});
+
+// جلب بيانات المستخدم الحالي (Protected Route)
+router.get('/me', protect, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select('-password');
+        res.json({ success: true, user });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب بيانات الحساب.' });
+    }
+});
+
+module.exports = router;
+```
+
+---
+
+
+```
+
+---
+
+## `xerivnew.md`
+
+```markdown
+# Project Structure
+
+```text
+platformauto/
+    ├── extract_code.py
+    ├── xeriv.md
+    ├── xerivnew.md
+├── XERIV/
+    ├── README.md
+    ├── eslint.config.js
+    ├── extract_code.py
+    ├── index.html
+    ├── package.json
+    ├── postcss.config.js
+    ├── tailwind.config.js
+    ├── vite.config.js
+    ├── public/
+    ├── src/
+        ├── App.css
+        ├── App.jsx
+        ├── index.css
+        ├── main.jsx
+        ├── assets/
+        ├── components/
+            ├── Footer.jsx
+            ├── Navbar.jsx
+            ├── RichArticleRenderer.jsx
+            ├── RouteGuards.jsx
+            ├── SectionContentEditor.jsx
+        ├── contexts/
+            ├── AuthContext.jsx
+        ├── layouts/
+            ├── MainLayout.jsx
+        ├── pages/
+            ├── AdminDashboard.jsx
+            ├── AdminStudio.jsx
+            ├── ArticleDetails.jsx
+            ├── Auth.jsx
+            ├── CrashCourseDetails.jsx
+            ├── Dashboard.jsx
+            ├── Forge.jsx
+            ├── LandingPage.jsx
+            ├── Pulse.jsx
+            ├── SuperAdminDashboard.jsx
+            ├── Systems.jsx
+        ├── utils/
+├── models/
+├── xeriv-backend/
+    ├── .env
+    ├── package.json
+    ├── server.js
+    ├── middleware/
+        ├── authMiddleware.js
+    ├── models/
+        ├── Article.js
+        ├── AuditLog.js
+        ├── System.js
+        ├── User.js
+        ├── server.js
+    ├── routes/
+        ├── adminRoutes.js
+        ├── authRoutes.js
+        ├── contentRoutes.js
+        ├── superAdminRoutes.js
+```
+
+
+---
+
+# Source Code
+
+## `extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xerivnew.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
+
+## `xeriv.md`
+
+```markdown
+# Project Structure
+
+```text
+platformauto/
+    ├── extract_code.py
+    ├── xeriv.md
+├── XERIV/
+    ├── README.md
+    ├── eslint.config.js
+    ├── extract_code.py
+    ├── index.html
+    ├── package.json
+    ├── postcss.config.js
+    ├── tailwind.config.js
+    ├── vite.config.js
+    ├── public/
+    ├── src/
+        ├── App.css
+        ├── App.jsx
+        ├── index.css
+        ├── main.jsx
+        ├── assets/
+        ├── components/
+            ├── Footer.jsx
+            ├── Navbar.jsx
+        ├── contexts/
+        ├── layouts/
+            ├── MainLayout.jsx
+        ├── pages/
+            ├── ArticleDetails.jsx
+            ├── Auth.jsx
+            ├── Dashboard.jsx
+            ├── LandingPage.jsx
+            ├── Pulse.jsx
+            ├── Systems.jsx
+        ├── utils/
+├── models/
+├── xeriv-backend/
+    ├── .env
+    ├── package.json
+    ├── server.js
+    ├── middleware/
+        ├── authMiddleware.js
+    ├── models/
+        ├── Article.js
+        ├── User.js
+        ├── server.js
+    ├── routes/
+        ├── authRoutes.js
+```
+
+
+---
+
+# Source Code
+
+## `extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xeriv.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
+
+## `xeriv.md`
+
+```markdown
+
+```
+
+---
+
+## `XERIV\README.md`
+
+```markdown
+# React + Vite
+
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the ESLint configuration
+
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+```
+
+---
+
+## `XERIV\eslint.config.js`
+
+```javascript
+import js from '@eslint/js'
+import globals from 'globals'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+import { defineConfig, globalIgnores } from 'eslint/config'
+
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{js,jsx}'],
+    extends: [
+      js.configs.recommended,
+      reactHooks.configs.flat.recommended,
+      reactRefresh.configs.vite,
+    ],
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
+])
+
+```
+
+---
+
+## `XERIV\extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xeriv.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
+
+## `XERIV\index.html`
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>xeriv</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+```
+
+---
+
+## `XERIV\package.json`
+
+```json
+{
+  "name": "xeriv",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.21.1",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.77.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "autoprefixer": "^10.7.0",
+    "eslint": "^10.14.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.7",
+    "globals": "^17.13.0",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.3.6"
+  }
+}
+
+```
+
+---
+
+## `XERIV\postcss.config.js`
+
+```javascript
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+```
+
+---
+
+## `XERIV\tailwind.config.js`
+
+```javascript
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+```
+
+---
+
+## `XERIV\vite.config.js`
+
+```javascript
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+})
+
+```
+
+---
+
+## `XERIV\src\App.css`
+
+```css
+.counter {
+  font-size: 16px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 2px solid transparent;
+  transition: border-color 0.3s;
+  margin-bottom: 24px;
+
+  &:hover {
+    border-color: var(--accent-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.hero {
+  position: relative;
+
+  .base,
+  .framework,
+  .vite {
+    inset-inline: 0;
+    margin: 0 auto;
+  }
+
+  .base {
+    width: 170px;
+    position: relative;
+    z-index: 0;
+  }
+
+  .framework,
+  .vite {
+    position: absolute;
+  }
+
+  .framework {
+    z-index: 1;
+    top: 34px;
+    height: 28px;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
+      scale(1.4);
+  }
+
+  .vite {
+    z-index: 0;
+    top: 107px;
+    height: 26px;
+    width: auto;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
+      scale(0.8);
+  }
+}
+
+#center {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  place-content: center;
+  place-items: center;
+  flex-grow: 1;
+
+  @media (max-width: 1024px) {
+    padding: 32px 20px 24px;
+    gap: 18px;
+  }
+}
+
+#next-steps {
+  display: flex;
+  border-top: 1px solid var(--border);
+  text-align: left;
+
+  & > div {
+    flex: 1 1 0;
+    padding: 32px;
+    @media (max-width: 1024px) {
+      padding: 24px 20px;
+    }
+  }
+
+  .icon {
+    margin-bottom: 16px;
+    width: 22px;
+    height: 22px;
+  }
+
+  @media (max-width: 1024px) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+#docs {
+  border-right: 1px solid var(--border);
+
+  @media (max-width: 1024px) {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+#next-steps ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  margin: 32px 0 0;
+
+  .logo {
+    height: 18px;
+  }
+
+  a {
+    color: var(--text-h);
+    font-size: 16px;
+    border-radius: 6px;
+    background: var(--social-bg);
+    display: flex;
+    padding: 6px 12px;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: box-shadow 0.3s;
+
+    &:hover {
+      box-shadow: var(--shadow);
+    }
+    .button-icon {
+      height: 18px;
+      width: 18px;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    margin-top: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    li {
+      flex: 1 1 calc(50% - 8px);
+    }
+
+    a {
+      width: 100%;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+  }
+}
+
+#spacer {
+  height: 88px;
+  border-top: 1px solid var(--border);
+  @media (max-width: 1024px) {
+    height: 48px;
+  }
+}
+
+.ticks {
+  position: relative;
+  width: 100%;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -4.5px;
+    border: 5px solid transparent;
+  }
+
+  &::before {
+    left: 0;
+    border-left-color: var(--border);
+  }
+  &::after {
+    right: 0;
+    border-right-color: var(--border);
+  }
+}
+
+```
+
+---
+
+## `XERIV\src\App.jsx`
+
+```javascript
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import MainLayout from './layouts/MainLayout';
+import LandingPage from './pages/LandingPage';
+import Systems from './pages/Systems';
+import Pulse from './pages/Pulse';
+import ArticleDetails from './pages/ArticleDetails';
+import Auth from './pages/Auth';
+import Dashboard from './pages/Dashboard'; // 👈 استيراد لوحة القيادة المركزية
+
+const App = () => {
+  return (
+    <Router>
+      <div 
+        className="bg-[#030712] min-h-screen text-slate-300 font-sans flex flex-col overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-100" 
+        dir="rtl"
+      >
+        <MainLayout>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/systems" element={<Systems />} />
+            <Route path="/pulse" element={<Pulse />} />
+            <Route path="/article/:id" element={<ArticleDetails />} />
+            <Route path="/auth" element={<Auth />} />
+            <Route path="/dashboard" element={<Dashboard />} /> {/* 👈 مسار لوحة القيادة */}
+          </Routes>
+        </MainLayout>
+      </div>
+    </Router>
+  );
+};
+
+export default App;
+```
+
+---
+
+## `XERIV\src\index.css`
+
+```css
+@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#030712] text-slate-300 font-sans antialiased overflow-x-hidden;
+    font-family: 'Readex Pro', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5, h6, .heading-xeriv {
+    font-family: 'Alexandria', sans-serif;
+  }
+
+  ::selection {
+    @apply bg-cyan-500/30 text-cyan-100;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in-up {
+    animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  
+  .glass-panel {
+    @apply bg-[#0b1120]/80 backdrop-blur-xl border border-slate-800 shadow-2xl;
+  }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #030712; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+```
+
+---
+
+## `XERIV\src\main.jsx`
+
+```javascript
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App.jsx';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
+```
+
+---
+
+## `XERIV\src\components\Footer.jsx`
+
+```javascript
+import React from 'react';
+
+const Footer = () => {
+  return (
+    <footer className="bg-[#030712] border-t border-slate-800/50 py-8 text-center text-slate-500 text-xs font-bold">
+      <p>جميع الحقوق محفوظة © {new Date().getFullYear()} - إمبراطورية XERIV.</p>
+    </footer>
+  );
+};
+
+export default Footer;
+```
+
+---
+
+## `XERIV\src\components\Navbar.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Hexagon, Layers, Activity, User, ChevronLeft } from 'lucide-react';
+
+const Navbar = () => {
+  const location = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const navLinks = [
+    { path: '/systems', name: 'Systems', desc: 'الأنظمة والحلول', icon: <Layers size={16} /> },
+    { path: '/pulse', name: 'Pulse', desc: 'المرصد والمقالات', icon: <Activity size={16} /> },
+  ];
+
+  return (
+    <nav className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+      scrolled ? 'bg-[#030712]/80 backdrop-blur-xl border-b border-slate-800/80 py-3' : 'bg-transparent py-5'
+    }`}>
+      <div className="max-w-7xl mx-auto px-6 lg:px-12 flex justify-between items-center">
+        
+        {/* اللوجو - XERIV */}
+        <Link to="/" className="flex items-center gap-2.5 group">
+          <div className="relative flex items-center justify-center">
+            <Hexagon size={32} className="text-cyan-500 group-hover:text-cyan-400 transition-colors" strokeWidth={1.5} />
+            <div className="absolute w-2 h-2 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,211,238,0.8)]"></div>
+          </div>
+          <span className="text-2xl font-black text-white tracking-[0.2em] font-mono mt-1">
+            XERIV
+          </span>
+        </Link>
+
+        {/* الروابط المركزية (لشاشات الديسكتوب) */}
+        <div className="hidden md:flex items-center gap-8">
+          {navLinks.map((link) => {
+            const isActive = location.pathname.includes(link.path);
+            return (
+              <Link
+                key={link.path}
+                to={link.path}
+                className="group flex items-center gap-2 relative"
+              >
+                <div className={`transition-colors ${isActive ? 'text-cyan-400' : 'text-slate-400 group-hover:text-cyan-300'}`}>
+                  {link.icon}
+                </div>
+                <span className={`text-sm font-black uppercase tracking-widest transition-colors ${isActive ? 'text-white' : 'text-slate-300 group-hover:text-white'}`}>
+                  {link.name}
+                </span>
+                {isActive && (
+                  <div className="absolute -bottom-3 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-500 to-transparent"></div>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* بوابة العملاء (SSO) */}
+        <Link 
+          to="/auth" 
+          className="bg-slate-900/50 hover:bg-slate-800 border border-slate-700 hover:border-cyan-500/50 text-white px-5 py-2.5 rounded-full font-bold text-xs flex items-center gap-2 transition-all shadow-lg backdrop-blur-sm group"
+        >
+          <User size={16} className="text-cyan-400" />
+          <span className="tracking-wide">بوابة العملاء</span>
+          <ChevronLeft size={14} className="text-slate-500 group-hover:text-white group-hover:-translate-x-1 transition-all" />
+        </Link>
+      </div>
+    </nav>
+  );
+};
+
+export default Navbar;
+```
+
+---
+
+## `XERIV\src\layouts\MainLayout.jsx`
+
+```javascript
+import React from 'react';
+import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
+
+const MainLayout = ({ children }) => {
+  return (
+    <div className="flex flex-col min-h-screen" dir="rtl">
+      <Navbar />
+      <main className="flex-grow w-full">
+        {children}
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default MainLayout;
+```
+
+---
+
+## `XERIV\src\pages\ArticleDetails.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import axios from 'axios';
+import { ArrowRight, Clock, User, Share2, MonitorSmartphone, Zap, CheckCircle2, Hexagon, Loader2 } from 'lucide-react';
+
+const ArticleDetails = () => {
+  const { id } = useParams();
+  const [article, setArticle] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const fetchArticle = async () => {
+      try {
+        const res = await axios.get(`http://localhost:5001/api/articles/${id}`);
+        if (res.data.success) {
+          setArticle(res.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching article:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticle();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center pt-32 text-cyan-500">
+        <Loader2 size={48} className="animate-spin mb-4" />
+        <h2 className="heading-xeriv text-xl text-white">جاري تحميل المعرفة...</h2>
+      </div>
+    );
+  }
+
+  if (!article) {
+    return (
+      <div className="min-h-screen flex items-center justify-center pt-32">
+        <h2 className="heading-xeriv text-3xl text-rose-500">المقال غير موجود أو تم حذفه!</h2>
+      </div>
+    );
+  }
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+  };
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-96 bg-indigo-900/10 rounded-full blur-[150px] pointer-events-none"></div>
+
+      <div className="w-full max-w-4xl mx-auto relative z-10">
+        
+        {/* ترويسة المقال */}
+        <div className="mb-12 space-y-6 border-b border-slate-800/80 pb-10">
+          <Link to="/pulse" className="inline-flex items-center gap-2 text-slate-400 hover:text-cyan-400 transition-colors font-bold text-sm">
+            <ArrowRight size={16} /> العودة لمرصد Pulse
+          </Link>
+          
+          <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
+            <span className="uppercase tracking-wider text-indigo-400">هندسة النظم التقنية</span>
+            <span>•</span>
+            <span className="flex items-center gap-1"><Clock size={14} /> مقال دسم</span>
+            <span>•</span>
+            <span>{formatDate(article.createdAt)}</span>
+          </div>
+
+          <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
+            {article.articleTitle}
+          </h1>
+          <p className="text-xl text-slate-400 font-medium leading-relaxed">
+            {article.articleExcerpt}
+          </p>
+
+          <div className="flex items-center justify-between pt-6">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-cyan-900/40 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black">MC</div>
+              <div>
+                <p className="text-white font-bold text-sm">مهندس الذكاء الاصطناعي</p>
+                <p className="text-xs text-slate-400">المحرر التقني - XERIV Pulse</p>
+              </div>
+            </div>
+            <button className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 w-10 h-10 rounded-full flex items-center justify-center transition-colors">
+              <Share2 size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* محتوى المقال (الفصول) */}
+        <div className="text-slate-300 text-lg leading-[2.2] space-y-8 font-medium">
+          {article.sections.map((section, idx) => (
+            <div key={idx} className="mb-10">
+              <h2 className="heading-xeriv text-2xl font-black text-white mb-6 text-cyan-400">
+                {section.heading}
+              </h2>
+              <p className="whitespace-pre-line text-slate-300">
+                {section.body}
+              </p>
+              
+              {/* الفخ التسويقي يظهر بعد الفصل الثاني كفاصل استراتيجي */}
+              {idx === 1 && (
+                <div className="my-14 bg-gradient-to-r from-[#0b1120] to-[#071324] border border-cyan-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_40px_rgba(34,211,238,0.1)] relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-1 h-full bg-gradient-to-b from-cyan-400 to-blue-600"></div>
+                  <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+                  <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+                    <div className="w-20 h-20 shrink-0 bg-cyan-950/50 border border-cyan-500/30 rounded-2xl flex items-center justify-center text-cyan-400 shadow-inner">
+                      <MonitorSmartphone size={40} strokeWidth={1.5} />
+                    </div>
+                    <div className="flex-1 text-center md:text-right space-y-3">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-cyan-400 bg-cyan-950/50 px-3 py-1 rounded-full mb-1">
+                        <Zap size={12} className="animate-pulse" /> حلول جاهزة للشركات
+                      </div>
+                      <h3 className="heading-xeriv text-2xl font-black text-white">لماذا تكتفي بالأدوات إذا كان يمكنك امتلاك النظام بالكامل؟</h3>
+                      <p className="text-sm text-slate-400 leading-relaxed max-w-lg">
+                        نحن في XERIV نبني أنظمة ERP و POS متكاملة باستخدام أحدث التقنيات لعام 2026. أنظمة مصممة للعمل تحت الضغط وتتضمن أقوى محركات الذكاء الاصطناعي.
+                      </p>
+                    </div>
+                    <div className="shrink-0 w-full md:w-auto">
+                      <Link to="/systems" className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(8,145,178,0.4)] hover:scale-105">
+                        استكشف أنظمة XERIV <ArrowRight size={18} className="rotate-180" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* تذييل المقال */}
+        <div className="mt-16 pt-8 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold text-slate-400">التصنيفات:</span>
+            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">XERIV Pulse 2026</span>
+            <span className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono">AI Ecosystem</span>
+          </div>
+          <Link to="/auth" className="text-sm font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-2 transition-colors">
+            <Hexagon size={16} /> انضم لمركز القيادة الموحد
+          </Link>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default ArticleDetails;
+```
+
+---
+
+## `XERIV\src\pages\Auth.jsx`
+
+```javascript
+import React, { useState } from 'react';
+import { Hexagon, Mail, Lock, User, LogIn, UserPlus, ArrowRight, ShieldCheck, Zap } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+
+const Auth = () => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const [isLoading, setIsLoading] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    
+    setTimeout(() => {
+      setIsLoading(false);
+      navigate('/dashboard');
+    }, 1500);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+      
+      {/* ========================================= */}
+      {/* فيديو الخلفية السينمائي */}
+      {/* ========================================= */}
+      <video 
+        autoPlay 
+        loop 
+        muted 
+        playsInline 
+        className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-screen"
+      >
+        <source src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4" type="video/mp4" />
+      </video>
+
+      <div className="absolute inset-0 bg-[#030712]/80"></div>
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-900/20 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-indigo-900/20 rounded-full blur-[120px] pointer-events-none"></div>
+
+      <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 bg-[#0b1120]/60 backdrop-blur-3xl border border-slate-800/80 rounded-[2rem] shadow-[0_0_50px_rgba(8,145,178,0.15)] overflow-hidden relative z-10 animate-fade-in-up">
+        
+        {/* ========================================= */}
+        {/* القسم الأيمن: الرسالة التسويقية والهوية */}
+        {/* ========================================= */}
+        <div className="p-10 md:p-14 flex flex-col justify-center relative overflow-hidden border-b md:border-b-0 md:border-l border-slate-800/50">
+          
+          <Link to="/" className="inline-flex items-center gap-2 mb-10 group w-fit relative z-10">
+            <Hexagon size={28} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono">XERIV</span>
+          </Link>
+
+          <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight mb-6 relative z-10">
+            مرحباً بك في <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
+              مركز القيادة الموحد.
+            </span>
+          </h2>
+          
+          <p className="text-slate-400 text-sm leading-relaxed mb-8 relative z-10">
+            حساب واحد يمنحك وصولاً كاملاً لإمبراطورية XERIV. أدر أنظمتك، اقرأ تحليلاتنا الحصرية، واستعد لانطلاق أكاديمية المهندسين.
+          </p>
+
+          <div className="space-y-4 relative z-10">
+            <div className="flex items-center gap-3 text-sm text-slate-300 font-medium bg-slate-900/40 p-4 rounded-xl border border-slate-800/50 backdrop-blur-md">
+              <ShieldCheck className="text-emerald-400 shrink-0" size={20} />
+              <span>تشفير عسكري (End-to-End Encryption) لبياناتك.</span>
+            </div>
+            <div className="flex items-center gap-3 text-sm text-slate-300 font-medium bg-slate-900/40 p-4 rounded-xl border border-slate-800/50 backdrop-blur-md">
+              <Zap className="text-amber-400 shrink-0" size={20} />
+              <span>وصول فوري لتراخيص أنظمة (B2B) والمقالات المدفوعة.</span>
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================= */}
+        {/* القسم الأيسر: نموذج الدخول / التسجيل */}
+        {/* ========================================= */}
+        <div className="p-10 md:p-14 flex flex-col justify-center bg-[#050810]/80">
+          
+          <div className="flex bg-slate-900/80 border border-slate-800/80 p-1.5 rounded-2xl mb-10 relative">
+            <button 
+              onClick={() => setIsLogin(true)} 
+              className={`flex-1 py-3 rounded-xl text-sm font-black transition-all z-10 ${isLogin ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              تسجيل الدخول
+            </button>
+            <button 
+              onClick={() => setIsLogin(false)} 
+              className={`flex-1 py-3 rounded-xl text-sm font-black transition-all z-10 ${!isLogin ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              حساب جديد
+            </button>
+            <div 
+              className={`absolute top-1.5 bottom-1.5 w-[calc(50%-6px)] bg-slate-800 border border-slate-700/50 rounded-xl shadow-md transition-all duration-300 ease-in-out`}
+              style={{
+                transform: isLogin ? 'translateX(0)' : 'translateX(-100%)',
+                right: '6px'
+              }}
+            ></div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5 flex flex-col items-center">
+            {!isLogin && (
+              <div className="space-y-1.5 animate-fade-in-up w-full max-w-sm" style={{animationDuration: '0.3s'}}>
+                <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase w-full text-right block">الاسم الكامل</label>
+                <div className="relative group w-full">
+                  <User className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                  <input 
+                    type="text" 
+                    required 
+                    placeholder="مثال: أحمد عبد الله"
+                    className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pr-12 pl-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 backdrop-blur-sm"
+                    value={formData.name} 
+                    onChange={(e) => setFormData({...formData, name: e.target.value})} 
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5 w-full max-w-sm">
+              <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase w-full text-right block">البريد الإلكتروني</label>
+              <div className="relative group w-full">
+                <Mail className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                <input 
+                  type="email" 
+                  required 
+                  dir="ltr"
+                  placeholder="name@company.com"
+                  className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pl-4 pr-12 text-left focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 backdrop-blur-sm"
+                  value={formData.email} 
+                  onChange={(e) => setFormData({...formData, email: e.target.value})} 
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 w-full max-w-sm">
+              <div className="flex justify-between items-center w-full">
+                <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase text-right">كلمة المرور</label>
+                {isLogin && <a href="#" className="text-[11px] font-bold text-cyan-500 hover:text-cyan-400 transition-colors">نسيت الكلمة؟</a>}
+              </div>
+              <div className="relative group w-full">
+                <Lock className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                <input 
+                  type="password" 
+                  required 
+                  placeholder="••••••••"
+                  className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pr-12 pl-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 tracking-widest backdrop-blur-sm"
+                  value={formData.password} 
+                  onChange={(e) => setFormData({...formData, password: e.target.value})} 
+                />
+              </div>
+            </div>
+
+            <button 
+              disabled={isLoading} 
+              type="submit" 
+              className="w-full max-w-sm bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black py-4 rounded-xl transition-all flex justify-center items-center gap-2 mt-6 shadow-[0_0_20px_rgba(8,145,178,0.3)] hover:shadow-[0_0_30px_rgba(8,145,178,0.5)] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isLoading ? (
+                <span className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  جاري المصادقة...
+                </span>
+              ) : isLogin ? (
+                <>الدخول للنظام <LogIn size={18} className="transform scale-x-[-1]" /></>
+              ) : (
+                <>إنشاء حسابي الموحد <UserPlus size={18} className="transform scale-x-[-1]" /></>
+              )}
+            </button>
+          </form>
+          
+          <div className="mt-8 text-center">
+            <Link to="/" className="text-xs font-bold text-slate-500 hover:text-white transition-colors flex items-center justify-center gap-1">
+              <ArrowRight size={14} /> العودة للصفحة الرئيسية
+            </Link>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Auth;
+```
+
+---
+
+## `XERIV\src\pages\Dashboard.jsx`
+
+```javascript
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { 
+  LayoutDashboard, Terminal, Activity, BookOpen, ShieldCheck, 
+  Settings, LogOut, Bell, Search, Hexagon, Zap, ArrowUpLeft, 
+  Clock, CheckCircle2, AlertTriangle, CreditCard, ChevronLeft,
+  MonitorSmartphone // 👈 تم إضافة الأيقونة المفقودة هنا
+} from 'lucide-react';
+
+const Dashboard = () => {
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // بيانات العميل الوهمية (سيتم ربطها بـ Backend لاحقاً)
+  const user = {
+    name: "أحمد عبد الله",
+    role: "Enterprise Member",
+    exp: 2450,
+    joinDate: "نوفمبر 2026"
+  };
+
+  const sidebarLinks = [
+    { id: 'overview', name: 'نظرة عامة', icon: <LayoutDashboard size={18} /> },
+    { id: 'licenses', name: 'تراخيص الأنظمة (B2B)', icon: <Terminal size={18} /> },
+    { id: 'reading', name: 'مكتبة Pulse', icon: <Activity size={18} /> },
+    { id: 'academy', name: 'الأكاديمية (قريباً)', icon: <BookOpen size={18} /> },
+    { id: 'billing', name: 'الفواتير والاشتراكات', icon: <CreditCard size={18} /> },
+    { id: 'settings', name: 'الإعدادات', icon: <Settings size={18} /> },
+  ];
+
+  return (
+    // حاوية تمتد على كامل الشاشة (تخفي الـ Navbar العادي للموقع وتصنع App Shell خاص بها)
+    <div className="fixed inset-0 bg-[#030712] text-slate-300 flex overflow-hidden z-[100]" dir="rtl">
+      
+      {/* ========================================= */}
+      {/* 1. الشريط الجانبي (Sidebar) */}
+      {/* ========================================= */}
+      <aside className="w-72 bg-[#0b1120] border-l border-slate-800/80 flex flex-col relative z-20 shadow-[0_0_50px_rgba(0,0,0,0.5)] shrink-0">
+        
+        {/* اللوجو والهوية */}
+        <div className="h-20 flex items-center px-6 border-b border-slate-800/80">
+          <Link to="/" className="flex items-center gap-2.5 group w-fit">
+            <Hexagon size={24} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono mt-1">XERIV</span>
+          </Link>
+        </div>
+
+        {/* بطاقة المستخدم السريعة */}
+        <div className="p-6 border-b border-slate-800/50 bg-slate-900/20">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-cyan-600 to-blue-600 flex items-center justify-center text-white font-black text-lg shadow-[0_0_15px_rgba(8,145,178,0.4)] border border-cyan-400/30">
+              {user.name.charAt(0)}
+            </div>
+            <div>
+              <h3 className="font-bold text-white text-sm truncate">{user.name}</h3>
+              <p className="text-xs text-cyan-400 font-mono mt-0.5">{user.role}</p>
+            </div>
+          </div>
+          <div className="mt-4 bg-slate-900 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-400">
+              <Zap size={14} className="animate-pulse" /> رصيد الخبرة:
+            </div>
+            <span className="font-mono text-white text-xs">{user.exp} EXP</span>
+          </div>
+        </div>
+
+        {/* روابط التنقل (Navigation) */}
+        <nav className="flex-1 overflow-y-auto custom-scrollbar py-6 px-4 space-y-2">
+          <p className="px-3 text-[10px] font-black tracking-widest text-slate-500 uppercase mb-2">لوحة القيادة</p>
+          {sidebarLinks.map(link => (
+            <button
+              key={link.id}
+              onClick={() => setActiveTab(link.id)}
+              className={`w-full flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold transition-all ${
+                activeTab === link.id 
+                  ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-inner' 
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-white border border-transparent'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                {link.icon}
+                <span>{link.name}</span>
+              </div>
+              {activeTab === link.id && <ChevronLeft size={16} className="text-cyan-500" />}
+            </button>
+          ))}
+        </nav>
+
+        {/* تذييل الشريط الجانبي (تسجيل الخروج) */}
+        <div className="p-4 border-t border-slate-800/80">
+          <Link to="/" className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors">
+            <LogOut size={18} />
+            <span>تسجيل الخروج</span>
+          </Link>
+        </div>
+      </aside>
+
+      {/* ========================================= */}
+      {/* 2. منطقة المحتوى الرئيسية (Main Content) */}
+      {/* ========================================= */}
+      <main className="flex-1 flex flex-col relative overflow-hidden bg-[#030712]">
+        
+        {/* إضاءة خلفية ناعمة */}
+        <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+        {/* شريط الأدوات العلوي (Topbar) */}
+        <header className="h-20 border-b border-slate-800/80 bg-[#0b1120]/50 backdrop-blur-xl flex items-center justify-between px-8 relative z-10 shrink-0">
+          <div className="flex items-center gap-4 w-full max-w-md">
+            <div className="relative w-full group">
+              <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={16} />
+              <input 
+                type="text" 
+                placeholder="ابحث عن نظام، ترخيص، أو مقال..." 
+                className="w-full bg-slate-900 border border-slate-800 rounded-full py-2.5 pr-11 pl-4 text-sm text-white focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-full">
+              <ShieldCheck size={14} className="text-emerald-400" />
+              <span className="text-[11px] font-bold text-emerald-300 tracking-wider">الاتصال مشفر وآمن</span>
+            </div>
+            <button className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-600 transition-all relative">
+              <Bell size={18} />
+              <span className="absolute top-2 right-2.5 w-2 h-2 bg-rose-500 rounded-full animate-pulse border border-slate-900"></span>
+            </button>
+          </div>
+        </header>
+
+        {/* المحتوى المتغير (Dynamic Content) */}
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 relative z-10 custom-scrollbar">
+          
+          {activeTab === 'overview' && (
+            <div className="max-w-6xl mx-auto space-y-8 animate-fade-in-up">
+              
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                  <h2 className="heading-xeriv text-3xl font-black text-white">نظرة عامة على الأنظمة</h2>
+                  <p className="text-sm text-slate-400 mt-2">إليك ملخص سريع لحالة حسابك وتراخيصك الحالية.</p>
+                </div>
+                <Link to="/systems" className="bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all shadow-[0_0_15px_rgba(8,145,178,0.3)] flex items-center gap-2 w-fit">
+                  تصفح أنظمة جديدة <ArrowUpLeft size={16} />
+                </Link>
+              </div>
+
+              {/* بطاقات الإحصائيات (Stats Widgets) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-cyan-500/10 rounded-xl text-cyan-400"><Terminal size={20} /></div>
+                    <span className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-md">مُفعّل</span>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">1</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">تراخيص الأنظمة النشطة (B2B)</p>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-indigo-500/10 rounded-xl text-indigo-400"><Activity size={20} /></div>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">14</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">المقالات والتحليلات المحفوظة</p>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-amber-500/10 rounded-xl text-amber-400"><Zap size={20} /></div>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">{user.exp}</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">رصيد الخبرة (EXP)</p>
+                </div>
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-rose-500/10 rounded-xl text-rose-400"><AlertTriangle size={20} /></div>
+                  </div>
+                  <p className="text-lg font-black text-white mt-1.5">لا توجد تنبيهات</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">حالة الأمان والمدفوعات</p>
+                </div>
+              </div>
+
+              {/* تراخيصي (My Licenses) + أحدث المقالات (Recent Pulse) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
+                
+                {/* قائمة التراخيص النشطة */}
+                <div className="lg:col-span-8 bg-[#0b1120]/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col">
+                  <h3 className="text-lg font-black text-white mb-6 flex items-center gap-2">
+                    <Terminal className="text-cyan-400" size={20} /> تراخيص الأنظمة الخاصة بي
+                  </h3>
+                  
+                  <div className="bg-slate-900/50 border border-slate-800 hover:border-cyan-500/30 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-6 transition-all group mt-auto mb-auto">
+                    <div className="flex items-center gap-4 w-full md:w-auto">
+                      <div className="w-14 h-14 bg-cyan-950/50 border border-cyan-500/30 rounded-xl flex items-center justify-center text-cyan-400 shrink-0">
+                        <MonitorSmartphone size={24} />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="heading-xeriv font-black text-white text-base">XERIV ERP & POS</h4>
+                          <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/30 flex items-center gap-1">
+                            <CheckCircle2 size={10} /> نشط
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-400 font-mono tracking-wider">License: XRV-9942-AXB-2026</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3 w-full md:w-auto">
+                      <button className="flex-1 md:flex-none bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition-colors">
+                        تحميل (v2.1)
+                      </button>
+                      <button className="flex-1 md:flex-none bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-black px-4 py-2.5 rounded-lg transition-colors shadow-lg">
+                        لوحة النظام
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* أحدث ما تم رصده في Pulse */}
+                <div className="lg:col-span-4 bg-[#0b1120]/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-lg font-black text-white flex items-center gap-2">
+                      <Activity className="text-indigo-400" size={20} /> مقالات محفوظة
+                    </h3>
+                    <Link to="/pulse" className="text-xs font-bold text-indigo-400 hover:text-indigo-300">المرصد كامل ➔</Link>
+                  </div>
+
+                  <div className="space-y-4 flex-1">
+                    <Link to="/article/1" className="block bg-slate-900 hover:bg-slate-800 border border-slate-800/80 p-4 rounded-2xl transition-all">
+                      <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 mb-1.5">
+                        <Clock size={12} /> منذ يومين
+                      </div>
+                      <h4 className="text-sm font-bold text-slate-200 line-clamp-2 leading-snug">
+                        كيف تبني نظام POS متكامل بـ Electron.js وتتجاوز مشكلة الاتصال بالإنترنت؟
+                      </h4>
+                    </Link>
+                    <div className="block bg-slate-900 border border-slate-800/80 p-4 rounded-2xl opacity-60">
+                      <h4 className="text-sm font-bold text-slate-400 line-clamp-2 leading-snug">
+                        وداعاً للاشتراكات: كيف تبني AI Agent خاصاً بشركتك بـ 5 دولارات شهرياً
+                      </h4>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* الرسالة التحذيرية المؤقتة للأجنحة التي لم تبرمج بعد داخل لوحة القيادة */}
+          {activeTab !== 'overview' && (
+            <div className="h-full flex flex-col items-center justify-center text-center animate-fade-in-up mt-20">
+              <Hexagon size={64} className="text-slate-700 mb-6" strokeWidth={1} />
+              <h2 className="heading-xeriv text-3xl font-black text-white mb-2">جاري تجهيز هذا الجناح</h2>
+              <p className="text-slate-400 max-w-md">أنت تحاول الوصول إلى جناح ( {sidebarLinks.find(l => l.id === activeTab)?.name} ) وهو حالياً قيد التطوير في مركز الهندسة. سيتم إطلاقه قريباً.</p>
+              <button onClick={() => setActiveTab('overview')} className="mt-8 bg-cyan-600/10 text-cyan-400 border border-cyan-500/30 px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-cyan-600 hover:text-white transition-all">
+                العودة للوحة الرئيسية
+              </button>
+            </div>
+          )}
+
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default Dashboard;
+```
+
+---
+
+## `XERIV\src\pages\LandingPage.jsx`
+
+```javascript
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Layers, Activity, BookOpen, ShieldCheck, ArrowUpLeft, ChevronDown } from 'lucide-react';
+
+const LandingPage = () => {
+  return (
+    <div className="flex flex-col min-h-screen">
+      
+      {/* ========================================= */}
+      {/* 1. الحاوية السينمائية (The Cinematic Hero) */}
+      {/* ========================================= */}
+      <div className="relative w-full h-screen flex items-center justify-center overflow-hidden">
+        
+{/* فيديو الخلفية التكنولوجي */}
+        <video 
+          autoPlay 
+          loop 
+          muted 
+          playsInline 
+          className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen"
+        >
+          {/* رابط فيديو احترافي ومستقر للخوادم والبيانات */}
+          <source src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4" type="video/mp4" />
+        </video>
+
+        {/* طبقات التدرج اللوني (Overlays) لدمج الفيديو مع الخلفية وإبراز النص */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 to-[#030712]"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-cyan-900/20 via-transparent to-transparent"></div>
+
+        {/* المحتوى المركزي */}
+        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto flex flex-col items-center animate-fade-in-up mt-16">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.1)]">
+            <span className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-pulse"></span>
+            Xeriv Ecosystem 1.0
+          </div>
+          
+          <h1 className="heading-xeriv text-5xl md:text-7xl font-black text-white leading-[1.2] mb-6 tracking-tight">
+            نهندس أنظمة الأعمال، <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500">
+              ونبني عقول المستقبل.
+            </span>
+          </h1>
+          
+          <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
+            نحن لسنا مجرد وكالة برمجيات؛ نحن بيئة متكاملة. من أنظمة الإدارة المعقدة (B2B) التي تضاعف أرباحك، إلى المرصد التقني الذي يبقيك في صدارة وادي السيليكون.
+          </p>
+
+          <button 
+            onClick={() => document.getElementById('ecosystem').scrollIntoView({ behavior: 'smooth' })}
+            className="bg-cyan-600 hover:bg-cyan-500 text-white px-8 py-4 rounded-full font-black flex items-center gap-2 transition-all shadow-[0_0_30px_rgba(8,145,178,0.4)] hover:scale-105"
+          >
+            استكشف الأجنحة <ChevronDown size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* ========================================= */}
+      {/* 2. شبكة النظام البيئي (Ecosystem Grid) */}
+      {/* ========================================= */}
+      <div id="ecosystem" className="relative bg-[#030712] py-24 px-6 z-20 border-t border-slate-800/50">
+        <div className="max-w-7xl mx-auto space-y-12">
+          
+          <div className="text-center space-y-4 mb-16">
+            <h2 className="text-sm font-black text-cyan-500 tracking-[0.2em] uppercase font-mono">The Infrastructure</h2>
+            <h3 className="heading-xeriv text-3xl md:text-4xl font-black text-white">اختر الجناح الذي تريده</h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* 1. Systems (مفتوح) */}
+            <Link to="/systems" className="group relative bg-[#0b1120] border border-slate-800 hover:border-cyan-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(8,145,178,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+              
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                  <Layers size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-cyan-500 group-hover:text-slate-900 group-hover:border-cyan-400 transition-all">
+                  <ArrowUpLeft size={20} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-cyan-400 tracking-widest uppercase font-mono">Xeriv Systems</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-white">أنظمة وحلول الأعمال (B2B)</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  ترسانة من البرمجيات القوية (Mini ERP, POS, Trading Bots) مصممة لتسريع نمو شركتك وأتمتة عملياتك بالكامل.
+                </p>
+              </div>
+            </Link>
+
+            {/* 2. Pulse (مفتوح) */}
+            <Link to="/pulse" className="group relative bg-[#0b1120] border border-slate-800 hover:border-indigo-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(99,102,241,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 left-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
+              
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                  <Activity size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
+                  <ArrowUpLeft size={20} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-indigo-400 tracking-widest uppercase font-mono">Xeriv Pulse</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-white">المرصد والمقالات التقنية</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  نبض وادي السيليكون في شاشتك. تحليلات عميقة، أدوات ذكاء اصطناعي، ومقالات تفصيلية تنقل معرفتك للمستوى التالي.
+                </p>
+              </div>
+            </Link>
+
+            {/* 3. Forge (قريباً) */}
+            <div className="relative bg-[#050914] border border-slate-800/50 rounded-3xl p-8 md:p-10 flex flex-col justify-between h-[320px] opacity-60 cursor-not-allowed">
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-500">
+                  <BookOpen size={28} strokeWidth={1.5} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-slate-500 tracking-widest uppercase font-mono">Xeriv Forge</span>
+                  <span className="bg-amber-500/10 text-amber-500 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-amber-500/20">Coming Soon</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-slate-300">أكاديمية المهندسين</h4>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  مصنع العقول. شهادات مهنية خارقة وكراش كورسات تبنيك من الصفر المطلق إلى الاحتراف المعماري. (جاري التجهيز).
+                </p>
+              </div>
+            </div>
+
+            {/* 4. Prime (قريباً) */}
+            <div className="relative bg-[#050914] border border-slate-800/50 rounded-3xl p-8 md:p-10 flex flex-col justify-between h-[320px] opacity-60 cursor-not-allowed">
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-500">
+                  <ShieldCheck size={28} strokeWidth={1.5} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-slate-500 tracking-widest uppercase font-mono">Xeriv Prime</span>
+                  <span className="bg-amber-500/10 text-amber-500 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-amber-500/20">Coming Soon</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-slate-300">مركز الاعتماد والتقييم</h4>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  امتحانات تحديد المستوى، وشارات رقمية مشفرة تثبت كفاءتك التقنية للشركات العالمية. (جاري التجهيز).
+                </p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  );
+};
+
+export default LandingPage;
+```
+
+---
+
+## `XERIV\src\pages\Pulse.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import axios from 'axios';
+import { Activity, Clock, ArrowUpLeft, Zap, Sparkles, BookOpen, Loader2 } from 'lucide-react';
+
+const Pulse = () => {
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchArticles = async () => {
+      try {
+        const res = await axios.get('http://localhost:5001/api/articles/latest');
+        if (res.data.success) {
+          setArticles(res.data.data);
+        }
+      } catch (error) {
+        console.error("Error fetching articles:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticles();
+  }, []);
+
+  const formatDate = (dateString) => {
+    const options = { year: 'numeric', month: 'long', day: 'numeric' };
+    return new Date(dateString).toLocaleDateString('ar-EG', options);
+  };
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden">
+      <div className="absolute top-20 right-10 w-[400px] h-[400px] bg-indigo-900/10 rounded-full blur-[100px] pointer-events-none"></div>
+      <div className="absolute top-1/2 left-0 w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+      <div className="w-full max-w-7xl mx-auto space-y-16 relative z-10">
+        
+        {/* الترويسة */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-slate-800/80 pb-8">
+          <div className="space-y-4 max-w-3xl">
+            <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase text-indigo-400">
+              <Activity size={14} className="animate-pulse" />
+              <span>XERIV Pulse — The Radar</span>
+            </div>
+            <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
+              نبض <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">التكنولوجيا.</span>
+            </h1>
+            <p className="text-slate-400 text-lg leading-relaxed">
+              تحليلات هندسية، أدلة تطبيقية، وأسرار وادي السيليكون التقنية. هنا نكتب بشغف للمهندسين والمؤسسين الذين يرفضون السطحية.
+            </p>
+          </div>
+          <div className="bg-[#0b1120] border border-slate-800 rounded-2xl p-5 flex flex-col justify-center shrink-0 w-full md:w-64">
+            <span className="text-xs font-black text-slate-500 uppercase tracking-wider mb-2">النشرة البريدية</span>
+            <p className="text-white font-bold text-sm mb-4">انضم لـ 500+ مطور يستقبلون شفراتنا الأسبوعية.</p>
+            <Link to="/auth" className="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2.5 rounded-xl transition-colors flex justify-center items-center gap-2">
+              <Sparkles size={14} className="text-cyan-400" /> اشترك مجاناً
+            </Link>
+          </div>
+        </div>
+
+        {/* شبكة المقالات */}
+        {loading ? (
+          <div className="flex justify-center items-center py-20 text-indigo-400">
+            <Loader2 size={40} className="animate-spin" />
+          </div>
+        ) : articles.length === 0 ? (
+          <div className="text-center py-20 text-slate-500 font-bold text-xl">
+            لا توجد مقالات حالياً. استخدم AutoFactory لتوليد المقالات!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* المقال الرئيسي (الأحدث) */}
+            <div className="lg:col-span-8">
+              <Link to={`/article/${articles[0]._id}`} className="group block bg-[#0b1120] border border-slate-800 hover:border-indigo-500/40 rounded-3xl p-6 md:p-10 transition-all duration-300 h-full relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
+                <div className="relative z-10 flex flex-col h-full justify-between gap-8">
+                  <div className="flex justify-between items-start gap-4">
+                    <span className="inline-flex items-center gap-1.5 bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1.5 rounded-lg border border-indigo-500/30">
+                      <Zap size={14} className="text-amber-400" /> مقال مميز (أحدث إصدار)
+                    </span>
+                    <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
+                      <ArrowUpLeft size={18} />
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4 text-xs font-bold text-slate-500">
+                      <span className="uppercase tracking-wider text-cyan-400">XERIV Exclusive</span>
+                      <span>•</span>
+                      <span>{formatDate(articles[0].createdAt)}</span>
+                    </div>
+                    <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight group-hover:text-indigo-100 transition-colors">
+                      {articles[0].articleTitle}
+                    </h2>
+                    <p className="text-slate-400 text-base md:text-lg leading-relaxed">
+                      {articles[0].articleExcerpt}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            </div>
+
+            {/* باقي المقالات القائمة الجانبية */}
+            <div className="lg:col-span-4 flex flex-col gap-6">
+              <h3 className="text-sm font-black text-slate-400 tracking-widest uppercase mb-2 flex items-center gap-2">
+                <BookOpen size={16} className="text-cyan-400" /> أرشيف المقالات
+              </h3>
+              {articles.slice(1).map((article) => (
+                <Link key={article._id} to={`/article/${article._id}`} className="group block bg-[#0b1120] border border-slate-800/80 hover:border-slate-600 rounded-2xl p-5 transition-all hover:bg-slate-900/80">
+                  <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500 mb-3">
+                    <span className="uppercase text-indigo-400">Tech & Auto</span>
+                    <span>•</span>
+                    <span>{formatDate(article.createdAt)}</span>
+                  </div>
+                  <h4 className="heading-xeriv text-lg font-bold text-slate-200 mb-2 group-hover:text-white transition-colors leading-snug">
+                    {article.articleTitle}
+                  </h4>
+                  <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
+                    {article.articleExcerpt}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Pulse;
+```
+
+---
+
+## `XERIV\src\pages\Systems.jsx`
+
+```javascript
+import React from 'react';
+import { Briefcase, BarChart, Server, MonitorSmartphone, Calendar, CheckCircle, Hexagon, Terminal, ArrowUpLeft } from 'lucide-react';
+
+const Systems = () => {
+  const products = [
+    {
+      id: 1,
+      title: "XERIV ERP & POS System",
+      category: "Desktop / Enterprise",
+      tech: ["Electron", "React", "SQLite", "Tailwind"],
+      results: "سرعة تنفيذ 0.1s مع دعم كامل للعمل بلا إنترنت (Offline-First).",
+      desc: "نظام إدارة موارد متكامل ونقاط بيع مخصص للشركات. يتميز بمحرك قيود مخصص، قاعدة بيانات محلية فائقة السرعة، وتصميم زجاجي (Glassmorphism) يسهل على الموظفين استخدامه بدون تدريب.",
+      icon: <MonitorSmartphone className="text-cyan-400" size={28} strokeWidth={1.5} />,
+      glow: "group-hover:bg-cyan-500/20",
+      border: "hover:border-cyan-500/50"
+    },
+    {
+      id: 2,
+      title: "Phoenix Algorithmic Bot",
+      category: "FinTech / Quantitative AI",
+      tech: ["Python", "XGBoost", "Binance API", "MQL5"],
+      results: "أتمتة استراتيجيات (SMC & ICT) بسرعة استجابة 0.02 ثانية.",
+      desc: "بوت تداول خوارزمي متقدم يعمل على تحليل البيانات الزمنية (Time-Series) وتنفيذ أوامر التداول آلياً بناءً على مؤشرات زلازل الأسعار (Z-Score) وإدارة مخاطر صارمة لحماية رأس المال.",
+      icon: <BarChart className="text-blue-400" size={28} strokeWidth={1.5} />,
+      glow: "group-hover:bg-blue-500/20",
+      border: "hover:border-blue-500/50"
+    },
+    {
+      id: 3,
+      title: "Vision & DSP Engines",
+      category: "AI Integration / Vision",
+      tech: ["OpenCV", "MediaPipe", "Node.js", "Python"],
+      results: "دقة 99% في التعرف على الإيماءات وتحليل الإشارات المعقدة.",
+      desc: "محركات ذكاء اصطناعي مخصصة قادرة على قراءة حركات الجسم في الوقت الفعلي، ومعالجة الصوت الرقمي المتقدم للأنظمة الأمنية والطبية والصناعية.",
+      icon: <Server className="text-indigo-400" size={28} strokeWidth={1.5} />,
+      glow: "group-hover:bg-indigo-500/20",
+      border: "hover:border-indigo-500/50"
+    }
+  ];
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden flex flex-col items-center">
+      
+      {/* إضاءات الخلفية */}
+      <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-blue-900/10 rounded-full blur-[150px] pointer-events-none"></div>
+      
+      <div className="w-full max-w-7xl mx-auto space-y-20 relative z-10">
+        
+        {/* ========================================= */}
+        {/* الترويسة (Hero Section) */}
+        {/* ========================================= */}
+        <div className="text-center space-y-6 flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 bg-[#0b1120] border border-cyan-500/30 px-4 py-2 rounded-full text-xs font-black tracking-widest uppercase text-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.15)]">
+            <Terminal size={14} />
+            <span>XERIV Systems — B2B Solutions</span>
+          </div>
+          
+          <h1 className="heading-xeriv text-4xl md:text-5xl lg:text-6xl font-black text-white leading-tight max-w-4xl mx-auto">
+            نحن لا نكتب الكود فحسب.. <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400">
+              نحن نهندس أنظمة تضاعف أرباحك.
+            </span>
+          </h1>
+          
+          <p className="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
+            من أنظمة إدارة الموارد (ERP) المعقدة، إلى بوتات التداول الكمي ومحركات الذكاء الاصطناعي. 
+            نوفر لشركتك بنية تحتية برمجية صلبة، سريعة، وقابلة للتوسع اللانهائي.
+          </p>
+        </div>
+
+        {/* ========================================= */}
+        {/* معرض الأنظمة والبرمجيات (Products Catalog) */}
+        {/* ========================================= */}
+        <div>
+          <div className="flex items-center gap-3 mb-10 border-b border-slate-800/80 pb-4">
+            <Hexagon className="text-cyan-500" size={24} />
+            <h2 className="heading-xeriv text-2xl font-black text-white">
+              ترسانة الأنظمة والبرمجيات (Software Arsenal)
+            </h2>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {products.map((product) => (
+              <div 
+                key={product.id} 
+                className={`bg-[#0b1120] border border-slate-800 rounded-3xl p-8 transition-all duration-300 group flex flex-col h-full relative overflow-hidden ${product.border} hover:shadow-[0_0_35px_rgba(34,211,238,0.1)]`}
+              >
+                {/* توهج داخلي عند المرور */}
+                <div className={`absolute -bottom-20 -right-20 w-64 h-64 rounded-full blur-[80px] pointer-events-none transition-all duration-500 opacity-0 group-hover:opacity-100 ${product.glow}`}></div>
+                
+                <div className="flex justify-between items-start mb-6 relative z-10">
+                  <div className="bg-slate-900/80 border border-slate-700/50 p-4 rounded-2xl shadow-inner">
+                    {product.icon}
+                  </div>
+                  <span className="text-[10px] font-black tracking-wider uppercase text-slate-400 bg-slate-900 px-3 py-1.5 rounded-full border border-slate-800">
+                    {product.category}
+                  </span>
+                </div>
+                
+                <h3 className="heading-xeriv text-2xl font-black text-white mb-3 relative z-10">
+                  {product.title}
+                </h3>
+                
+                <p className="text-slate-400 text-sm leading-[1.8] mb-8 flex-grow relative z-10">
+                  {product.desc}
+                </p>
+                
+                <div className="space-y-5 mt-auto relative z-10">
+                  <div className="bg-[#030712]/50 border border-slate-800 rounded-xl p-4 flex items-start gap-3">
+                    <CheckCircle className="text-emerald-400 mt-0.5 shrink-0" size={16} />
+                    <span className="text-xs font-bold text-slate-300 leading-relaxed">{product.results}</span>
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800/60">
+                    {product.tech.map((t, index) => (
+                      <span key={index} className="text-[10px] font-mono text-cyan-200/70 bg-cyan-950/30 px-2.5 py-1 rounded-md border border-cyan-900/50">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ========================================= */}
+        {/* الدعوة لاتخاذ إجراء (B2B CTA Booking) */}
+        {/* ========================================= */}
+        <div className="bg-gradient-to-r from-[#0b1120] to-[#0a192f] border border-cyan-900/50 rounded-3xl p-10 md:p-14 flex flex-col md:flex-row items-center justify-between gap-10 shadow-2xl relative overflow-hidden">
+          {/* خط علوي مضيء */}
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-70"></div>
+          
+          <div className="md:w-2/3 space-y-4 relative z-10">
+            <span className="text-xs font-black text-cyan-400 tracking-widest uppercase">XERIV Enterprise Consulting</span>
+            <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight">
+              هل يواجه مشروعك تعقيدات هندسية؟
+            </h2>
+            <p className="text-slate-400 leading-relaxed text-sm md:text-base">
+              توقف عن إضاعة الوقت والميزانية مع الهواة. احجز جلسة استشارية تقنية لنناقش المعمارية البرمجية الصحيحة لمشروعك، وكيف نحوله إلى نظام قوي قابل للتوسع.
+            </p>
+          </div>
+          
+          <div className="md:w-1/3 w-full flex justify-end relative z-10">
+            <button className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-[0_0_25px_rgba(8,145,178,0.4)] hover:scale-105 hover:-translate-y-1">
+              <Calendar size={20} />
+              احجز مكالمة استشارية
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default Systems;
+```
+
+---
+
+## `xeriv-backend\package.json`
+
+```json
+{
+  "name": "xeriv-backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.21.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.1"
+  }
+}
+
+```
+
+---
+
+## `xeriv-backend\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const Article = require('./models/Article');
+const authRoutes = require('./routes/authRoutes');
+
+// التحقق الصارم من متغيرات البيئة قبل الإقلاع
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+    console.error('🚨 خطأ قاتل: تأكد من تعريف MONGO_URI و JWT_SECRET داخل ملف .env');
+    process.exit(1);
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// الاتصال بقاعدة البيانات
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+// مسارات المصادقة وبوابة العملاء
+app.use('/api/auth', authRoutes);
+
+// 1. مسار استقبال المقالات من AutoFactory
+app.post('/api/articles', async (req, res) => {
+    try {
+        const { articleTitle, articleExcerpt, sections } = req.body;
+        
+        if (!articleTitle) return res.status(400).json({ error: 'العنوان مطلوب' });
+
+        const newArticle = new Article({
+            articleTitle,
+            articleExcerpt: articleExcerpt || 'مقال تقني جديد من XERIV Pulse',
+            sections: sections || []
+        });
+
+        const savedArticle = await newArticle.save();
+        console.log(`📥 تم استلام وحفظ مقال جديد: ${articleTitle}`);
+        
+        res.status(201).json({ success: true, articleId: savedArticle._id });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المقال:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المقال' });
+    }
+});
+
+// 2. مسار جلب آخر المقالات لصفحة Pulse
+app.get('/api/articles/latest', async (req, res) => {
+    try {
+        const articles = await Article.find().sort({ createdAt: -1 }).limit(10);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقالات' });
+    }
+});
+
+// 3. مسار جلب مقال محدد بالـ ID لصفحة Article Details
+app.get('/api/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود' });
+        
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقال' });
+    }
+});
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Backend Server is running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\middleware\authMiddleware.js`
+
+```javascript
+const jwt = require('jsonwebtoken');
+
+const protect = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'غير مصرح بالدخول، التوكن مفقود.' });
+    }
+
+    const token = authHeader.split(' ')[1];
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+        next();
+    } catch (error) {
+        return res.status(401).json({ success: false, error: 'جلسة الدخول منتهية أو غير صالحة.' });
+    }
+};
+
+module.exports = { protect };
+```
+
+---
+
+## `xeriv-backend\models\Article.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const articleSchema = new mongoose.Schema({
+    articleTitle: { type: String, required: true },
+    articleExcerpt: { type: String, required: true },
+    sections: [{
+        heading: { type: String },
+        body: { type: String }
+    }],
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('Article', articleSchema);
+```
+
+---
+
+## `xeriv-backend\models\User.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const userSchema = new mongoose.Schema({
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: { type: String, required: true, minlength: 6 },
+    role: { type: String, enum: ['client', 'admin'], default: 'client' },
+    companyName: { type: String, default: '' },
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('User', userSchema);
+```
+
+---
+
+## `xeriv-backend\models\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const Article = require('./models/Article');
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// الاتصال بقاعدة البيانات
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+// 1. مسار استقبال المقالات من AutoFactory
+app.post('/api/articles', async (req, res) => {
+    try {
+        const { articleTitle, articleExcerpt, sections } = req.body;
+        
+        if (!articleTitle) return res.status(400).json({ error: 'العنوان مطلوب' });
+
+        const newArticle = new Article({
+            articleTitle,
+            articleExcerpt: articleExcerpt || 'مقال تقني جديد من XERIV Pulse',
+            sections: sections || []
+        });
+
+        const savedArticle = await newArticle.save();
+        console.log(`📥 تم استلام وحفظ مقال جديد: ${articleTitle}`);
+        
+        res.status(201).json({ success: true, articleId: savedArticle._id });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المقال:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المقال' });
+    }
+});
+
+// 2. مسار جلب آخر المقالات لصفحة Pulse
+app.get('/api/articles/latest', async (req, res) => {
+    try {
+        const articles = await Article.find().sort({ createdAt: -1 }).limit(10);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقالات' });
+    }
+});
+
+// 3. مسار جلب مقال محدد بالـ ID لصفحة Article Details
+app.get('/api/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود' });
+        
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقال' });
+    }
+});
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Backend Server is running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\routes\authRoutes.js`
+
+```javascript
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { protect } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+// إنشاء حساب جديد (Register)
+router.post('/register', async (req, res) => {
+    try {
+        const { fullName, email, password, companyName } = req.body;
+
+        if (!fullName || !email || !password) {
+            return res.status(400).json({ success: false, error: 'يرجى ملء جميع الحقول المطلوبة.' });
+        }
+
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({ success: false, error: 'هذا البريد الإلكتروني مسجل مسبقاً.' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const user = await User.create({
+            fullName,
+            email,
+            password: hashedPassword,
+            companyName
+        });
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        res.status(201).json({
+            success: true,
+            token,
+            user: {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                role: user.role,
+                companyName: user.companyName
+            }
+        });
+    } catch (error) {
+        console.error('❌ Register Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء إنشاء الحساب.' });
+    }
+});
+
+// تسجيل الدخول (Login)
+router.post('/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        res.json({
+            success: true,
+            token,
+            user: {
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                role: user.role,
+                companyName: user.companyName
+            }
+        });
+    } catch (error) {
+        console.error('❌ Login Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء تسجيل الدخول.' });
+    }
+});
+
+// جلب بيانات المستخدم الحالي (Protected Route)
+router.get('/me', protect, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select('-password');
+        res.json({ success: true, user });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب بيانات الحساب.' });
+    }
+});
+
+module.exports = router;
+```
+
+---
+
+
+```
+
+---
+
+## `XERIV\README.md`
+
+```markdown
+# React + Vite
+
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+
+Currently, two official plugins are available:
+
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the ESLint configuration
+
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+```
+
+---
+
+## `XERIV\eslint.config.js`
+
+```javascript
+import js from '@eslint/js'
+import globals from 'globals'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactRefresh from 'eslint-plugin-react-refresh'
+import { defineConfig, globalIgnores } from 'eslint/config'
+
+export default defineConfig([
+  globalIgnores(['dist']),
+  {
+    files: ['**/*.{js,jsx}'],
+    extends: [
+      js.configs.recommended,
+      reactHooks.configs.flat.recommended,
+      reactRefresh.configs.vite,
+    ],
+    languageOptions: {
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+  },
+])
+
+```
+
+---
+
+## `XERIV\extract_code.py`
+
+```python
+import os
+
+# ==============================
+# الإعدادات
+# ==============================
+
+OUTPUT_FILE = "xeriv.md"
+MAX_DEPTH = 3                 # أقصى عمق للشجرة
+MAX_FILE_SIZE = 200 * 1024    # 200KB
+
+IGNORE_DIRS = {
+    ".git",
+    ".github",
+    ".idea",
+    ".vscode",
+    "node_modules",
+    "fet-engine",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "env",
+    "build",
+    "dist",
+    "release",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    "coverage",
+    "_archivecherif_v1",
+    ".next"
+}
+
+IGNORE_FILES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    ".gitignore",
+    ".DS_Store",
+    "Thumbs.db"
+}
+
+IGNORE_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif",
+    ".svg", ".ico",
+    ".pdf",
+    ".zip", ".rar", ".7z",
+    ".mp3", ".mp4", ".wav",
+    ".exe", ".dll",
+    ".pyc",
+    ".log"
+}
+
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".json",
+    ".css",
+    ".html",
+    ".md",
+    ".sql"
+}
+
+
+def language(ext):
+    ext = ext.lower()
+
+    if ext == ".py":
+        return "python"
+
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+
+    if ext == ".css":
+        return "css"
+
+    if ext == ".html":
+        return "html"
+
+    if ext == ".json":
+        return "json"
+
+    if ext == ".sql":
+        return "sql"
+
+    if ext == ".md":
+        return "markdown"
+
+    return "text"
+
+
+def generate(directory):
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+
+        ##################################################
+        # Project Tree
+        ##################################################
+
+        f.write("# Project Structure\n\n")
+        f.write("```text\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = sorted([d for d in dirs if d not in IGNORE_DIRS])
+
+            level = os.path.relpath(root, directory).count(os.sep)
+
+            if level > MAX_DEPTH:
+                dirs.clear()
+                continue
+
+            indent = "    " * level
+
+            folder = os.path.basename(root)
+
+            if root == directory:
+                f.write(f"{os.path.basename(directory)}/\n")
+            else:
+                f.write(f"{indent}├── {folder}/\n")
+
+            sub = "    " * (level + 1)
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext in IGNORE_EXTENSIONS:
+                    continue
+
+                f.write(f"{sub}├── {file}\n")
+
+        f.write("```\n\n")
+
+        ##################################################
+        # Source Code
+        ##################################################
+
+        f.write("\n---\n\n")
+        f.write("# Source Code\n\n")
+
+        for root, dirs, files in os.walk(directory):
+
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+
+            for file in sorted(files):
+
+                if file in IGNORE_FILES:
+                    continue
+
+                ext = os.path.splitext(file)[1].lower()
+
+                if ext not in CODE_EXTENSIONS:
+                    continue
+
+                path = os.path.join(root, file)
+
+                if os.path.getsize(path) > MAX_FILE_SIZE:
+                    continue
+
+                relative = os.path.relpath(path, directory)
+
+                f.write(f"## `{relative}`\n\n")
+
+                f.write(f"```{language(ext)}\n")
+
+                try:
+                    with open(path, "r", encoding="utf-8") as code:
+                        f.write(code.read())
+                except UnicodeDecodeError:
+                    f.write("// Unable to read file (encoding).")
+                except Exception as e:
+                    f.write(f"// {e}")
+
+                f.write("\n```\n\n---\n\n")
+
+    print("Done!")
+    print("Output:", OUTPUT_FILE)
+
+
+if __name__ == "__main__":
+    generate(os.getcwd())
+```
+
+---
+
+## `XERIV\index.html`
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>xeriv</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
+
+```
+
+---
+
+## `XERIV\package.json`
+
+```json
+{
+  "name": "xeriv",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "axios": "^1.21.1",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.77.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "autoprefixer": "^10.7.0",
+    "eslint": "^10.14.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.7",
+    "globals": "^17.13.0",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.19",
+    "vite": "^8.3.6"
+  }
+}
+
+```
+
+---
+
+## `XERIV\postcss.config.js`
+
+```javascript
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}
+```
+
+---
+
+## `XERIV\tailwind.config.js`
+
+```javascript
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: [
+    "./index.html",
+    "./src/**/*.{js,ts,jsx,tsx}",
+  ],
+  theme: {
+    extend: {},
+  },
+  plugins: [],
+}
+```
+
+---
+
+## `XERIV\vite.config.js`
+
+```javascript
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+})
+
+```
+
+---
+
+## `XERIV\src\App.css`
+
+```css
+.counter {
+  font-size: 16px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 2px solid transparent;
+  transition: border-color 0.3s;
+  margin-bottom: 24px;
+
+  &:hover {
+    border-color: var(--accent-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.hero {
+  position: relative;
+
+  .base,
+  .framework,
+  .vite {
+    inset-inline: 0;
+    margin: 0 auto;
+  }
+
+  .base {
+    width: 170px;
+    position: relative;
+    z-index: 0;
+  }
+
+  .framework,
+  .vite {
+    position: absolute;
+  }
+
+  .framework {
+    z-index: 1;
+    top: 34px;
+    height: 28px;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
+      scale(1.4);
+  }
+
+  .vite {
+    z-index: 0;
+    top: 107px;
+    height: 26px;
+    width: auto;
+    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
+      scale(0.8);
+  }
+}
+
+#center {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+  place-content: center;
+  place-items: center;
+  flex-grow: 1;
+
+  @media (max-width: 1024px) {
+    padding: 32px 20px 24px;
+    gap: 18px;
+  }
+}
+
+#next-steps {
+  display: flex;
+  border-top: 1px solid var(--border);
+  text-align: left;
+
+  & > div {
+    flex: 1 1 0;
+    padding: 32px;
+    @media (max-width: 1024px) {
+      padding: 24px 20px;
+    }
+  }
+
+  .icon {
+    margin-bottom: 16px;
+    width: 22px;
+    height: 22px;
+  }
+
+  @media (max-width: 1024px) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+#docs {
+  border-right: 1px solid var(--border);
+
+  @media (max-width: 1024px) {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+#next-steps ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  margin: 32px 0 0;
+
+  .logo {
+    height: 18px;
+  }
+
+  a {
+    color: var(--text-h);
+    font-size: 16px;
+    border-radius: 6px;
+    background: var(--social-bg);
+    display: flex;
+    padding: 6px 12px;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: box-shadow 0.3s;
+
+    &:hover {
+      box-shadow: var(--shadow);
+    }
+    .button-icon {
+      height: 18px;
+      width: 18px;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    margin-top: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+
+    li {
+      flex: 1 1 calc(50% - 8px);
+    }
+
+    a {
+      width: 100%;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+  }
+}
+
+#spacer {
+  height: 88px;
+  border-top: 1px solid var(--border);
+  @media (max-width: 1024px) {
+    height: 48px;
+  }
+}
+
+.ticks {
+  position: relative;
+  width: 100%;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: -4.5px;
+    border: 5px solid transparent;
+  }
+
+  &::before {
+    left: 0;
+    border-left-color: var(--border);
+  }
+  &::after {
+    right: 0;
+    border-right-color: var(--border);
+  }
+}
+
+```
+
+---
+
+## `XERIV\src\App.jsx`
+
+```javascript
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './contexts/AuthContext';
+import { ProtectedRoute, AdminRoute, SuperAdminRoute } from './components/RouteGuards';
+import MainLayout from './layouts/MainLayout';
+import LandingPage from './pages/LandingPage';
+import Systems from './pages/Systems';
+import Pulse from './pages/Pulse';
+import ArticleDetails from './pages/ArticleDetails';
+import Forge from './pages/Forge';
+import CrashCourseDetails from './pages/CrashCourseDetails';
+import Auth from './pages/Auth';
+import Dashboard from './pages/Dashboard';
+import AdminStudio from './pages/AdminStudio';
+import SuperAdminDashboard from './pages/SuperAdminDashboard';
+
+const App = () => {
+  return (
+    <AuthProvider>
+      <Router>
+        <div
+          className="bg-[#030712] min-h-screen text-slate-300 font-sans flex flex-col overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-100"
+          dir="rtl"
+        >
+          <MainLayout>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/systems" element={<Systems />} />
+              <Route path="/pulse" element={<Pulse />} />
+              <Route path="/article/:id" element={<ArticleDetails />} />
+              <Route path="/forge" element={<Forge />} />
+              <Route path="/forge/:id" element={<CrashCourseDetails />} />
+              <Route path="/auth" element={<Auth />} />
+              <Route
+                path="/dashboard"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/studio"
+                element={
+                  <AdminRoute>
+                    <AdminStudio />
+                  </AdminRoute>
+                }
+              />
+              <Route
+                path="/super-admin"
+                element={
+                  <SuperAdminRoute>
+                    <SuperAdminDashboard />
+                  </SuperAdminRoute>
+                }
+              />
+            </Routes>
+          </MainLayout>
+        </div>
+      </Router>
+    </AuthProvider>
+  );
+};
+
+export default App;
+```
+
+---
+
+## `XERIV\src\index.css`
+
+```css
+@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#030712] text-slate-300 font-sans antialiased overflow-x-hidden;
+    font-family: 'Readex Pro', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5, h6, .heading-xeriv {
+    font-family: 'Alexandria', sans-serif;
+  }
+
+  ::selection {
+    @apply bg-cyan-500/30 text-cyan-100;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in-up {
+    animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  
+  .glass-panel {
+    @apply bg-[#0b1120]/80 backdrop-blur-xl border border-slate-800 shadow-2xl;
+  }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #030712; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
+```
+
+---
+
+## `XERIV\src\main.jsx`
+
+```javascript
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App.jsx';
+import './index.css';
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
+```
+
+---
+
+## `XERIV\src\components\Footer.jsx`
+
+```javascript
+import React from 'react';
+
+const Footer = () => {
+  return (
+    <footer className="bg-[#030712] border-t border-slate-800/50 py-8 text-center text-slate-500 text-xs font-bold">
+      <p>جميع الحقوق محفوظة © {new Date().getFullYear()} - إمبراطورية XERIV.</p>
+    </footer>
+  );
+};
+
+export default Footer;
+```
+
+---
+
+## `XERIV\src\components\Navbar.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Hexagon, Layers, Activity, GraduationCap, User, ChevronLeft, Crown, PenTool, LayoutDashboard, LogOut } from 'lucide-react';
+
+import { useAuth } from '../contexts/AuthContext';
+
+const Navbar = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+const navLinks = [
+    { path: '/systems', name: 'Systems', icon: <Layers size={16} /> },
+    { path: '/pulse', name: 'Pulse', icon: <Activity size={16} /> },
+    { path: '/forge', name: 'Forge', icon: <GraduationCap size={16} /> },
+  ];
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  const getRoleBadge = () => {
+    if (user?.role === 'superadmin') {
+      return {
+        to: '/super-admin',
+        label: 'القيادة السيادية',
+        icon: <Crown size={15} />,
+        style: 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+      };
+    }
+    if (user?.role === 'admin') {
+      return {
+        to: '/studio',
+        label: 'استوديو الأدمن',
+        icon: <PenTool size={15} />,
+        style: 'bg-indigo-500/15 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/25'
+      };
+    }
+
+    const safeName = (user?.fullName || user?.email?.split('@')[0] || 'العميل').trim().split(' ')[0];
+
+    return {
+      to: '/dashboard',
+      label: safeName,
+      icon: <LayoutDashboard size={15} />,
+      style: 'bg-cyan-500/10 border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/20'
+    };
+  };
+
+  return (
+    <nav className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+      scrolled ? 'bg-[#030712]/80 backdrop-blur-xl border-b border-slate-800/80 py-3' : 'bg-transparent py-5'
+    }`}>
+      <div className="max-w-7xl mx-auto px-6 lg:px-12 flex justify-between items-center">
+        <Link to="/" className="flex items-center gap-2.5 group">
+          <div className="relative flex items-center justify-center">
+            <Hexagon size={32} className="text-cyan-500 group-hover:text-cyan-400 transition-colors" strokeWidth={1.5} />
+            <div className="absolute w-2 h-2 bg-cyan-400 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,211,238,0.8)]"></div>
+          </div>
+          <span className="text-2xl font-black text-white tracking-[0.2em] font-mono mt-1">XERIV</span>
+        </Link>
+
+        <div className="hidden md:flex items-center gap-8">
+          {navLinks.map((link) => {
+            const isActive = location.pathname.includes(link.path);
+            return (
+              <Link key={link.path} to={link.path} className="group flex items-center gap-2 relative">
+                <div className={`transition-colors ${isActive ? 'text-cyan-400' : 'text-slate-400 group-hover:text-cyan-300'}`}>
+                  {link.icon}
+                </div>
+                <span className={`text-sm font-black uppercase tracking-widest transition-colors ${isActive ? 'text-white' : 'text-slate-300 group-hover:text-white'}`}>
+                  {link.name}
+                </span>
+                {isActive && (
+                  <div className="absolute -bottom-3 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-500 to-transparent"></div>
+                )}
+              </Link>
+            );
+          })}
+        </div>
+
+        {user ? (
+          <div className="flex items-center gap-2.5">
+            {(() => {
+              const badge = getRoleBadge();
+              return (
+                <Link
+                  to={badge.to}
+                  className={`px-4 py-2 rounded-full font-bold text-xs flex items-center gap-2 transition-all border ${badge.style}`}
+                >
+                  {badge.icon}
+                  <span>{badge.label}</span>
+                </Link>
+              );
+            })()}
+            <button
+              onClick={handleLogout}
+              title="تسجيل الخروج"
+              className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 hover:border-rose-500/40 text-slate-400 hover:text-rose-400 flex items-center justify-center transition-colors"
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        ) : (
+          <Link
+            to="/auth"
+            className="bg-slate-900/50 hover:bg-slate-800 border border-slate-700 hover:border-cyan-500/50 text-white px-5 py-2.5 rounded-full font-bold text-xs flex items-center gap-2 transition-all shadow-lg backdrop-blur-sm group"
+          >
+            <User size={16} className="text-cyan-400" />
+            <span className="tracking-wide">بوابة العملاء</span>
+            <ChevronLeft size={14} className="text-slate-500 group-hover:text-white group-hover:-translate-x-1 transition-all" />
+          </Link>
+        )}
+      </div>
+    </nav>
+  );
+};
+
+export default Navbar;
+```
+
+---
+
+## `XERIV\src\components\RichArticleRenderer.jsx`
+
+```javascript
+import React, { useState } from 'react';
+import { ExternalLink, Copy, Check, Lightbulb, Sparkles, Terminal } from 'lucide-react';
+
+function getCleanDomain(url) {
+  try {
+    const normalized = url.startsWith('http') ? url : `https://${url}`;
+    return new URL(normalized).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+function renderInlineContent(text) {
+  if (!text) return null;
+
+  const tokenRegex = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s|<]+|\*\*[^*]+\*\*|`[^`]+`)/g;
+  const parts = String(text).split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    if (!part) return null;
+
+    const mdLinkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (mdLinkMatch) {
+      const [, label, href] = mdLinkMatch;
+      return (
+        <a
+          key={idx}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 underline decoration-cyan-500/40 underline-offset-4 font-bold transition-colors mx-0.5"
+        >
+          <span>{label}</span>
+          <ExternalLink className="shrink-0" size="{13}"/>
+        </a>
+      );
+    }
+
+    if (/^https?:\/\/[^\s|<]+$/.test(part)) {
+      const cleanUrl = part.replace(/[.,،؛:!?)]+$/, '');
+      const domain = getCleanDomain(cleanUrl);
+      return (
+        <a
+          key={idx}
+          href={cleanUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          dir="ltr"
+          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 mx-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-mono transition-all align-middle"
+        >
+          {domain && (
+            <img
+              src={`[https://www.google.com/s2/favicons?domain=$](https://www.google.com/s2/favicons?domain=$){domain}&sz=32`}
+              alt=""
+              className="w-3.5 h-3.5 rounded-sm"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
+          )}
+          <span>{domain || cleanUrl}</span>
+          <ExternalLink size="{11}"/>
+        </a>
+      );
+    }
+
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="text-white font-extrabold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          dir="ltr"
+          className="px-2 py-0.5 mx-1 rounded-md bg-slate-900 border border-slate-700/80 text-emerald-300 font-mono text-xs"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+
+    return <React.Fragment key="{idx}">{part}</React.Fragment>;
+  });
+}
+
+function splitTableRow(line) {
+  return line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/\|$/, '')
+    .split('|')
+    .map((cell) => cell.trim());
+}
+
+function isSeparatorRow(line) {
+  const cells = splitTableRow(line);
+  return cells.length >= 2 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+}
+
+function parseBodyBlocks(bodyText) {
+  if (!bodyText) return [];
+  const lines = String(bodyText).split('\n');
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // 1. كتلة كود برمجي ```lang ... ```
+    if (trimmed.startsWith('```')) {
+      const lang = trimmed.slice(3).trim() || 'code';
+      i++;
+      const codeLines = [];
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length && lines[i].trim().startsWith('```')) {
+        i++;
+      }
+      blocks.push({
+        type: 'codeblock',
+        lang,
+        code: codeLines.join('\n')
+      });
+      continue;
+    }
+
+    // 2. جدول Markdown
+    if (
+      trimmed.includes('|') &&
+      i + 1 < lines.length &&
+      isSeparatorRow(lines[i + 1])
+    ) {
+      const headers = splitTableRow(trimmed);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().includes('|')) {
+        const rowCells = splitTableRow(lines[i]);
+        if (rowCells.some((c) => c.length > 0)) {
+          rows.push(rowCells);
+        }
+        i++;
+      }
+      blocks.push({ type: 'table', headers, rows });
+      continue;
+    }
+
+    // 3. عنوان فرعي (### أو ####)
+    if (/^#{2,4}\s+/.test(trimmed)) {
+      blocks.push({
+        type: 'subheading',
+        text: trimmed.replace(/^#{2,4}\s+/, '')
+      });
+      i++;
+      continue;
+    }
+
+    // 4. قائمة نقطية
+    if (/^(\*|-|•)\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^(\*|-|•)\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^(\*|-|•)\s+/, ''));
+        i++;
+      }
+      blocks.push({ type: 'ul', items });
+      continue;
+    }
+
+    // 5. قائمة رقمية
+    if (/^\d+[.)\-]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+[.)\-]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+[.)\-]\s+/, ''));
+        i++;
+      }
+      blocks.push({ type: 'ol', items });
+      continue;
+    }
+
+    // 6. فقرة نصية
+    const paraLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() !== '' &&
+      !lines[i].trim().startsWith('```') &&
+      !(lines[i].trim().includes('|') && i + 1 < lines.length && isSeparatorRow(lines[i + 1])) &&
+      !/^#{2,4}\s+/.test(lines[i].trim()) &&
+      !/^(\*|-|•)\s+/.test(lines[i].trim()) &&
+      !/^\d+[.)\-]\s+/.test(lines[i].trim())
+    ) {
+      paraLines.push(lines[i].trim());
+      i++;
+    }
+    if (paraLines.length > 0) {
+      blocks.push({ type: 'paragraph', text: paraLines.join('\n') });
+    }
+  }
+
+  return blocks;
+}
+
+function TableCellContent({ cell, headerText, colIdx }) {
+  const cleanCell = String(cell || '').trim();
+  const cleanHeader = String(headerText || '');
+
+  const mdLink = cleanCell.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/);
+  const rawUrl = cleanCell.match(/(https?:\/\/[^\s|]+)/);
+
+  if (mdLink || rawUrl) {
+    const href = mdLink ? mdLink[2] : rawUrl[1];
+    const domain = getCleanDomain(href);
+    const label = mdLink ? mdLink[1] : (domain || 'الرابط الرسمي');
+
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500 text-cyan-300 hover:text-slate-950 border border-cyan-500/30 text-xs font-black transition-all shadow-sm whitespace-nowrap"
+      >
+        {domain && (
+          <img
+            src={`[https://www.google.com/s2/favicons?domain=$](https://www.google.com/s2/favicons?domain=$){domain}&sz=32`}
+            alt=""
+            className="w-4 h-4 rounded-sm bg-white/90 p-0.5"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        )}
+        <span>{label}</span>
+        <ExternalLink size={13} />
+      </a>
+    );
+  }
+
+  if (colIdx === 0) {
+    return <span className="font-extrabold text-white">{renderInlineContent(cleanCell)}</span>;
+  }
+
+  if (cleanHeader.includes('❌') || cleanCell.includes('❌')) {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs sm:text-sm font-semibold">
+        {renderInlineContent(cleanCell)}
+      </span>
+    );
+  }
+
+  if (cleanHeader.includes('🟡') || cleanCell.includes('🟡')) {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-200 text-xs sm:text-sm font-semibold">
+        {renderInlineContent(cleanCell)}
+      </span>
+    );
+  }
+
+  if (
+    cleanHeader.includes('✅') ||
+    cleanHeader.includes('🟢') ||
+    cleanCell.includes('✅') ||
+    cleanCell.includes('🟢')
+  ) {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs sm:text-sm font-black shadow-sm">
+        {renderInlineContent(cleanCell)}
+      </span>
+    );
+  }
+
+  return <span className="text-slate-200">{renderInlineContent(cleanCell)}</span>;
+}
+
+function TerminalCodeBox({ code, label = 'Production Code' }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="my-6 rounded-2xl overflow-hidden border border-slate-700/90 bg-[#030712] shadow-xl" dir="ltr">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900/95 border-b border-slate-800">
+        <div className="flex items-center gap-2">
+          <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
+          <span className="text-[11px] font-mono text-cyan-300 ml-2 flex items-center gap-1.5 uppercase">
+            <Terminal size={12} /> {label}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="text-xs font-bold text-slate-300 hover:text-cyan-400 flex items-center gap-1.5 transition-colors cursor-pointer"
+        >
+          {copied ? <><Check size={13} className="text-emerald-400" /> Copied</> : <><Copy size={13} /> Copy Code</>}
+        </button>
+      </div>
+      <pre className="p-4 sm:p-5 text-xs sm:text-sm font-mono text-emerald-300 overflow-x-auto custom-scrollbar leading-relaxed">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
+const RichArticleRenderer = ({ section }) => {
+  if (!section) return null;
+
+  const blocks = parseBodyBlocks(section.body);
+
+  return (
+    <div className="space-y-5 text-slate-300 text-base sm:text-lg leading-[2.05] font-medium">
+      {blocks.map((block, bIdx) => {
+        if (block.type === 'codeblock') {
+          return <TerminalCodeBox key={bIdx} code={block.code} label={block.lang} />;
+        }
+
+        if (block.type === 'table') {
+          return (
+            <div
+              key={bIdx}
+              className="my-7 overflow-hidden rounded-2xl border border-slate-700/80 bg-[#070d19] shadow-[0_10px_35px_rgba(0,0,0,0.45)]"
+            >
+              <div className="px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] font-black text-amber-400 flex items-center gap-1.5 tracking-wide">
+                  <Sparkles size={13} /> مصفوفة الهندسة والتنفيذ المعماري
+                </span>
+                <span className="text-[11px] text-slate-500 font-mono">
+                  {block.rows.length} صفوف
+                </span>
+              </div>
+              <div className="overflow-x-auto custom-scrollbar">
+                <table className="w-full text-right border-collapse">
+                  <thead>
+                    <tr className="bg-slate-900/70 border-b border-slate-800">
+                      {block.headers.map((header, hIdx) => (
+                        <th
+                          key={hIdx}
+                          className="py-3.5 px-4 text-xs sm:text-sm font-black text-slate-200 whitespace-nowrap"
+                        >
+                          {header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70 text-sm">
+                    {block.rows.map((row, rIdx) => (
+                      <tr key={rIdx} className="hover:bg-slate-900/50 transition-colors">
+                        {block.headers.map((header, cIdx) => (
+                          <td key={cIdx} className="py-3.5 px-4 align-middle">
+                            <TableCellContent
+                              cell={row[cIdx] || ''}
+                              headerText={header}
+                              colIdx={cIdx}
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        }
+
+        if (block.type === 'subheading') {
+          return (
+            <h3
+              key={bIdx}
+              className="text-lg sm:text-xl font-black text-white pt-4 flex items-center gap-2.5 border-t border-slate-800/50"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0" />
+              <span>{renderInlineContent(block.text)}</span>
+            </h3>
+          );
+        }
+
+        if (block.type === 'ul') {
+          return (
+            <ul key={bIdx} className="space-y-3 pr-2">
+              {block.items.map((item, idx) => (
+                <li key={idx} className="flex items-start gap-3">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400/80 mt-3 shrink-0" />
+                  <span className="flex-1 leading-[1.95]">{renderInlineContent(item)}</span>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+
+        if (block.type === 'ol') {
+          return (
+            <ol key={bIdx} className="space-y-3 pr-1">
+              {block.items.map((item, idx) => (
+                <li key={idx} className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-black flex items-center justify-center mt-1.5 shrink-0 font-mono">
+                    {idx + 1}
+                  </span>
+                  <span className="flex-1 leading-[1.95]">{renderInlineContent(item)}</span>
+                </li>
+              ))}
+            </ol>
+          );
+        }
+
+        return (
+          <p key={bIdx} className="whitespace-pre-line text-slate-300 leading-[2.05]">
+            {renderInlineContent(block.text)}
+          </p>
+        );
+      })}
+
+      {section.codeSnippet && section.codeSnippet.trim() && (
+        <TerminalCodeBox code={section.codeSnippet} label={section.snippetLanguage || 'Production Implementation'} />
+      )}
+
+      {section.callout && section.callout.trim() && (
+        <div className="my-6 bg-amber-500/10 border-r-4 border-amber-400 rounded-2xl p-4 sm:p-5 flex items-start gap-3">
+          <Lightbulb size={20} className="text-amber-400 shrink-0 mt-1" />
+          <div className="text-sm sm:text-base text-amber-100 font-bold leading-relaxed">
+            {renderInlineContent(section.callout)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default RichArticleRenderer;
+```
+
+---
+
+## `XERIV\src\components\RouteGuards.jsx`
+
+```javascript
+import React from 'react';
+import { Navigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { Loader2 } from 'lucide-react';
+
+const FullScreenLoader = ({ color = 'text-cyan-400' }) => (
+  <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+    <Loader2 size={40} className={`animate-spin ${color}`} />
+  </div>
+);
+
+export const ProtectedRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return <FullScreenLoader />;
+  if (!user) return <Navigate to="/auth" replace />;
+  return children;
+};
+
+export const AdminRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return <FullScreenLoader color="text-indigo-400" />;
+  if (!user) return <Navigate to="/auth" replace />;
+  if (user.role !== 'admin' && user.role !== 'superadmin') {
+    return <Navigate to="/dashboard" replace />;
+  }
+  return children;
+};
+
+export const SuperAdminRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  if (loading) return <FullScreenLoader color="text-rose-500" />;
+  if (!user) return <Navigate to="/auth" replace />;
+  if (user.role !== 'superadmin') {
+    return <Navigate to={user.role === 'admin' ? '/studio' : '/dashboard'} replace />;
+  }
+  return children;
+};
+```
+
+---
+
+## `XERIV\src\components\SectionContentEditor.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Table2, FileText, Plus, Trash2, Code, AlertCircle } from 'lucide-react';
+
+function extractTableFromBody(body = '') {
+  const lines = String(body).split('\n');
+  for (let i = 0; i < lines.length - 1; i++) {
+    const line = lines[i].trim();
+    const next = lines[i + 1].trim();
+    if (line.includes('|') && next.includes('|') && /^\|?\s*:?-{2,}:?\s*\|/.test(next)) {
+      const headers = line.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      let endIdx = i + 2;
+      const rows = [];
+      while (endIdx < lines.length && lines[endIdx].trim().includes('|')) {
+        const cells = lines[endIdx].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+        rows.push(headers.map((_, colI) => cells[colI] || ''));
+        endIdx++;
+      }
+      return {
+        hasTable: true,
+        beforeText: lines.slice(0, i).join('\n').trim(),
+        afterText: lines.slice(endIdx).join('\n').trim(),
+        headers,
+        rows
+      };
+    }
+  }
+  return { hasTable: false };
+}
+
+function serializeTableToBody(beforeText, headers, rows, afterText) {
+  const headerLine = `| ${headers.join(' | ')} |`;
+  const sepLine = `| ${headers.map(() => '---').join(' | ')} |`;
+  const rowLines = rows.map((r) => `| ${headers.map((_, i) => (r[i] || '').trim()).join(' | ')} |`);
+  const tableMd = [headerLine, sepLine, ...rowLines].join('\n');
+
+  return [beforeText, tableMd, afterText].filter(Boolean).join('\n\n');
+}
+
+const SectionContentEditor = ({ section, index, onChange }) => {
+  const parsed = extractTableFromBody(section.body);
+  const [mode, setMode] = useState(parsed.hasTable ? 'table' : 'text');
+
+  useEffect(() => {
+    const check = extractTableFromBody(section.body);
+    if (check.hasTable && mode === 'text' && !section._manualTextMode) {
+      setMode('table');
+    }
+  }, [section.body]);
+
+  const handleInsertDefaultTable = () => {
+    const defaultBody = serializeTableToBody(
+      section.body || '',
+      ['المحور', 'الأسلوب التقليدي ❌', 'البديل الذكي ✅', 'الرابط الرسمي'],
+      [['المهمة الأولى', 'الأداة القديمة', 'الأداة الذكية', 'https://example.com']],
+      ''
+    );
+    onChange(index, 'body', defaultBody);
+    setMode('table');
+  };
+
+  const handleHeaderChange = (colIdx, val) => {
+    if (!parsed.hasTable) return;
+    const nextHeaders = [...parsed.headers];
+    nextHeaders[colIdx] = val;
+    onChange(index, 'body', serializeTableToBody(parsed.beforeText, nextHeaders, parsed.rows, parsed.afterText));
+  };
+
+  const handleCellChange = (rowIdx, colIdx, val) => {
+    if (!parsed.hasTable) return;
+    const nextRows = parsed.rows.map((r) => [...r]);
+    nextRows[rowIdx][colIdx] = val;
+    onChange(index, 'body', serializeTableToBody(parsed.beforeText, parsed.headers, nextRows, parsed.afterText));
+  };
+
+  const handleAddRow = () => {
+    if (!parsed.hasTable) return;
+    const emptyRow = parsed.headers.map(() => '');
+    const nextRows = [...parsed.rows, emptyRow];
+    onChange(index, 'body', serializeTableToBody(parsed.beforeText, parsed.headers, nextRows, parsed.afterText));
+  };
+
+  const handleDeleteRow = (rowIdx) => {
+    if (!parsed.hasTable || parsed.rows.length <= 1) return;
+    const nextRows = parsed.rows.filter((_, i) => i !== rowIdx);
+    onChange(index, 'body', serializeTableToBody(parsed.beforeText, parsed.headers, nextRows, parsed.afterText));
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* شريط التبديل بين المحرر المرئي للجدول والنص */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          {parsed.hasTable ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setMode('table')}
+                className={`px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                  mode === 'table'
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                    : 'bg-slate-800 text-slate-400 hover:text-white'
+                }`}
+              >
+                <Table2 size={13} /> محرر الجدول المرئي ({parsed.rows.length} صفوف)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('text')}
+                className={`px-3 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-all ${
+                  mode === 'text'
+                    ? 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+                    : 'bg-slate-800 text-slate-400 hover:text-white'
+                }`}
+              >
+                <FileText size={13} /> نص Markdown الخام
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={handleInsertDefaultTable}
+              className="px-3 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border border-slate-700 flex items-center gap-1.5 transition-all"
+            >
+              <Table2 size={13} /> + إدراج جدول مقارنة في هذا الفصل
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* المحرر المرئي للجدول */}
+      {parsed.hasTable && mode === 'table' ? (
+        <div className="bg-slate-950 border border-cyan-500/30 rounded-xl p-3 space-y-3 overflow-x-auto">
+          <table className="w-full text-right text-xs min-w-[540px]">
+            <thead>
+              <tr>
+                {parsed.headers.map((h, cIdx) => (
+                  <th key={cIdx} className="p-1">
+                    <input
+                      type="text"
+                      value={h}
+                      onChange={(e) => handleHeaderChange(cIdx, e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-lg px-2.5 py-1.5 font-black text-cyan-300 outline-none"
+                    />
+                  </th>
+                ))}
+                <th className="w-8"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {parsed.rows.map((row, rIdx) => (
+                <tr key={rIdx}>
+                  {row.map((cell, cIdx) => (
+                    <td key={cIdx} className="p-1">
+                      <input
+                        type="text"
+                        value={cell}
+                        dir={cell.startsWith('http') ? 'ltr' : 'rtl'}
+                        onChange={(e) => handleCellChange(rIdx, cIdx, e.target.value)}
+                        className="w-full bg-slate-900/80 border border-slate-800 focus:border-indigo-400 rounded-lg px-2.5 py-1.5 text-slate-200 outline-none"
+                      />
+                    </td>
+                  ))}
+                  <td className="p-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteRow(rIdx)}
+                      disabled={parsed.rows.length <= 1}
+                      className="p-1.5 text-rose-400 hover:bg-rose-500/15 rounded-lg disabled:opacity-30"
+                      title="حذف الصف"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <button
+            type="button"
+            onClick={handleAddRow}
+            className="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 px-2 py-1"
+          >
+            <Plus size={14} /> إضافة صف مقارنة جديد
+          </button>
+        </div>
+      ) : (
+        <textarea
+          required
+          rows={5}
+          placeholder="نص ومحتوى هذا الفصل... (يدعم **النص العريض** والقوائم والجداول)"
+          value={section.body}
+          onChange={(e) => onChange(index, 'body', e.target.value)}
+          className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-slate-200 outline-none focus:border-indigo-500 leading-relaxed"
+        />
+      )}
+
+      {/* حقول الكود البرمجي والملاحظة الهندسية */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
+            <Code size={13} /> كود برمجي مرفق (اختياري)
+          </label>
+          <textarea
+            dir="ltr"
+            rows={2}
+            placeholder="const xeriv = initEngine();"
+            value={section.codeSnippet || ''}
+            onChange={(e) => onChange(index, 'codeSnippet', e.target.value)}
+            className="w-full bg-[#030712] border border-slate-800 rounded-xl p-2.5 text-xs font-mono text-emerald-400 outline-none focus:border-emerald-500"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
+            <AlertCircle size={13} /> ملاحظة هندسية بارزة (اختياري)
+          </label>
+          <textarea
+            rows={2}
+            placeholder="نصيحة معمارية أو تحذير تقني للقارئ..."
+            value={section.callout || ''}
+            onChange={(e) => onChange(index, 'callout', e.target.value)}
+            className="w-full bg-[#030712] border border-slate-800 rounded-xl p-2.5 text-xs text-amber-200 outline-none focus:border-amber-500"
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SectionContentEditor;
+```
+
+---
+
+## `XERIV\src\contexts\AuthContext.jsx`
+
+```javascript
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import axios from 'axios';
+
+const AuthContext = createContext();
+const API_URL = 'http://localhost:5001/api';
+const TOKEN_KEY = 'xeriv_token';
+
+// فحص مبدئي لصيغة JWT وصلاحيته الزمنية قبل إرساله للسيرفر
+const isValidJwtFormat = (token) => {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (payload.exp && Date.now() >= payload.exp * 1000) {
+      return false; // التوكن منتهي الصلاحية زمنياً
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const AuthProvider = ({ children }) => {
+  const [token, setToken] = useState(() => {
+    const saved = localStorage.getItem(TOKEN_KEY);
+    if (isValidJwtFormat(saved)) return saved;
+    localStorage.removeItem(TOKEN_KEY);
+    return null;
+  });
+
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(Boolean(token));
+  const skipNextVerify = useRef(false);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setUser(null);
+    setLoading(false);
+  }, []);
+
+  // نسخة Axios محصّنة ومستقرة مع اعتراض تلقائي لانتهاء الجلسة أو تجميد الحساب
+  const authAxios = useMemo(() => {
+    const instance = axios.create({ baseURL: API_URL });
+
+    instance.interceptors.request.use((config) => {
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    });
+
+    instance.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        const status = error.response?.status;
+        const msg = error.response?.data?.error || '';
+        // طرد فوري إذا انتهى التوكن (401) أو تم تعليق الحساب (403)
+        if (status === 401 || (status === 403 && msg.includes('تعليق'))) {
+          logout();
+        }
+        return Promise.reject(error);
+      }
+    );
+
+    return instance;
+  }, [token, logout]);
+
+  // التحقق من صحة الجلسة مع السيرفر عند تحميل التطبيق
+  useEffect(() => {
+    if (skipNextVerify.current) {
+      skipNextVerify.current = false;
+      return;
+    }
+
+    const verifySession = async () => {
+      if (!token || !isValidJwtFormat(token)) {
+        logout();
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await axios.get(`${API_URL}/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (res.data?.success && res.data?.user?.role) {
+          setUser(res.data.user);
+        } else {
+          logout();
+        }
+      } catch {
+        logout();
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    verifySession();
+  }, [token, logout]);
+
+  // مزامنة تسجيل الخروج عبر جميع تبويبات المتصفح المفتوحة
+  useEffect(() => {
+    const handleStorageSync = (e) => {
+      if (e.key === TOKEN_KEY && !e.newValue) {
+        setToken(null);
+        setUser(null);
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, []);
+
+  const login = async (email, password) => {
+    const res = await axios.post(`${API_URL}/auth/login`, { email, password });
+    if (res.data?.success && isValidJwtFormat(res.data?.token) && res.data?.user?.role) {
+      skipNextVerify.current = true;
+      localStorage.setItem(TOKEN_KEY, res.data.token);
+      setToken(res.data.token);
+      setUser(res.data.user);
+      setLoading(false);
+      return res.data.user;
+    }
+    throw new Error('استجابة مصادقة غير صالحة من السيرفر.');
+  };
+
+  const register = async (fullName, email, password) => {
+    const res = await axios.post(`${API_URL}/auth/register`, { fullName, email, password });
+    if (res.data?.success && isValidJwtFormat(res.data?.token) && res.data?.user?.role) {
+      skipNextVerify.current = true;
+      localStorage.setItem(TOKEN_KEY, res.data.token);
+      setToken(res.data.token);
+      setUser(res.data.user);
+      setLoading(false);
+      return res.data.user;
+    }
+    throw new Error('استجابة تسجيل غير صالحة من السيرفر.');
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, authAxios }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => useContext(AuthContext);
+```
+
+---
+
+## `XERIV\src\layouts\MainLayout.jsx`
+
+```javascript
+import React from 'react';
+import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
+
+const MainLayout = ({ children }) => {
+  return (
+    <div className="flex flex-col min-h-screen" dir="rtl">
+      <Navbar />
+      <main className="flex-grow w-full">
+        {children}
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default MainLayout;
+```
+
+---
+
+## `XERIV\src\pages\AdminDashboard.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ShieldAlert, Users, FileText, KeyRound, BarChart3,
+  LogOut, Hexagon, Trash2, UserCheck, PlusCircle, ExternalLink, Loader2
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+
+const AdminDashboard = () => {
+  const { user, logout, authAxios } = useAuth();
+  const navigate = useNavigate();
+
+  const [activeTab, setActiveTab] = useState('users');
+  const [stats, setStats] = useState({ totalUsers: 0, totalAdmins: 0, totalArticles: 0, totalLicenses: 0 });
+  const [usersList, setUsersList] = useState([]);
+  const [articlesList, setArticlesList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedSystem, setSelectedSystem] = useState('XERIV ERP & POS System');
+
+  const fetchAdminData = async () => {
+    setLoading(true);
+    try {
+      const [statsRes, usersRes, articlesRes] = await Promise.all([
+        authAxios.get('/admin/stats'),
+        authAxios.get('/admin/users'),
+        authAxios.get('/articles/latest')
+      ]);
+      if (statsRes.data.success) setStats(statsRes.data.stats);
+      if (usersRes.data.success) setUsersList(usersRes.data.users);
+      if (articlesRes.data.success) setArticlesList(articlesRes.data.data);
+    } catch (err) {
+      console.error('Admin Fetch Error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAdminData();
+  }, []);
+
+  const handleRoleToggle = async (targetUser) => {
+    const newRole = targetUser.role === 'admin' ? 'client' : 'admin';
+    if (!window.confirm(`هل تريد تغيير صلاحية ${targetUser.fullName} إلى ${newRole}؟`)) return;
+    try {
+      await authAxios.patch(`/admin/users/${targetUser._id}/role`, { role: newRole });
+      fetchAdminData();
+    } catch (err) {
+      alert('فشل تحديث الصلاحية');
+    }
+  };
+
+  const handleGrantLicense = async (userId) => {
+    try {
+      const res = await authAxios.post(`/admin/users/${userId}/licenses`, { systemName: selectedSystem });
+      if (res.data.success) {
+        alert(`✅ تم إصدار الترخيص بنجاح: ${res.data.licenseKey}`);
+        fetchAdminData();
+      }
+    } catch (err) {
+      alert('فشل إصدار الترخيص');
+    }
+  };
+
+  const handleDeleteArticle = async (articleId) => {
+    if (!window.confirm('هل أنت متأكد من حذف هذا المقال نهائياً من XERIV Pulse؟')) return;
+    try {
+      await authAxios.delete(`/admin/articles/${articleId}`);
+      fetchAdminData();
+    } catch (err) {
+      alert('فشل حذف المقال');
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="fixed inset-0 bg-[#030712] text-slate-300 flex overflow-hidden z-[100]" dir="rtl">
+      {/* الشريط الجانبي للأدمن */}
+      <aside className="w-72 bg-[#090d16] border-l border-rose-500/20 flex flex-col shrink-0">
+        <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80">
+          <Link to="/" className="flex items-center gap-2.5">
+            <Hexagon size={24} className="text-rose-500" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono">XERIV</span>
+          </Link>
+          <span className="text-[10px] font-black bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2.5 py-1 rounded uppercase">
+            Root Admin
+          </span>
+        </div>
+
+        <div className="p-6 border-b border-slate-800/60 bg-rose-950/10">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-rose-600 flex items-center justify-center text-white font-black">
+              <ShieldAlert size={22} />
+            </div>
+            <div className="overflow-hidden">
+              <h3 className="font-bold text-white text-sm truncate">{user?.fullName}</h3>
+              <p className="text-[11px] text-rose-400 font-mono truncate">Sovereign Control</p>
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 py-6 px-4 space-y-2">
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'users' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <Users size={18} /> إدارة المستخدمين والتراخيص
+          </button>
+
+          <button
+            onClick={() => setActiveTab('articles')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'articles' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <FileText size={18} /> إدارة مقالات Pulse ({articlesList.length})
+          </button>
+
+          <Link
+            to="/dashboard"
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-cyan-400 hover:bg-cyan-500/10 transition-all"
+          >
+            <BarChart3 size={18} /> معاينة واجهة العميل
+          </Link>
+        </nav>
+
+        <div className="p-4 border-t border-slate-800/80">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 transition-colors"
+          >
+            <LogOut size={18} /> تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+
+      {/* المحتوى الرئيسي للأدمن */}
+      <main className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+        <div className="max-w-6xl mx-auto space-y-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+            <div>
+              <h1 className="heading-xeriv text-3xl font-black text-white">غرفة القيادة المركزية (Admin)</h1>
+              <p className="text-sm text-slate-400 mt-1">تحكم كامل في الحسابات، تراخيص الأنظمة، ومخرجات AutoFactory.</p>
+            </div>
+
+            <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 p-2 rounded-xl">
+              <span className="text-xs font-bold text-slate-400 px-2">النظام الافتراضي للمنح:</span>
+              <select
+                value={selectedSystem}
+                onChange={(e) => setSelectedSystem(e.target.value)}
+                className="bg-[#030712] border border-slate-700 text-xs text-cyan-400 font-bold rounded-lg px-3 py-2 outline-none"
+              >
+                <option value="XERIV ERP & POS System">XERIV ERP & POS System</option>
+                <option value="Phoenix Algorithmic Bot">Phoenix Algorithmic Bot</option>
+                <option value="Vision & DSP Engines">Vision & DSP Engines</option>
+              </select>
+            </div>
+          </div>
+
+          {/* بطاقات KPI */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">إجمالي الحسابات</p>
+              <p className="text-3xl font-black text-white font-mono mt-2">{stats.totalUsers}</p>
+            </div>
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">المشرفون (Admins)</p>
+              <p className="text-3xl font-black text-rose-400 font-mono mt-2">{stats.totalAdmins}</p>
+            </div>
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">التراخيص المُصدرة</p>
+              <p className="text-3xl font-black text-cyan-400 font-mono mt-2">{stats.totalLicenses}</p>
+            </div>
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">مقالات Pulse</p>
+              <p className="text-3xl font-black text-indigo-400 font-mono mt-2">{stats.totalArticles}</p>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="flex justify-center py-20 text-rose-400"><Loader2 size={40} className="animate-spin" /></div>
+          ) : activeTab === 'users' ? (
+            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl overflow-hidden">
+              <div className="p-6 border-b border-slate-800 flex items-center justify-between">
+                <h2 className="heading-xeriv text-lg font-black text-white flex items-center gap-2">
+                  <Users size={20} className="text-rose-400" /> قاعدة بيانات العملاء والمشرفين
+                </h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-sm">
+                  <thead className="bg-slate-900/80 text-xs text-slate-400 uppercase">
+                    <tr>
+                      <th className="py-4 px-6">الاسم</th>
+                      <th className="py-4 px-6">البريد الإلكتروني</th>
+                      <th className="py-4 px-6">الصلاحية</th>
+                      <th className="py-4 px-6">التراخيص</th>
+                      <th className="py-4 px-6">الإجراءات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {usersList.map((u) => (
+                      <tr key={u._id} className="hover:bg-slate-900/40">
+                        <td className="py-4 px-6 font-bold text-white">{u.fullName}</td>
+                        <td className="py-4 px-6 font-mono text-xs text-slate-400">{u.email}</td>
+                        <td className="py-4 px-6">
+                          <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${
+                            u.role === 'admin' ? 'bg-rose-500/20 text-rose-300' : 'bg-cyan-500/10 text-cyan-300'
+                          }`}>
+                            {u.role}
+                          </span>
+                        </td>
+                        <td className="py-4 px-6 font-mono text-xs">{u.licenses?.length || 0} مفاتيح</td>
+                        <td className="py-4 px-6 flex items-center gap-2">
+                          <button
+                            onClick={() => handleGrantLicense(u._id)}
+                            className="bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/30 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all"
+                          >
+                            <PlusCircle size={14} /> منح ترخيص
+                          </button>
+                          {u._id !== user?.id && (
+                            <button
+                              onClick={() => handleRoleToggle(u)}
+                              className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1"
+                            >
+                              <UserCheck size={14} /> تبديل الصلاحية
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-4">
+              <h2 className="heading-xeriv text-lg font-black text-white mb-4">المقالات المنشورة في المرصد</h2>
+              {articlesList.map((art) => (
+                <div key={art._id} className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-bold text-white text-sm">{art.articleTitle}</h3>
+                    <p className="text-xs text-slate-500 mt-1">{new Date(art.createdAt).toLocaleString('ar-EG')}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link to={`/article/${art._id}`} className="p-2 bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white rounded-lg transition-colors">
+                      <ExternalLink size={16} />
+                    </Link>
+                    <button onClick={() => handleDeleteArticle(art._id)} className="p-2 bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white rounded-lg transition-colors">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default AdminDashboard;
+```
+
+---
+
+## `XERIV\src\pages\AdminStudio.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  PenTool, FileText, Terminal, PlusCircle, Trash2, Edit3,
+  LogOut, Hexagon, Crown, ExternalLink, Loader2, CheckCircle2,
+  Eye, EyeOff, ArrowUp, ArrowDown, Save, X
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import RichArticleRenderer from '../components/RichArticleRenderer';
+import SectionContentEditor from '../components/SectionContentEditor';
+
+const emptySection = () => ({ heading: '', body: '', codeSnippet: '', callout: '' });
+
+const AdminStudio = () => {
+  const { user, logout, authAxios } = useAuth();
+  const navigate = useNavigate();
+
+  const [allUsers, setAllUsers] = useState([]);
+  const [activeTab, setActiveTab] = useState('articles');
+  const [myArticles, setMyArticles] = useState([]);
+  const [mySystems, setMySystems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  // حالة التحرير للمقالات
+  const [editingArticleId, setEditingArticleId] = useState(null);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [articleForm, setArticleForm] = useState({
+    articleTitle: '',
+    articleExcerpt: '',
+    category: 'هندسة النظم التقنية',
+    tags: 'AI, Architecture, XERIV',
+    status: 'published',
+    authorId: user?._id || user?.id || 'autofactory',
+    sections: [emptySection()]
+  });
+
+  useEffect(() => {
+    if (user?.role === 'superadmin') {
+      authAxios
+        .get('/articles/authors')
+        .then((res) => {
+          if (res.data.success) setAllUsers(res.data.data || []);
+        })
+        .catch(() => {});
+    }
+  }, [user]);
+
+  // حالة التحرير للبرامج والأنظمة
+  const [editingSystemId, setEditingSystemId] = useState(null);
+  const [systemForm, setSystemForm] = useState({
+    title: '',
+    category: 'Enterprise / AI',
+    desc: '',
+    results: '',
+    tech: 'React, Node.js, MongoDB',
+    iconType: 'erp'
+  });
+
+  const getRoleLabel = (role) => {
+    if (role === 'superadmin') return 'Super Admin';
+    if (role === 'admin') return 'Admin';
+    return 'Client';
+  };
+
+  const fetchMyWorks = async () => {
+    setLoading(true);
+    try {
+      const [artRes, sysRes] = await Promise.all([
+        authAxios.get('/articles/my'),
+        authAxios.get('/systems/my')
+      ]);
+      if (artRes.data.success) setMyArticles(artRes.data.data);
+      if (sysRes.data.success) setMySystems(sysRes.data.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMyWorks();
+  }, []);
+
+  // إدارة فصول المقال الديناميكية بتحديث حالة آمن
+  const updateSection = (index, field, value) => {
+    setArticleForm((prev) => {
+      const updated = [...prev.sections];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, sections: updated };
+    });
+  };
+
+  const addSection = () => {
+    setArticleForm((prev) => ({
+      ...prev,
+      sections: [...prev.sections, emptySection()]
+    }));
+  };
+
+  const removeSection = (index) => {
+    setArticleForm((prev) => {
+      if (prev.sections.length === 1) return prev;
+      return {
+        ...prev,
+        sections: prev.sections.filter((_, idx) => idx !== index)
+      };
+    });
+  };
+
+  const moveSection = (index, direction) => {
+    setArticleForm((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.sections.length) return prev;
+      const updated = [...prev.sections];
+      [updated[index], updated[target]] = [updated[target], updated[index]];
+      return { ...prev, sections: updated };
+    });
+  };
+
+  const resetArticleEditor = () => {
+    setEditingArticleId(null);
+    setPreviewMode(false);
+    setArticleForm({
+      articleTitle: '',
+      articleExcerpt: '',
+      category: 'هندسة النظم التقنية',
+      tags: 'AI, Architecture, XERIV',
+      status: 'published',
+      authorId: user?._id || user?.id || 'autofactory',
+      sections: [emptySection()]
+    });
+  };
+
+  const startEditArticle = (art) => {
+    setEditingArticleId(art._id);
+    setPreviewMode(false);
+    setArticleForm({
+      articleTitle: art.articleTitle,
+      articleExcerpt: art.articleExcerpt,
+      category: art.category || 'هندسة النظم التقنية',
+      tags: Array.isArray(art.tags) ? art.tags.join(', ') : (art.tags || ''),
+      status: art.status || 'published',
+      authorId: art.author?._id || art.author || 'autofactory',
+      sections: art.sections && art.sections.length > 0 ? art.sections : [emptySection()]
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSaveArticle = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      if (editingArticleId) {
+        await authAxios.put(`/articles/${editingArticleId}`, articleForm);
+        alert('✅ تم تحديث المقال بنجاح!');
+      } else {
+        await authAxios.post('/articles', articleForm);
+        alert(articleForm.status === 'draft' ? '📝 تم حفظ المسودة بنجاح!' : '🚀 تم نشر المقال في XERIV Pulse!');
+      }
+      resetArticleEditor();
+      fetchMyWorks();
+    } catch (err) {
+      alert(err.response?.data?.error || 'فشل حفظ المقال');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // إدارة البرامج والأنظمة
+  const resetSystemEditor = () => {
+    setEditingSystemId(null);
+    setSystemForm({
+      title: '',
+      category: 'Enterprise / AI',
+      desc: '',
+      results: '',
+      tech: 'React, Node.js, MongoDB',
+      iconType: 'erp'
+    });
+  };
+
+  const startEditSystem = (sys) => {
+    setEditingSystemId(sys._id);
+    setSystemForm({
+      title: sys.title,
+      category: sys.category,
+      desc: sys.desc,
+      results: sys.results,
+      tech: (sys.tech || []).join(', '),
+      iconType: sys.iconType || 'erp'
+    });
+  };
+
+  const handleSaveSystem = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      if (editingSystemId) {
+        await authAxios.put(`/systems/${editingSystemId}`, systemForm);
+        alert('✅ تم تحديث بيانات البرنامج!');
+      } else {
+        await authAxios.post('/systems', systemForm);
+        alert('🚀 تم إطلاق البرنامج في واجهة Systems!');
+      }
+      resetSystemEditor();
+      fetchMyWorks();
+    } catch (err) {
+      alert(err.response?.data?.error || 'فشل حفظ البرنامج');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteArticle = async (id) => {
+    if (!window.confirm('هل تريد حذف هذا المقال نهائياً؟')) return;
+    try {
+      await authAxios.delete(`/articles/${id}`);
+      if (editingArticleId === id) resetArticleEditor();
+      fetchMyWorks();
+    } catch {
+      alert('فشل الحذف');
+    }
+  };
+
+  const handleDeleteSystem = async (id) => {
+    if (!window.confirm('هل تريد حذف هذا البرنامج نهائياً؟')) return;
+    try {
+      await authAxios.delete(`/systems/${id}`);
+      if (editingSystemId === id) resetSystemEditor();
+      fetchMyWorks();
+    } catch {
+      alert('فشل الحذف');
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="fixed inset-0 bg-[#030712] text-slate-300 flex overflow-hidden z-[100]" dir="rtl">
+      {/* الشريط الجانبي */}
+      <aside className="w-72 bg-[#0b1120] border-l border-indigo-500/20 flex flex-col shrink-0">
+        <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80">
+          <Link to="/" className="flex items-center gap-2.5">
+            <Hexagon size={24} className="text-indigo-400" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono">XERIV</span>
+          </Link>
+          <span className="text-[10px] font-black bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 px-2.5 py-1 rounded uppercase">
+            CMS Studio
+          </span>
+        </div>
+
+        <div className="p-6 border-b border-slate-800/60 bg-indigo-950/10">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-black">
+              <PenTool size={20} />
+            </div>
+            <div className="overflow-hidden">
+              <h3 className="font-bold text-white text-sm truncate">{user?.fullName}</h3>
+              <p className="text-[11px] text-indigo-400 font-mono truncate">Knowledge Architect</p>
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 py-6 px-4 space-y-2">
+          <button
+            onClick={() => setActiveTab('articles')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'articles'
+                ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <FileText size={18} /> قاعدة المقالات ({myArticles.length})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('systems')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'systems'
+                ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <Terminal size={18} /> برامجي وأنظمتي ({mySystems.length})
+          </button>
+
+          {user?.role === 'superadmin' && (
+            <Link
+              to="/super-admin"
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-amber-400 hover:bg-amber-500/10 transition-all"
+            >
+              <Crown size={18} /> العودة للقيادة السيادية
+            </Link>
+          )}
+        </nav>
+
+        <div className="p-4 border-t border-slate-800/80">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 transition-colors"
+          >
+            <LogOut size={18} /> تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+
+      {/* منطقة العمل الرئيسية */}
+      <main className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+            <div>
+              <h1 className="heading-xeriv text-3xl font-black text-white">استوديو النشر والهندسة المعرفية</h1>
+              <p className="text-sm text-slate-400 mt-1">
+                أنشئ مقالات متعددة الفصول مدعومة بالجداول التفاعلية والأكواد البرمجية، وعدّل منشوراتك وبرامجك في أي وقت.
+              </p>
+            </div>
+            {activeTab === 'articles' && (
+              <button
+                type="button"
+                onClick={() => setPreviewMode(!previewMode)}
+                className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-400 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 w-fit cursor-pointer"
+              >
+                {previewMode ? (
+                  <>
+                    <EyeOff size={16} /> العودة للمحرر
+                  </>
+                ) : (
+                  <>
+                    <Eye size={16} /> معاينة حية للمقال
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          {activeTab === 'articles' ? (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
+              {/* المحرر أو المعاينة الحية */}
+              <div className="xl:col-span-8">
+                {previewMode ? (
+                  <div className="bg-[#0b1120] border border-cyan-500/30 rounded-3xl p-8 space-y-6">
+                    <div className="flex items-center gap-3 text-xs font-bold text-indigo-400">
+                      <span>{articleForm.category}</span>
+                      <span>•</span>
+                      <span className="uppercase">
+                        {articleForm.status === 'draft' ? 'مسودة' : 'جاهز للنشر'}
+                      </span>
+                    </div>
+                    <h2 className="heading-xeriv text-3xl font-black text-white">
+                      {articleForm.articleTitle || 'عنوان المقال سيظهر هنا...'}
+                    </h2>
+                    <p className="text-slate-400 text-base border-b border-slate-800 pb-6">
+                      {articleForm.articleExcerpt || 'المقتطف التعريفي للمقال...'}
+                    </p>
+                    <div className="space-y-8">
+                      {articleForm.sections.map((sec, i) => (
+                        <div key={i} className="space-y-4">
+                          <h3 className="heading-xeriv text-xl font-black text-cyan-400">
+                            {sec.heading || `الفصل ${i + 1}`}
+                          </h3>
+                          <RichArticleRenderer section={sec} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleSaveArticle}
+                    className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h2 className="heading-xeriv text-lg font-black text-white flex items-center gap-2">
+                        {editingArticleId ? (
+                          <>
+                            <Edit3 size={20} className="text-amber-400" /> تعديل مقال قائم
+                          </>
+                        ) : (
+                          <>
+                            <PlusCircle size={20} className="text-indigo-400" /> صياغة مقال جديد
+                          </>
+                        )}
+                      </h2>
+                      {editingArticleId && (
+                        <button
+                          type="button"
+                          onClick={resetArticleEditor}
+                          className="text-xs text-rose-400 hover:underline flex items-center gap-1"
+                        >
+                          <X size={14} /> إلغاء التعديل
+                        </button>
+                      )}
+                    </div>
+
+                    {/* البيانات الأساسية للمقال */}
+                    <div className="space-y-4 bg-slate-900/40 p-5 rounded-2xl border border-slate-800/80">
+                      <input
+                        type="text"
+                        required
+                        placeholder="عنوان المقال الرئيسي (SEO Headline)"
+                        value={articleForm.articleTitle}
+                        onChange={(e) =>
+                          setArticleForm({ ...articleForm, articleTitle: e.target.value })
+                        }
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-sm text-white font-bold outline-none focus:border-indigo-500"
+                      />
+                      <textarea
+                        required
+                        rows={2}
+                        placeholder="مقتطف موجز يظهر في بطاقة المقال في المرصد..."
+                        value={articleForm.articleExcerpt}
+                        onChange={(e) =>
+                          setArticleForm({ ...articleForm, articleExcerpt: e.target.value })
+                        }
+                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-sm text-white outline-none focus:border-indigo-500"
+                      />
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <select
+                          value={articleForm.category}
+                          onChange={(e) =>
+                            setArticleForm({ ...articleForm, category: e.target.value })
+                          }
+                          className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-bold text-cyan-400 outline-none"
+                        >
+                          <option value="هندسة النظم التقنية">هندسة النظم التقنية</option>
+                          <option value="الذكاء الاصطناعي والأتمتة">الذكاء الاصطناعي والأتمتة</option>
+                          <option value="الأمن السيبراني والبنية التحتية">
+                            الأمن السيبراني والبنية التحتية
+                          </option>
+                          <option value="تطوير المنتجات الرقمية">تطوير المنتجات الرقمية</option>
+                        </select>
+                        <input
+                          type="text"
+                          placeholder="الوسوم (React, AI, Security)"
+                          value={articleForm.tags}
+                          onChange={(e) =>
+                            setArticleForm({ ...articleForm, tags: e.target.value })
+                          }
+                          className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white outline-none focus:border-indigo-500"
+                        />
+                        <select
+                          value={articleForm.status}
+                          onChange={(e) =>
+                            setArticleForm({ ...articleForm, status: e.target.value })
+                          }
+                          className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-bold text-amber-300 outline-none"
+                        >
+                          <option value="published">نشر مباشر (Published)</option>
+                          <option value="draft">حفظ كمسودة (Draft)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* الفصول والكتل الديناميكية */}
+                    <div className="space-y-5">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-black text-slate-300">
+                          فصول المقال ({articleForm.sections.length})
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={addSection}
+                          className="bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
+                        >
+                          <PlusCircle size={14} /> إضافة فصل جديد
+                        </button>
+                      </div>
+
+                      {articleForm.sections.map((section, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 space-y-3 relative"
+                        >
+                          <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
+                            <span className="text-xs font-black text-indigo-400 font-mono">
+                              Section #{idx + 1}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => moveSection(idx, -1)}
+                                disabled={idx === 0}
+                                className="p-1.5 bg-slate-800 rounded-lg text-slate-400 hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveSection(idx, 1)}
+                                disabled={idx === articleForm.sections.length - 1}
+                                className="p-1.5 bg-slate-800 rounded-lg text-slate-400 hover:text-white disabled:opacity-30"
+                              >
+                                <ArrowDown size={13} />
+                              </button>
+                              {articleForm.sections.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => removeSection(idx)}
+                                  className="p-1.5 bg-rose-500/10 text-rose-400 hover:bg-rose-600 hover:text-white rounded-lg"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <input
+                            type="text"
+                            required
+                            placeholder={`عنوان الفصل ${idx + 1}`}
+                            value={section.heading}
+                            onChange={(e) => updateSection(idx, 'heading', e.target.value)}
+                            className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white font-bold outline-none focus:border-indigo-500"
+                          />
+
+                          {/* المحرر الهجين للجداول والنصوص والأكواد والملاحظات */}
+                          <SectionContentEditor
+                            section={section}
+                            index={idx}
+                            onChange={updateSection}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    {user?.role === 'superadmin' && (
+                      <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3.5 space-y-1.5">
+                        <label className="text-xs font-black text-amber-300 block">
+                          👑 إسناد المقال إلى حساب (امتياز السوبر أدمن):
+                        </label>
+                        <select
+                          value={articleForm.authorId || 'autofactory'}
+                          onChange={(e) =>
+                            setArticleForm({ ...articleForm, authorId: e.target.value })
+                          }
+                          className="w-full bg-slate-950 border border-amber-500/40 rounded-lg p-2.5 text-xs font-bold text-white outline-none"
+                        >
+                          <option value="autofactory">🤖 XERIV AutoFactory (النظام الآلي)</option>
+                          {allUsers.map((u) => {
+                            const displayName = u.fullName || u.name || u.username || u.email;
+                            return (
+                              <option key={u._id} value={u._id}>
+                                {u._id === (user?._id || user?.id) ? '👑 ' : ''}
+                                {displayName} ({u.email}) — [{getRoleLabel(u.role)}]
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    )}
+
+                    <button
+                      disabled={submitting}
+                      type="submit"
+                      className="w-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white font-black py-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                    >
+                      <Save size={18} />
+                      {submitting
+                        ? 'جاري المعالجة...'
+                        : editingArticleId
+                        ? 'حفظ التعديلات على المقال'
+                        : 'اعتماد ونشر المقال'}
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {/* قائمة مقالاتي مع خيارات التعديل والحذف */}
+              <div className="xl:col-span-4 bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-4 h-fit">
+                <h2 className="heading-xeriv text-lg font-black text-white">
+                  أرشيف مقالاتي ({myArticles.length})
+                </h2>
+                {loading ? (
+                  <Loader2 size={28} className="animate-spin text-indigo-400" />
+                ) : myArticles.length === 0 ? (
+                  <p className="text-xs text-slate-500">لم تقم بإنشاء أي مقال بعد.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {myArticles.map((art) => (
+                      <div
+                        key={art._id}
+                        className="bg-slate-900/70 border border-slate-800 p-4 rounded-2xl space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-bold text-white text-sm leading-snug">
+                            {art.articleTitle}
+                          </h3>
+                          <span
+                            className={`text-[10px] font-black px-2 py-0.5 rounded shrink-0 ${
+                              art.status === 'draft'
+                                ? 'bg-amber-500/20 text-amber-300'
+                                : 'bg-emerald-500/20 text-emerald-300'
+                            }`}
+                          >
+                            {art.status === 'draft' ? 'مسودة' : 'منشور'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                          <span className="text-[11px] text-slate-500">
+                            {art.sections?.length || 0} فصول
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => startEditArticle(art)}
+                              title="تعديل المقال"
+                              className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors"
+                            >
+                              <Edit3 size={13} /> تعديل
+                            </button>
+                            <Link
+                              to={`/article/${art._id}`}
+                              className="p-1.5 bg-slate-800 hover:bg-indigo-600 rounded-lg text-slate-300 hover:text-white"
+                            >
+                              <ExternalLink size={14} />
+                            </Link>
+                            <button
+                              onClick={() => handleDeleteArticle(art._id)}
+                              className="p-1.5 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* قسم إدارة البرامج والأنظمة */
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <form
+                onSubmit={handleSaveSystem}
+                className="lg:col-span-6 bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="heading-xeriv text-lg font-black text-white flex items-center gap-2">
+                    {editingSystemId ? (
+                      <>
+                        <Edit3 size={20} className="text-amber-400" /> تعديل برنامج
+                      </>
+                    ) : (
+                      <>
+                        <PlusCircle size={20} className="text-cyan-400" /> إضافة برنامج جديد
+                      </>
+                    )}
+                  </h2>
+                  {editingSystemId && (
+                    <button
+                      type="button"
+                      onClick={resetSystemEditor}
+                      className="text-xs text-rose-400 hover:underline"
+                    >
+                      إلغاء
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  required
+                  placeholder="اسم البرنامج"
+                  value={systemForm.title}
+                  onChange={(e) => setSystemForm({ ...systemForm, title: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-sm text-white outline-none focus:border-cyan-500"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder="التصنيف (مثال: SaaS / AI)"
+                    value={systemForm.category}
+                    onChange={(e) => setSystemForm({ ...systemForm, category: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-sm text-white outline-none focus:border-cyan-500"
+                  />
+                  <select
+                    value={systemForm.iconType}
+                    onChange={(e) => setSystemForm({ ...systemForm, iconType: e.target.value })}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-sm text-cyan-400 font-bold outline-none"
+                  >
+                    <option value="erp">نظام إداري (ERP)</option>
+                    <option value="bot">بوت تداول/تحليل (Bot)</option>
+                    <option value="ai">ذكاء اصطناعي (AI)</option>
+                  </select>
+                </div>
+                <textarea
+                  required
+                  rows={3}
+                  placeholder="وصف النظام ومميزاته الهندسية..."
+                  value={systemForm.desc}
+                  onChange={(e) => setSystemForm({ ...systemForm, desc: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-sm text-white outline-none focus:border-cyan-500"
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="النتيجة المحققة"
+                  value={systemForm.results}
+                  onChange={(e) => setSystemForm({ ...systemForm, results: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-sm text-white outline-none focus:border-cyan-500"
+                />
+                <input
+                  type="text"
+                  placeholder="التقنيات (React, Python, Docker)"
+                  value={systemForm.tech}
+                  onChange={(e) => setSystemForm({ ...systemForm, tech: e.target.value })}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-sm text-white outline-none focus:border-cyan-500"
+                />
+                <button
+                  disabled={submitting}
+                  type="submit"
+                  className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-black py-3.5 rounded-xl transition-all"
+                >
+                  {submitting
+                    ? 'جاري الحفظ...'
+                    : editingSystemId
+                    ? 'حفظ تعديلات البرنامج'
+                    : 'إطلاق البرنامج في Systems'}
+                </button>
+              </form>
+
+              <div className="lg:col-span-6 bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-4">
+                <h2 className="heading-xeriv text-lg font-black text-white">برامجي المنشورة</h2>
+                {loading ? (
+                  <Loader2 size={28} className="animate-spin text-cyan-400" />
+                ) : mySystems.length === 0 ? (
+                  <p className="text-xs text-slate-500">لم تقم بنشر أي برنامج بعد.</p>
+                ) : (
+                  mySystems.map((sys) => (
+                    <div
+                      key={sys._id}
+                      className="bg-slate-900/70 border border-slate-800 p-4 rounded-2xl flex items-center justify-between gap-3"
+                    >
+                      <div>
+                        <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                          <CheckCircle2 size={14} className="text-emerald-400" /> {sys.title}
+                        </h3>
+                        <p className="text-[11px] text-slate-400 mt-1">{sys.category}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => startEditSystem(sys)}
+                          className="px-2.5 py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-xs font-bold"
+                        >
+                          تعديل
+                        </button>
+                        <button
+                          onClick={() => handleDeleteSystem(sys._id)}
+                          className="p-2 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default AdminStudio;
+```
+
+---
+
+## `XERIV\src\pages\ArticleDetails.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import axios from 'axios';
+import {
+  ArrowRight, Clock, Share2, MonitorSmartphone, Zap,
+  Hexagon, Loader2, Check, ListTree
+} from 'lucide-react';
+import RichArticleRenderer from '../components/RichArticleRenderer';
+
+const ArticleDetails = () => {
+  const { id } = useParams();
+  const [article, setArticle] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const fetchArticle = async () => {
+      try {
+        const res = await axios.get(`http://localhost:5001/api/articles/${id}`);
+        if (res.data.success) {
+          setArticle(res.data.data);
+        }
+      } catch (error) {
+        console.error('Error fetching article:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticle();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center pt-32 text-cyan-500">
+        <Loader2 size={48} className="animate-spin mb-4" />
+        <h2 className="heading-xeriv text-xl text-white">جاري تحميل المعرفة...</h2>
+      </div>
+    );
+  }
+
+  if (!article) {
+    return (
+      <div className="min-h-screen flex items-center justify-center pt-32">
+        <h2 className="heading-xeriv text-3xl text-rose-500">المقال غير موجود أو تم حذفه!</h2>
+      </div>
+    );
+  }
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('ar-EG', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  };
+
+  // حساب وقت القراءة التقديري من إجمالي الكلمات
+  const totalWords = (article.sections || []).reduce(
+    (acc, sec) => acc + String(sec.body || '').split(/\s+/).length,
+    0
+  );
+  const estimatedMinutes = Math.max(2, Math.ceil(totalWords / 180));
+
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: article.articleTitle, url: shareUrl });
+        return;
+      } catch {}
+    }
+    navigator.clipboard.writeText(shareUrl);
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 2500);
+  };
+
+  const scrollToSection = (idx) => {
+    const el = document.getElementById(`article-sec-${idx}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const tagsList =
+    Array.isArray(article.tags) && article.tags.length > 0
+      ? article.tags
+      : ['XERIV Pulse 2026', 'AI Ecosystem'];
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative" dir="rtl">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-96 bg-indigo-900/10 rounded-full blur-[150px] pointer-events-none"></div>
+
+      <div className="w-full max-w-4xl mx-auto relative z-10">
+        {/* ترويسة المقال */}
+        <div className="mb-10 space-y-6 border-b border-slate-800/80 pb-10">
+          <Link
+            to="/pulse"
+            className="inline-flex items-center gap-2 text-slate-400 hover:text-cyan-400 transition-colors font-bold text-sm"
+          >
+            <ArrowRight size={16} /> العودة لمرصد Pulse
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-500">
+            <span className="uppercase tracking-wider text-indigo-400">
+              {article.category || 'هندسة النظم التقنية'}
+            </span>
+            <span>•</span>
+            <span className="flex items-center gap-1 text-slate-400">
+              <Clock size={14} className="text-cyan-400" /> {estimatedMinutes} دقائق قراءة
+            </span>
+            <span>•</span>
+            <span>{formatDate(article.createdAt)}</span>
+          </div>
+
+          <h1 className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-black text-white leading-tight">
+            {article.articleTitle}
+          </h1>
+          <p className="text-lg sm:text-xl text-slate-400 font-medium leading-relaxed">
+            {article.articleExcerpt}
+          </p>
+
+          <div className="flex items-center justify-between pt-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-cyan-900/40 border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-black uppercase">
+                {(article.authorName || 'XA').slice(0, 2)}
+              </div>
+              <div>
+                <p className="text-white font-bold text-sm">
+                  {article.authorName || 'XERIV AutoFactory'}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {article.authorName && article.authorName !== 'XERIV AutoFactory'
+                    ? 'مهندس نظم ومؤلف معتمد - XERIV Pulse'
+                    : 'محرك النشر الآلي - XERIV Pulse'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleShare}
+              className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 px-3.5 h-10 rounded-full flex items-center justify-center gap-2 text-xs font-bold transition-colors cursor-pointer"
+            >
+              {copiedShare ? (
+                <>
+                  <Check size={15} className="text-emerald-400" />
+                  <span className="text-emerald-300">تم نسخ الرابط</span>
+                </>
+              ) : (
+                <>
+                  <Share2 size={15} />
+                  <span>مشاركة</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* فهرس الفصول السريع (Table of Contents) */}
+        {article.sections && article.sections.length > 2 && (
+          <div className="mb-12 bg-[#0b1120]/90 border border-slate-800 rounded-2xl p-5 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-black text-cyan-400">
+              <ListTree size={16} /> محاور وفصول المقال ({article.sections.length}):
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {article.sections.map((sec, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => scrollToSection(idx)}
+                  className="text-right text-xs text-slate-300 hover:text-cyan-300 bg-slate-900/70 hover:bg-slate-800/90 border border-slate-800/80 rounded-xl px-3.5 py-2.5 transition-all flex items-center gap-2.5 truncate cursor-pointer"
+                >
+                  <span className="w-5 h-5 rounded-md bg-cyan-500/15 text-cyan-400 font-mono text-[11px] font-black flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span className="truncate font-bold">{sec.heading}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* محتوى المقال (الفصول بالجداول التفاعلية والروابط) */}
+        <div className="space-y-10">
+          {(article.sections || []).map((section, idx) => (
+            <div
+              key={idx}
+              id={`article-sec-${idx}`}
+              className="scroll-mt-28 pb-6 border-b border-slate-800/40 last:border-b-0"
+            >
+              <h2 className="heading-xeriv text-2xl sm:text-3xl font-black text-cyan-400 mb-6 leading-snug">
+                {section.heading}
+              </h2>
+
+              <RichArticleRenderer section={section} />
+
+              {/* الفخ التسويقي بعد الفصل الثاني */}
+              {idx === 1 && (
+                <div className="my-14 bg-gradient-to-r from-[#0b1120] to-[#071324] border border-cyan-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_40px_rgba(34,211,238,0.1)] relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-1 h-full bg-gradient-to-b from-cyan-400 to-blue-600"></div>
+                  <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+                  <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+                    <div className="w-20 h-20 shrink-0 bg-cyan-950/50 border border-cyan-500/30 rounded-2xl flex items-center justify-center text-cyan-400 shadow-inner">
+                      <MonitorSmartphone size={40} strokeWidth={1.5} />
+                    </div>
+                    <div className="flex-1 text-center md:text-right space-y-3">
+                      <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-cyan-400 bg-cyan-950/50 px-3 py-1 rounded-full mb-1">
+                        <Zap size={12} className="animate-pulse" /> حلول جاهزة للشركات
+                      </div>
+                      <h3 className="heading-xeriv text-2xl font-black text-white">
+                        لماذا تكتفي بالأدوات إذا كان يمكنك امتلاك النظام بالكامل؟
+                      </h3>
+                      <p className="text-sm text-slate-400 leading-relaxed max-w-lg">
+                        نحن في XERIV نبني أنظمة ERP و POS ومنصات أتمتة متكاملة باستخدام أحدث التقنيات لعام 2026، مصممة للعمل تحت الضغط ومدعومة بمحركات الذكاء الاصطناعي.
+                      </p>
+                    </div>
+                    <div className="shrink-0 w-full md:w-auto">
+                      <Link
+                        to="/systems"
+                        className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(8,145,178,0.4)] hover:scale-105"
+                      >
+                        استكشف أنظمة XERIV <ArrowRight size={18} className="rotate-180" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* تذييل المقال */}
+        <div className="mt-16 pt-8 border-t border-slate-800/80 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-bold text-slate-400 ml-1">التصنيفات:</span>
+            {tagsList.map((tag, i) => (
+              <span
+                key={i}
+                className="text-xs bg-slate-900 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-lg font-mono"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+          <Link
+            to="/auth"
+            className="text-sm font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-2 transition-colors"
+          >
+            <Hexagon size={16} /> انضم لمركز القيادة الموحد
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ArticleDetails;
+```
+
+---
+
+## `XERIV\src\pages\Auth.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Hexagon, Mail, Lock, User, LogIn, UserPlus, ArrowRight, ShieldCheck, Zap, AlertCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+
+const getHomeRouteByRole = (role) => {
+  if (role === 'superadmin') return '/super-admin';
+  if (role === 'admin') return '/studio';
+  return '/dashboard';
+};
+
+const Auth = () => {
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const { user, login, register } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (user) {
+      navigate(getHomeRouteByRole(user.role), { replace: true });
+    }
+  }, [user, navigate]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setErrorMsg('');
+
+    try {
+      const loggedUser = isLogin
+        ? await login(formData.email, formData.password)
+        : await register(formData.name, formData.email, formData.password);
+
+      navigate(getHomeRouteByRole(loggedUser?.role));
+    } catch (err) {
+      setErrorMsg(err.response?.data?.error || 'تعذر الاتصال بسيرفر المصادقة (تأكد من تشغيل Port 5001).');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+      <video autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-screen">
+        <source src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4" type="video/mp4" />
+      </video>
+
+      <div className="absolute inset-0 bg-[#030712]/80"></div>
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-cyan-900/20 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-indigo-900/20 rounded-full blur-[120px] pointer-events-none"></div>
+
+      <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 bg-[#0b1120]/60 backdrop-blur-3xl border border-slate-800/80 rounded-[2rem] shadow-[0_0_50px_rgba(8,145,178,0.15)] overflow-hidden relative z-10 animate-fade-in-up">
+        <div className="p-10 md:p-14 flex flex-col justify-center relative overflow-hidden border-b md:border-b-0 md:border-l border-slate-800/50">
+          <Link to="/" className="inline-flex items-center gap-2 mb-10 group w-fit relative z-10">
+            <Hexagon size={28} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono">XERIV</span>
+          </Link>
+
+          <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight mb-6 relative z-10">
+            مرحباً بك في <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
+              مركز القيادة الموحد.
+            </span>
+          </h2>
+          
+          <p className="text-slate-400 text-sm leading-relaxed mb-8 relative z-10">
+            بوابة دخول ذكية تتعرف على صلاحياتك تلقائياً: مساحة العملاء، استوديو المهندسين والناشرين، أو القيادة السيادية.
+          </p>
+
+          <div className="space-y-4 relative z-10">
+            <div className="flex items-center gap-3 text-sm text-slate-300 font-medium bg-slate-900/40 p-4 rounded-xl border border-slate-800/50 backdrop-blur-md">
+              <ShieldCheck className="text-emerald-400 shrink-0" size={20} />
+              <span>تشفير كامل وعزل صارم للصلاحيات (RBAC).</span>
+            </div>
+            <div className="flex items-center gap-3 text-sm text-slate-300 font-medium bg-slate-900/40 p-4 rounded-xl border border-slate-800/50 backdrop-blur-md">
+              <Zap className="text-amber-400 shrink-0" size={20} />
+              <span>وصول فوري لتراخيص الأنظمة ومنظومة النشر.</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-10 md:p-14 flex flex-col justify-center bg-[#050810]/80">
+          <div className="flex bg-slate-900/80 border border-slate-800/80 p-1.5 rounded-2xl mb-8 relative">
+            <button
+              type="button"
+              onClick={() => { setIsLogin(true); setErrorMsg(''); }}
+              className={`flex-1 py-3 rounded-xl text-sm font-black transition-all z-10 ${isLogin ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              تسجيل الدخول
+            </button>
+            <button
+              type="button"
+              onClick={() => { setIsLogin(false); setErrorMsg(''); }}
+              className={`flex-1 py-3 rounded-xl text-sm font-black transition-all z-10 ${!isLogin ? 'text-white' : 'text-slate-500 hover:text-slate-300'}`}
+            >
+              حساب جديد
+            </button>
+            <div
+              className="absolute top-1.5 bottom-1.5 w-[calc(50%-6px)] bg-slate-800 border border-slate-700/50 rounded-xl shadow-md transition-all duration-300 ease-in-out"
+              style={{ transform: isLogin ? 'translateX(0)' : 'translateX(-100%)', right: '6px' }}
+            ></div>
+          </div>
+
+          {errorMsg && (
+            <div className="mb-6 bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-bold p-3.5 rounded-xl flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0 text-rose-400" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-5 flex flex-col items-center">
+            {!isLogin && (
+              <div className="space-y-1.5 animate-fade-in-up w-full max-w-sm">
+                <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase w-full text-right block">الاسم الكامل</label>
+                <div className="relative group w-full">
+                  <User className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                  <input
+                    type="text"
+                    required
+                    placeholder="مثال: أحمد عبد الله"
+                    className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pr-12 pl-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5 w-full max-w-sm">
+              <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase w-full text-right block">البريد الإلكتروني</label>
+              <div className="relative group w-full">
+                <Mail className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                <input
+                  type="email"
+                  required
+                  dir="ltr"
+                  placeholder="name@company.com"
+                  className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pl-4 pr-12 text-left focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 w-full max-w-sm">
+              <label className="text-[11px] font-black tracking-wider text-slate-500 uppercase w-full text-right block">كلمة المرور</label>
+              <div className="relative group w-full">
+                <Lock className="absolute right-4 top-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors" size={18} />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                  className="w-full bg-slate-900/60 border border-slate-800/80 text-white rounded-xl py-3.5 pr-12 pl-4 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-all placeholder:text-slate-600 tracking-widest"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <button
+              disabled={isLoading}
+              type="submit"
+              className="w-full max-w-sm bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black py-4 rounded-xl transition-all flex justify-center items-center gap-2 mt-6 shadow-[0_0_20px_rgba(8,145,178,0.3)] disabled:opacity-50"
+            >
+              {isLoading ? (
+                <span className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  جاري المصادقة...
+                </span>
+              ) : isLogin ? (
+                <>الدخول للنظام <LogIn size={18} className="transform scale-x-[-1]" /></>
+              ) : (
+                <>إنشاء حسابي الموحد <UserPlus size={18} className="transform scale-x-[-1]" /></>
+              )}
+            </button>
+          </form>
+
+          <div className="mt-8 text-center">
+            <Link to="/" className="text-xs font-bold text-slate-500 hover:text-white transition-colors flex items-center justify-center gap-1">
+              <ArrowRight size={14} /> العودة للصفحة الرئيسية
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Auth;
+```
+
+---
+
+## `XERIV\src\pages\CrashCourseDetails.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import axios from 'axios';
+import {
+  ArrowRight, Clock, Share2, GraduationCap, CheckCircle2, Circle,
+  Loader2, Check, Layers, Terminal, Award, Zap, MonitorSmartphone, Target
+} from 'lucide-react';
+import RichArticleRenderer from '../components/RichArticleRenderer';
+
+const CrashCourseDetails = () => {
+  const { id } = useParams();
+  const [course, setCourse] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [copiedShare, setCopiedShare] = useState(false);
+  const [completedModules, setCompletedModules] = useState([]);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    const savedProgress = localStorage.getItem(`xeriv_forge_progress_${id}`);
+    if (savedProgress) {
+      try {
+        setCompletedModules(JSON.parse(savedProgress));
+      } catch {}
+    }
+
+    const fetchCourse = async () => {
+      try {
+        const res = await axios.get(`http://localhost:5001/api/articles/${id}`);
+        if (res.data.success) {
+          setCourse(res.data.data);
+        }
+      } catch (error) {
+        console.error('Error fetching crash course:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCourse();
+  }, [id]);
+
+  const toggleModuleComplete = (idx) => {
+    setCompletedModules((prev) => {
+      const updated = prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx];
+      localStorage.setItem(`xeriv_forge_progress_${id}`, JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center pt-32 text-amber-400">
+        <Loader2 size={48} className="animate-spin mb-4" />
+        <h2 className="heading-xeriv text-xl text-white">جاري تجهيز المعمل الهندسي...</h2>
+      </div>
+    );
+  }
+
+  if (!course) {
+    return (
+      <div className="min-h-screen flex items-center justify-center pt-32">
+        <h2 className="heading-xeriv text-3xl text-rose-500">الكراش كورس غير موجود!</h2>
+      </div>
+    );
+  }
+
+  const bp = course.courseBlueprint || {};
+  const sections = course.sections || [];
+  const totalTrackable = Math.max(1, sections.length);
+  const progressPercent = Math.min(100, Math.round((completedModules.length / totalTrackable) * 100));
+
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: bp.courseTitle || course.articleTitle, url: shareUrl });
+        return;
+      } catch {}
+    }
+    navigator.clipboard.writeText(shareUrl);
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 2500);
+  };
+
+  return (
+    <div className="min-h-screen pt-32 pb-24 px-6 animate-fade-in-up relative" dir="rtl">
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-96 bg-amber-900/10 rounded-full blur-[150px] pointer-events-none"></div>
+
+      <div className="w-full max-w-5xl mx-auto relative z-10 space-y-10">
+        {/* شريط العودة */}
+        <div className="flex items-center justify-between">
+          <Link
+            to="/forge"
+            className="inline-flex items-center gap-2 text-slate-400 hover:text-amber-400 transition-colors font-bold text-sm"
+          >
+            <ArrowRight size={16} /> العودة لأكاديمية XERIV Forge
+          </Link>
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 px-4 h-10 rounded-full flex items-center gap-2 text-xs font-bold transition-colors cursor-pointer"
+          >
+            {copiedShare ? (
+              <>
+                <Check size={15} className="text-emerald-400" />
+                <span className="text-emerald-300">تم نسخ رابط المعمل</span>
+              </>
+            ) : (
+              <>
+                <Share2 size={15} />
+                <span>مشاركة الكراش كورس</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* بطاقة المهمة الهندسية (Mission Brief Hero) */}
+        <div className="bg-gradient-to-br from-[#0b1120] via-[#091020] to-[#050811] border border-amber-500/30 rounded-3xl p-8 md:p-10 shadow-[0_0_50px_rgba(245,158,11,0.08)] space-y-6">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-black">
+            <span className="inline-flex items-center gap-1.5 bg-amber-500/15 border border-amber-500/30 text-amber-300 px-3.5 py-1.5 rounded-full">
+              <GraduationCap size={15} /> XERIV FORGE • SILICON VALLEY LAB
+            </span>
+            <span className="inline-flex items-center gap-1.5 bg-slate-900 border border-slate-700 text-slate-300 px-3.5 py-1.5 rounded-full">
+              <Clock size={14} className="text-cyan-400" /> {bp.estimatedDuration || '45 دقيقة تطبيق عملي'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 bg-slate-900 border border-slate-700 text-emerald-300 px-3.5 py-1.5 rounded-full">
+              <Award size={14} /> {bp.difficulty || 'مستوى تطبيقي متقدم'}
+            </span>
+          </div>
+
+          <h1 className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-black text-white leading-tight">
+            {bp.courseTitle || course.articleTitle}
+          </h1>
+          <p className="text-lg text-slate-300 leading-relaxed">
+            {bp.courseSubtitle || course.articleExcerpt}
+          </p>
+
+          {bp.targetOutcome && (
+            <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-2xl p-4 flex items-start gap-3">
+              <Target size={20} className="text-emerald-400 shrink-0 mt-0.5" />
+              <div className="text-sm text-emerald-100">
+                <span className="font-black text-emerald-300 ml-1.5">المخرج النهائي للمتدرب:</span>
+                {bp.targetOutcome}
+              </div>
+            </div>
+          )}
+
+          {/* شريط الإنجاز الحي */}
+          <div className="pt-4 border-t border-slate-800/80 space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-black">
+              <span className="text-slate-300 flex items-center gap-2">
+                <Terminal size={15} className="text-amber-400" /> تقدمك التطبيقي في هذا الكراش كورس:
+              </span>
+              <span className="text-amber-400 font-mono">
+                {progressPercent}% ({completedModules.length} / {totalTrackable} وحدات)
+              </span>
+            </div>
+            <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+              <div
+                className="h-full bg-gradient-to-l from-amber-400 to-emerald-500 transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* الوحدات التطبيقية */}
+        <div className="space-y-8">
+          {sections.map((section, idx) => {
+            const isDone = completedModules.includes(idx);
+            return (
+              <div
+                key={idx}
+                className={`bg-[#0b1120] border rounded-3xl p-6 md:p-8 transition-all ${
+                  isDone ? 'border-emerald-500/40 shadow-[0_0_30px_rgba(16,185,129,0.06)]' : 'border-slate-800'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-800/80">
+                  <div className="flex items-center gap-3">
+                    <span className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 font-mono font-black text-sm flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <h2 className="heading-xeriv text-xl sm:text-2xl font-black text-white">
+                      {section.heading}
+                    </h2>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleModuleComplete(idx)}
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition-all shrink-0 cursor-pointer ${
+                      isDone
+                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                        : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-amber-500/40 hover:text-amber-300'
+                    }`}
+                  >
+                    {isDone ? <CheckCircle2 size={16} /> : <Circle size={16} />}
+                    <span>{isDone ? 'مكتملة' : 'تحديد كمكتملة'}</span>
+                  </button>
+                </div>
+
+                <RichArticleRenderer section={section} />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* جسر التحويل إلى Xeriv Systems */}
+        <div className="bg-gradient-to-r from-[#0b1120] via-[#0d1528] to-[#071324] border border-amber-500/35 rounded-3xl p-8 md:p-10 shadow-[0_0_45px_rgba(245,158,11,0.12)] relative overflow-hidden">
+          <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+            <div className="w-20 h-20 shrink-0 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex items-center justify-center text-amber-400">
+              <MonitorSmartphone size={40} strokeWidth={1.5} />
+            </div>
+            <div className="flex-1 text-center md:text-right space-y-3">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest uppercase text-amber-400 bg-amber-500/10 px-3 py-1 rounded-full">
+                <Zap size={12} /> XERIV SYSTEMS EXECUTION BRIDGE
+              </div>
+              <h3 className="heading-xeriv text-2xl font-black text-white">
+                {bp.xerivConversionBridge?.headline || 'هل تريد تشغيل هذه المنظومة في شركتك بالكامل؟'}
+              </h3>
+              <p className="text-sm text-slate-300 leading-relaxed max-w-2xl">
+                {bp.xerivConversionBridge?.description ||
+                  'مهندسو Xeriv Systems يبنون ويخصصون لك هذه البنية البرمجية بالكامل لتعمل في بيئة الإنتاج الخاصة بك بأعلى معايير الأداء والأمان لعام 2026.'}
+              </p>
+            </div>
+            <div className="shrink-0 w-full md:w-auto">
+              <Link
+                to="/systems"
+                className="w-full sm:w-auto bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-2 transition-all shadow-[0_0_25px_rgba(245,158,11,0.35)] hover:scale-105"
+              >
+                <span>{bp.xerivConversionBridge?.ctaButtonText || 'استكشف أنظمة XERIV'}</span>
+                <ArrowRight size={18} className="rotate-180" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default CrashCourseDetails;
+```
+
+---
+
+## `XERIV\src\pages\Dashboard.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import {
+  LayoutDashboard, Terminal, Activity, BookOpen, ShieldCheck,
+  Settings, LogOut, Bell, Search, Hexagon, Zap, ArrowUpLeft,
+  Clock, CheckCircle2, CreditCard, ChevronLeft, MonitorSmartphone, ShieldAlert
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+
+const Dashboard = () => {
+  const [activeTab, setActiveTab] = useState('overview');
+  const [latestArticles, setLatestArticles] = useState([]);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    axios.get('http://localhost:5001/api/articles/latest')
+      .then((res) => {
+        if (res.data.success) setLatestArticles(res.data.data.slice(0, 3));
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  const sidebarLinks = [
+    { id: 'overview', name: 'نظرة عامة', icon: <LayoutDashboard size={18} /> },
+    { id: 'licenses', name: 'تراخيص الأنظمة (B2B)', icon: <Terminal size={18} /> },
+    { id: 'reading', name: 'أحدث مقالات Pulse', icon: <Activity size={18} /> },
+    { id: 'academy', name: 'الأكاديمية (قريباً)', icon: <BookOpen size={18} /> },
+    { id: 'billing', name: 'الفواتير والاشتراكات', icon: <CreditCard size={18} /> },
+    { id: 'settings', name: 'إعدادات الحساب', icon: <Settings size={18} /> },
+  ];
+
+  const licenses = user?.licenses || [];
+
+  return (
+    <div className="fixed inset-0 bg-[#030712] text-slate-300 flex overflow-hidden z-[100]" dir="rtl">
+      <aside className="w-72 bg-[#0b1120] border-l border-slate-800/80 flex flex-col relative z-20 shadow-[0_0_50px_rgba(0,0,0,0.5)] shrink-0">
+        <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80">
+          <Link to="/" className="flex items-center gap-2.5 group w-fit">
+            <Hexagon size={24} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono mt-1">XERIV</span>
+          </Link>
+          {user?.role === 'admin' && (
+            <Link to="/admin" className="text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-lg flex items-center gap-1">
+              <ShieldAlert size={12} /> الإدارة
+            </Link>
+          )}
+        </div>
+
+        <div className="p-6 border-b border-slate-800/50 bg-slate-900/20">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-cyan-600 to-blue-600 flex items-center justify-center text-white font-black text-lg shadow-[0_0_15px_rgba(8,145,178,0.4)] border border-cyan-400/30">
+              {user?.fullName?.charAt(0) || 'X'}
+            </div>
+            <div className="overflow-hidden">
+              <h3 className="font-bold text-white text-sm truncate">{user?.fullName}</h3>
+              <p className="text-xs text-cyan-400 font-mono mt-0.5 truncate">{user?.email}</p>
+            </div>
+          </div>
+          <div className="mt-4 bg-slate-900 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-400">
+              <Zap size={14} className="animate-pulse" /> رصيد الخبرة:
+            </div>
+            <span className="font-mono text-white text-xs">{user?.exp || 100} EXP</span>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto custom-scrollbar py-6 px-4 space-y-2">
+          <p className="px-3 text-[10px] font-black tracking-widest text-slate-500 uppercase mb-2">لوحة العميل</p>
+          {sidebarLinks.map((link) => (
+            <button
+              key={link.id}
+              onClick={() => setActiveTab(link.id)}
+              className={`w-full flex items-center justify-between px-3 py-3 rounded-xl text-sm font-bold transition-all ${
+                activeTab === link.id
+                  ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-inner'
+                  : 'text-slate-400 hover:bg-slate-900 hover:text-white border border-transparent'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                {link.icon}
+                <span>{link.name}</span>
+              </div>
+              {activeTab === link.id && <ChevronLeft size={16} className="text-cyan-500" />}
+            </button>
+          ))}
+        </nav>
+
+        <div className="p-4 border-t border-slate-800/80">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
+          >
+            <LogOut size={18} />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
+      <main className="flex-1 flex flex-col relative overflow-hidden bg-[#030712]">
+        <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+        <header className="h-20 border-b border-slate-800/80 bg-[#0b1120]/50 backdrop-blur-xl flex items-center justify-between px-8 relative z-10 shrink-0">
+          <div className="flex items-center gap-4 w-full max-w-md">
+            <div className="relative w-full group">
+              <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+              <input
+                type="text"
+                placeholder="ابحث في مساحتك الخاصة..."
+                className="w-full bg-slate-900 border border-slate-800 rounded-full py-2.5 pr-11 pl-4 text-sm text-white focus:outline-none focus:border-cyan-500/50"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-full">
+              <ShieldCheck size={14} className="text-emerald-400" />
+              <span className="text-[11px] font-bold text-emerald-300 tracking-wider">حساب موثّق</span>
+            </div>
+            <button className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400">
+              <Bell size={18} />
+            </button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto p-6 md:p-8 relative z-10 custom-scrollbar">
+          {activeTab === 'overview' && (
+            <div className="max-w-6xl mx-auto space-y-8 animate-fade-in-up">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <div>
+                  <h2 className="heading-xeriv text-3xl font-black text-white">أهلاً بك، {user?.fullName}</h2>
+                  <p className="text-sm text-slate-400 mt-2">ملخص تراخيصك البرمجية وآخر إصدارات مرصد XERIV Pulse.</p>
+                </div>
+                <Link to="/systems" className="bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center gap-2 w-fit">
+                  تصفح الأنظمة <ArrowUpLeft size={16} />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-cyan-500/10 rounded-xl text-cyan-400"><Terminal size={20} /></div>
+                    <span className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-md">مُفعّل</span>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">{licenses.length}</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">تراخيص الأنظمة النشطة (B2B)</p>
+                </div>
+
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-indigo-500/10 rounded-xl text-indigo-400"><Activity size={20} /></div>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">{latestArticles.length}</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">مقالات متاحة في Pulse</p>
+                </div>
+
+                <div className="bg-slate-900/80 border border-slate-800 p-5 rounded-2xl">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="p-2.5 bg-amber-500/10 rounded-xl text-amber-400"><Zap size={20} /></div>
+                  </div>
+                  <p className="text-3xl font-black text-white font-mono">{user?.exp || 100}</p>
+                  <p className="text-xs text-slate-400 font-bold mt-1">رصيد الخبرة (EXP)</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
+                <div className="lg:col-span-7 bg-[#0b1120]/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col">
+                  <h3 className="text-lg font-black text-white mb-6 flex items-center gap-2">
+                    <Terminal className="text-cyan-400" size={20} /> تراخيص الأنظمة الخاصة بي
+                  </h3>
+
+                  {licenses.length === 0 ? (
+                    <div className="bg-slate-900/40 border border-dashed border-slate-800 rounded-2xl p-8 text-center my-auto">
+                      <p className="text-slate-400 text-sm font-bold mb-3">لا توجد تراخيص برمجية مرتبطة بحسابك حالياً.</p>
+                      <Link to="/systems" className="text-xs font-black text-cyan-400 hover:underline">اطلب ترخيص نظام الآن ←</Link>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {licenses.map((lic, idx) => (
+                        <div key={idx} className="bg-slate-900/50 border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+                          <div className="flex items-center gap-4">
+                            <div className="w-12 h-12 bg-cyan-950/50 border border-cyan-500/30 rounded-xl flex items-center justify-center text-cyan-400">
+                              <MonitorSmartphone size={22} />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2 mb-1">
+                                <h4 className="heading-xeriv font-black text-white text-sm">{lic.systemName}</h4>
+                                <span className="text-[10px] font-black bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded flex items-center gap-1">
+                                  <CheckCircle2 size={10} /> نشط
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-400 font-mono">{lic.licenseKey}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="lg:col-span-5 bg-[#0b1120]/80 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-lg font-black text-white flex items-center gap-2">
+                      <Activity className="text-indigo-400" size={20} /> أحدث مقالات Pulse
+                    </h3>
+                    <Link to="/pulse" className="text-xs font-bold text-indigo-400 hover:text-indigo-300">المرصد ➔</Link>
+                  </div>
+
+                  <div className="space-y-3 flex-1">
+                    {latestArticles.length === 0 ? (
+                      <p className="text-xs text-slate-500">لا توجد مقالات منشورة بعد.</p>
+                    ) : (
+                      latestArticles.map((art) => (
+                        <Link key={art._id} to={`/article/${art._id}`} className="block bg-slate-900 hover:bg-slate-800 border border-slate-800/80 p-4 rounded-2xl transition-all">
+                          <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 mb-1">
+                            <Clock size={12} /> {new Date(art.createdAt).toLocaleDateString('ar-EG')}
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-200 line-clamp-2">{art.articleTitle}</h4>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab !== 'overview' && (
+            <div className="h-full flex flex-col items-center justify-center text-center animate-fade-in-up mt-20">
+              <Hexagon size={64} className="text-slate-700 mb-6" strokeWidth={1} />
+              <h2 className="heading-xeriv text-3xl font-black text-white mb-2">قسم {sidebarLinks.find((l) => l.id === activeTab)?.name}</h2>
+              <p className="text-slate-400 max-w-md">يمكنك إدارة كافة بياناتك الأساسية من تبويب النظرة العامة حالياً.</p>
+              <button onClick={() => setActiveTab('overview')} className="mt-8 bg-cyan-600/10 text-cyan-400 border border-cyan-500/30 px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-cyan-600 hover:text-white transition-all">
+                العودة للنظرة العامة
+              </button>
+            </div>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default Dashboard;
+```
+
+---
+
+## `XERIV\src\pages\Forge.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import axios from 'axios';
+import {
+  GraduationCap, Clock, ArrowUpLeft, Layers, Sparkles,
+  Loader2, Briefcase, Terminal, Award
+} from 'lucide-react';
+
+const Forge = () => {
+  const [courses, setCourses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTrack, setActiveTrack] = useState('all');
+
+  useEffect(() => {
+    const fetchCourses = async () => {
+      try {
+        const res = await axios.get('http://localhost:5001/api/articles/latest?contentType=crash_course');
+        if (res.data.success) {
+          const crashCourses = (res.data.data || []).filter(
+            (item) =>
+              item.contentType === 'crash_course' ||
+              item.studioType === 'business_saas' ||
+              item.studioType === 'roadmap_steps'
+          );
+          setCourses(crashCourses);
+        }
+      } catch (error) {
+        console.error('Error fetching crash courses:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCourses();
+  }, []);
+
+  const filteredCourses = courses.filter((c) => {
+    if (activeTrack === 'all') return true;
+    return c.studioType === activeTrack;
+  });
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden" dir="rtl">
+      <div className="absolute top-20 right-10 w-[450px] h-[450px] bg-amber-600/10 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute top-1/2 left-0 w-[500px] h-[500px] bg-emerald-900/10 rounded-full blur-[130px] pointer-events-none"></div>
+
+      <div className="w-full max-w-7xl mx-auto space-y-14 relative z-10">
+        {/* ترويسة الأكاديمية */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 border-b border-slate-800/80 pb-8">
+          <div className="space-y-4 max-w-3xl">
+            <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/30 px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase text-amber-400">
+              <GraduationCap size={15} />
+              <span>XERIV Forge — Engineering Crash Courses</span>
+            </div>
+            <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
+              أكاديمية <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-400 to-emerald-400">البناء المعماري.</span>
+            </h1>
+            <p className="text-slate-400 text-lg leading-relaxed">
+              كراش كورسات تطبيقية مكثفة بأسلوب مهندسي وادي السيليكون. كل كورس هنا هو معمل تنفيذي متكامل بالأكواد الجاهزة، مصفوفات العائد، وخطوات الإطلاق الفعلية.
+            </p>
+          </div>
+
+          {/* أزرار تصفية المسارات */}
+          <div className="flex flex-wrap gap-2 bg-[#0b1120] border border-slate-800 p-2 rounded-2xl shrink-0">
+            <button
+              onClick={() => setActiveTrack('all')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                activeTrack === 'all' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              جميع المسارات ({courses.length})
+            </button>
+            <button
+              onClick={() => setActiveTrack('business_saas')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                activeTrack === 'business_saas' ? 'bg-yellow-500 text-slate-950' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Briefcase size={14} /> هندسة الأرباح والـ SaaS
+            </button>
+            <button
+              onClick={() => setActiveTrack('roadmap_steps')}
+              className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
+                activeTrack === 'roadmap_steps' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Terminal size={14} /> خرائط التنفيذ التقنية
+            </button>
+          </div>
+        </div>
+
+        {/* شبكة الكراش كورسات */}
+        {loading ? (
+          <div className="flex justify-center items-center py-24 text-amber-400">
+            <Loader2 size={44} className="animate-spin" />
+          </div>
+        ) : filteredCourses.length === 0 ? (
+          <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-16 text-center space-y-3">
+            <GraduationCap size={48} className="mx-auto text-amber-400/60" />
+            <h3 className="text-xl font-black text-white">لا توجد كراش كورسات في هذا المسار بعد</h3>
+            <p className="text-sm text-slate-400">استخدم مصنع الأرباح أو صانع الخطوات في AutoFactory لتوليد ونشر أول كراش كورس تفاعلي!</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            {filteredCourses.map((course) => {
+              const bp = course.courseBlueprint || {};
+              const isSaas = course.studioType === 'business_saas';
+              const modulesCount = bp.modules?.length || Math.max(1, (course.sections?.length || 2) - 2);
+
+              return (
+                <Link
+                  key={course._id}
+                  to={`/forge/${course._id}`}
+                  className="group bg-[#0b1120] border border-slate-800 hover:border-amber-500/50 rounded-3xl p-7 transition-all duration-300 flex flex-col justify-between hover:shadow-[0_0_40px_rgba(245,158,11,0.12)] relative overflow-hidden"
+                >
+                  <div className="absolute top-0 left-0 w-44 h-44 bg-amber-500/5 rounded-full blur-[60px] pointer-events-none group-hover:bg-amber-500/15 transition-all"></div>
+
+                  <div className="space-y-5 relative z-10">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-black px-3 py-1 rounded-full border ${
+                          isSaas
+                            ? 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30'
+                            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        }`}
+                      >
+                        {isSaas ? <Briefcase size={12} /> : <Terminal size={12} />}
+                        {isSaas ? 'SaaS & Revenue Lab' : 'Engineering Roadmap'}
+                      </span>
+
+                      <div className="w-9 h-9 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-amber-500 group-hover:text-slate-950 group-hover:border-amber-400 transition-all">
+                        <ArrowUpLeft size={17} />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <h2 className="heading-xeriv text-xl font-black text-white leading-snug group-hover:text-amber-200 transition-colors">
+                        {bp.courseTitle || course.articleTitle}
+                      </h2>
+                      <p className="text-slate-400 text-sm leading-relaxed line-clamp-3">
+                        {bp.courseSubtitle || course.articleExcerpt}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-6 mt-6 border-t border-slate-800/80 space-y-4 relative z-10">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+                      <span className="flex items-center gap-1.5 text-amber-300">
+                        <Layers size={14} /> {modulesCount} وحدات تطبيقية
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Clock size={14} className="text-cyan-400" /> {bp.estimatedDuration || '45 دقيقة'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span className="flex items-center gap-1 text-slate-300 font-bold">
+                        <Award size={13} className="text-amber-400" /> {bp.difficulty || 'مستوى تطبيقي متقدم'}
+                      </span>
+                      <span>بواسطة {course.authorName || 'XERIV Forge'}</span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Forge;
+```
+
+---
+
+## `XERIV\src\pages\LandingPage.jsx`
+
+```javascript
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Layers, Activity, BookOpen, ShieldCheck, ArrowUpLeft, ChevronDown } from 'lucide-react';
+
+const LandingPage = () => {
+  return (
+    <div className="flex flex-col min-h-screen">
+      
+      {/* ========================================= */}
+      {/* 1. الحاوية السينمائية (The Cinematic Hero) */}
+      {/* ========================================= */}
+      <div className="relative w-full h-screen flex items-center justify-center overflow-hidden">
+        
+{/* فيديو الخلفية التكنولوجي */}
+        <video 
+          autoPlay 
+          loop 
+          muted 
+          playsInline 
+          className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen"
+        >
+          {/* رابط فيديو احترافي ومستقر للخوادم والبيانات */}
+          <source src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4" type="video/mp4" />
+        </video>
+
+        {/* طبقات التدرج اللوني (Overlays) لدمج الفيديو مع الخلفية وإبراز النص */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 to-[#030712]"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-cyan-900/20 via-transparent to-transparent"></div>
+
+        {/* المحتوى المركزي */}
+        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto flex flex-col items-center animate-fade-in-up mt-16">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-md shadow-[0_0_20px_rgba(34,211,238,0.1)]">
+            <span className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-pulse"></span>
+            Xeriv Ecosystem 1.0
+          </div>
+          
+          <h1 className="heading-xeriv text-5xl md:text-7xl font-black text-white leading-[1.2] mb-6 tracking-tight">
+            نهندس أنظمة الأعمال، <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500">
+              ونبني عقول المستقبل.
+            </span>
+          </h1>
+          
+          <p className="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
+            نحن لسنا مجرد وكالة برمجيات؛ نحن بيئة متكاملة. من أنظمة الإدارة المعقدة (B2B) التي تضاعف أرباحك، إلى المرصد التقني الذي يبقيك في صدارة وادي السيليكون.
+          </p>
+
+          <button 
+            onClick={() => document.getElementById('ecosystem').scrollIntoView({ behavior: 'smooth' })}
+            className="bg-cyan-600 hover:bg-cyan-500 text-white px-8 py-4 rounded-full font-black flex items-center gap-2 transition-all shadow-[0_0_30px_rgba(8,145,178,0.4)] hover:scale-105"
+          >
+            استكشف الأجنحة <ChevronDown size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* ========================================= */}
+      {/* 2. شبكة النظام البيئي (Ecosystem Grid) */}
+      {/* ========================================= */}
+      <div id="ecosystem" className="relative bg-[#030712] py-24 px-6 z-20 border-t border-slate-800/50">
+        <div className="max-w-7xl mx-auto space-y-12">
+          
+          <div className="text-center space-y-4 mb-16">
+            <h2 className="text-sm font-black text-cyan-500 tracking-[0.2em] uppercase font-mono">The Infrastructure</h2>
+            <h3 className="heading-xeriv text-3xl md:text-4xl font-black text-white">اختر الجناح الذي تريده</h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* 1. Systems (مفتوح) */}
+            <Link to="/systems" className="group relative bg-[#0b1120] border border-slate-800 hover:border-cyan-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(8,145,178,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+              
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                  <Layers size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-cyan-500 group-hover:text-slate-900 group-hover:border-cyan-400 transition-all">
+                  <ArrowUpLeft size={20} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-cyan-400 tracking-widest uppercase font-mono">Xeriv Systems</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-white">أنظمة وحلول الأعمال (B2B)</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  ترسانة من البرمجيات القوية (Mini ERP, POS, Trading Bots) مصممة لتسريع نمو شركتك وأتمتة عملياتك بالكامل.
+                </p>
+              </div>
+            </Link>
+
+            {/* 2. Pulse (مفتوح) */}
+            <Link to="/pulse" className="group relative bg-[#0b1120] border border-slate-800 hover:border-indigo-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(99,102,241,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 left-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
+              
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                  <Activity size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
+                  <ArrowUpLeft size={20} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-indigo-400 tracking-widest uppercase font-mono">Xeriv Pulse</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-white">المرصد والمقالات التقنية</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  نبض وادي السيليكون في شاشتك. تحليلات عميقة، أدوات ذكاء اصطناعي، ومقالات تفصيلية تنقل معرفتك للمستوى التالي.
+                </p>
+              </div>
+            </Link>
+
+{/* 3. Forge (مفتوح الآن) */}
+            <Link to="/forge" className="group relative bg-[#0b1120] border border-slate-800 hover:border-amber-500/50 rounded-3xl p-8 md:p-10 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(245,158,11,0.15)] flex flex-col justify-between h-[320px]">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-amber-500/20 transition-all"></div>
+              
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+                  <BookOpen size={28} strokeWidth={1.5} />
+                </div>
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-amber-500 group-hover:text-slate-950 group-hover:border-amber-400 transition-all">
+                  <ArrowUpLeft size={20} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-amber-400 tracking-widest uppercase font-mono">Xeriv Forge</span>
+                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">Live</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-white">أكاديمية المهندسين (Crash Courses)</h4>
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  مصنع العقول. كراش كورسات هندسية وتجارية تطبيقية بالأكواد الجاهزة ومصفوفات التنفيذ لبناء أنظمة الـ SaaS والأتمتة.
+                </p>
+              </div>
+            </Link>
+
+            {/* 4. Prime (قريباً) */}
+            <div className="relative bg-[#050914] border border-slate-800/50 rounded-3xl p-8 md:p-10 flex flex-col justify-between h-[320px] opacity-60 cursor-not-allowed">
+              <div className="relative z-10 flex justify-between items-start">
+                <div className="w-14 h-14 rounded-2xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-500">
+                  <ShieldCheck size={28} strokeWidth={1.5} />
+                </div>
+              </div>
+              
+              <div className="relative z-10 space-y-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-black text-slate-500 tracking-widest uppercase font-mono">Xeriv Prime</span>
+                  <span className="bg-amber-500/10 text-amber-500 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-amber-500/20">Coming Soon</span>
+                </div>
+                <h4 className="heading-xeriv text-2xl font-black text-slate-300">مركز الاعتماد والتقييم</h4>
+                <p className="text-sm text-slate-500 leading-relaxed">
+                  امتحانات تحديد المستوى، وشارات رقمية مشفرة تثبت كفاءتك التقنية للشركات العالمية. (جاري التجهيز).
+                </p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+      
+    </div>
+  );
+};
+
+export default LandingPage;
+```
+
+---
+
+## `XERIV\src\pages\Pulse.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import axios from 'axios';
+import { Activity, Clock, ArrowUpLeft, Zap, Sparkles, BookOpen, Loader2 } from 'lucide-react';
+
+const Pulse = () => {
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchArticles = async () => {
+      try {
+      const res = await axios.get('http://localhost:5001/api/articles/latest');
+        if (res.data.success) {
+          const pureArticles = (res.data.data || []).filter(
+            (item) =>
+              item.contentType !== 'crash_course' &&
+              item.studioType !== 'business_saas' &&
+              item.studioType !== 'roadmap_steps'
+          );
+          setArticles(pureArticles);
+        }
+      } catch (error) {
+        console.error("Error fetching articles:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchArticles();
+  }, []);
+
+  const formatDate = (dateString) => {
+    const options = { year: 'numeric', month: 'long', day: 'numeric' };
+    return new Date(dateString).toLocaleDateString('ar-EG', options);
+  };
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden">
+      <div className="absolute top-20 right-10 w-[400px] h-[400px] bg-indigo-900/10 rounded-full blur-[100px] pointer-events-none"></div>
+      <div className="absolute top-1/2 left-0 w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+      <div className="w-full max-w-7xl mx-auto space-y-16 relative z-10">
+        
+        {/* الترويسة */}
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-slate-800/80 pb-8">
+          <div className="space-y-4 max-w-3xl">
+            <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase text-indigo-400">
+              <Activity size={14} className="animate-pulse" />
+              <span>XERIV Pulse — The Radar</span>
+            </div>
+            <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
+              نبض <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">التكنولوجيا.</span>
+            </h1>
+            <p className="text-slate-400 text-lg leading-relaxed">
+              تحليلات هندسية، أدلة تطبيقية، وأسرار وادي السيليكون التقنية. هنا نكتب بشغف للمهندسين والمؤسسين الذين يرفضون السطحية.
+            </p>
+          </div>
+          <div className="bg-[#0b1120] border border-slate-800 rounded-2xl p-5 flex flex-col justify-center shrink-0 w-full md:w-64">
+            <span className="text-xs font-black text-slate-500 uppercase tracking-wider mb-2">النشرة البريدية</span>
+            <p className="text-white font-bold text-sm mb-4">انضم لـ 500+ مطور يستقبلون شفراتنا الأسبوعية.</p>
+            <Link to="/auth" className="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2.5 rounded-xl transition-colors flex justify-center items-center gap-2">
+              <Sparkles size={14} className="text-cyan-400" /> اشترك مجاناً
+            </Link>
+          </div>
+        </div>
+
+        {/* شبكة المقالات */}
+        {loading ? (
+          <div className="flex justify-center items-center py-20 text-indigo-400">
+            <Loader2 size={40} className="animate-spin" />
+          </div>
+        ) : articles.length === 0 ? (
+          <div className="text-center py-20 text-slate-500 font-bold text-xl">
+            لا توجد مقالات حالياً. استخدم AutoFactory لتوليد المقالات!
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* المقال الرئيسي (الأحدث) */}
+            <div className="lg:col-span-8">
+              <Link to={`/article/${articles[0]._id}`} className="group block bg-[#0b1120] border border-slate-800 hover:border-indigo-500/40 rounded-3xl p-6 md:p-10 transition-all duration-300 h-full relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
+                <div className="relative z-10 flex flex-col h-full justify-between gap-8">
+                  <div className="flex justify-between items-start gap-4">
+                    <span className="inline-flex items-center gap-1.5 bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1.5 rounded-lg border border-indigo-500/30">
+                      <Zap size={14} className="text-amber-400" /> مقال مميز (أحدث إصدار)
+                    </span>
+                    <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
+                      <ArrowUpLeft size={18} />
+                    </div>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-4 text-xs font-bold text-slate-500">
+                      <span className="uppercase tracking-wider text-cyan-400">XERIV Exclusive</span>
+                      <span>•</span>
+                      <span>{formatDate(articles[0].createdAt)}</span>
+                    </div>
+                    <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight group-hover:text-indigo-100 transition-colors">
+                      {articles[0].articleTitle}
+                    </h2>
+                    <p className="text-slate-400 text-base md:text-lg leading-relaxed">
+                      {articles[0].articleExcerpt}
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            </div>
+
+            {/* باقي المقالات القائمة الجانبية */}
+            <div className="lg:col-span-4 flex flex-col gap-6">
+              <h3 className="text-sm font-black text-slate-400 tracking-widest uppercase mb-2 flex items-center gap-2">
+                <BookOpen size={16} className="text-cyan-400" /> أرشيف المقالات
+              </h3>
+              {articles.slice(1).map((article) => (
+                <Link key={article._id} to={`/article/${article._id}`} className="group block bg-[#0b1120] border border-slate-800/80 hover:border-slate-600 rounded-2xl p-5 transition-all hover:bg-slate-900/80">
+                  <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500 mb-3">
+                    <span className="uppercase text-indigo-400">Tech & Auto</span>
+                    <span>•</span>
+                    <span>{formatDate(article.createdAt)}</span>
+                  </div>
+                  <h4 className="heading-xeriv text-lg font-bold text-slate-200 mb-2 group-hover:text-white transition-colors leading-snug">
+                    {article.articleTitle}
+                  </h4>
+                  <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
+                    {article.articleExcerpt}
+                  </p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Pulse;
+```
+
+---
+
+## `XERIV\src\pages\SuperAdminDashboard.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Crown, Users, FileText, Terminal, LogOut, Hexagon,
+  Trash2, PlusCircle, ExternalLink, Loader2, Ban, CheckCircle,
+  PenTool, LayoutDashboard, Star, Edit3, ShieldCheck, Sliders, X, Save, UserCheck,
+  Eye, EyeOff, ArrowUp, ArrowDown
+} from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import SectionContentEditor from '../components/SectionContentEditor';
+import RichArticleRenderer from '../components/RichArticleRenderer';
+
+const SuperAdminDashboard = () => {
+  const { user, logout, authAxios } = useAuth();
+  const navigate = useNavigate();
+
+  const [activeTab, setActiveTab] = useState('users');
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    adminsCount: 0,
+    totalArticles: 0,
+    totalSystems: 0,
+    totalLicenses: 0
+  });
+  const [usersList, setUsersList] = useState([]);
+  const [articlesList, setArticlesList] = useState([]);
+  const [systemsList, setSystemsList] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedSystem, setSelectedSystem] = useState('XERIV ERP & POS System');
+
+  // نافذة الإنشاء / التعديل الشامل لأي مقال
+  const [articleModal, setArticleModal] = useState(null);
+  const [modalPreviewMode, setModalPreviewMode] = useState(false);
+
+  // نافذة إدارة مستخدم
+  const [managingUser, setManagingUser] = useState(null);
+  const [userManageForm, setUserManageForm] = useState({
+    exp: 100,
+    companyName: '',
+    newPassword: ''
+  });
+
+  const fetchAllPlatformData = async () => {
+    setLoading(true);
+    try {
+      const res = await authAxios.get('/superadmin/overview');
+      if (res.data.success) {
+        setStats(res.data.stats);
+        setUsersList(res.data.users);
+        setArticlesList(res.data.articles);
+        setSystemsList(res.data.systems);
+        setAuditLogs(res.data.auditLogs || []);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAllPlatformData();
+  }, []);
+
+  const openCreateSovereignArticle = () => {
+    setModalPreviewMode(false);
+    setArticleModal({
+      _id: null,
+      articleTitle: '',
+      articleExcerpt: '',
+      category: 'هندسة النظم التقنية',
+      tags: 'XERIV, Architecture, AI',
+      status: 'published',
+      authorId: user?._id || user?.id || 'autofactory',
+      sections: [{ heading: '', body: '', codeSnippet: '', callout: '' }]
+    });
+  };
+
+  const openEditSovereignArticle = (art) => {
+    setModalPreviewMode(false);
+    setArticleModal({
+      ...art,
+      category: art.category || 'هندسة النظم التقنية',
+      status: art.status || 'published',
+      tags: Array.isArray(art.tags) ? art.tags.join(', ') : (art.tags || ''),
+      authorId: art.author?._id || art.author || 'autofactory',
+      sections:
+        art.sections && art.sections.length > 0
+          ? art.sections
+          : [{ heading: '', body: '', codeSnippet: '', callout: '' }]
+    });
+  };
+
+  const updateModalSection = (index, field, value) => {
+    setArticleModal((prev) => {
+      if (!prev) return prev;
+      const updated = [...prev.sections];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, sections: updated };
+    });
+  };
+
+  const moveModalSection = (index, direction) => {
+    setArticleModal((prev) => {
+      if (!prev) return prev;
+      const target = index + direction;
+      if (target < 0 || target >= prev.sections.length) return prev;
+      const updated = [...prev.sections];
+      [updated[index], updated[target]] = [updated[target], updated[index]];
+      return { ...prev, sections: updated };
+    });
+  };
+
+  const handleSaveGlobalArticle = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        articleTitle: articleModal.articleTitle,
+        articleExcerpt: articleModal.articleExcerpt,
+        category: articleModal.category,
+        tags: articleModal.tags,
+        status: articleModal.status,
+        sections: articleModal.sections,
+        authorId: articleModal.authorId || 'autofactory'
+      };
+
+      if (articleModal._id) {
+        const res = await authAxios.put(`/articles/${articleModal._id}`, payload);
+        if (res.data?.article) {
+          setArticlesList((prev) =>
+            prev.map((item) => (item._id === articleModal._id ? res.data.article : item))
+          );
+        }
+        alert('✅ تم تحديث المقال وإسناده بنجاح!');
+      } else {
+        await authAxios.post('/articles', payload);
+        alert('🚀 تم نشر المقال السيادي وإسناده بنجاح!');
+      }
+      setArticleModal(null);
+      setModalPreviewMode(false);
+      await fetchAllPlatformData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'فشل حفظ المقال');
+    }
+  };
+
+  const handleRoleChange = async (userId, newRole) => {
+    try {
+      await authAxios.patch(`/superadmin/users/${userId}/role`, { role: newRole });
+      fetchAllPlatformData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'فشل تغيير الرتبة');
+    }
+  };
+
+  const handleToggleStatus = async (userId) => {
+    try {
+      await authAxios.patch(`/superadmin/users/${userId}/status`);
+      fetchAllPlatformData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'فشل تغيير حالة الحساب');
+    }
+  };
+
+  const handleDeleteUser = async (userId, name) => {
+    if (!window.confirm(`تحذير سيادي: حذف حساب "${name}" نهائياً؟`)) return;
+    try {
+      await authAxios.delete(`/superadmin/users/${userId}`);
+      fetchAllPlatformData();
+    } catch (err) {
+      alert(err.response?.data?.error || 'فشل حذف الحساب');
+    }
+  };
+
+  const handleGrantLicense = async (userId) => {
+    try {
+      const res = await authAxios.post(`/superadmin/users/${userId}/licenses`, {
+        systemName: selectedSystem
+      });
+      if (res.data.success) {
+        alert(`✅ تم إصدار الترخيص: ${res.data.licenseKey}`);
+        fetchAllPlatformData();
+      }
+    } catch {
+      alert('فشل إصدار الترخيص');
+    }
+  };
+
+  const handleRevokeLicense = async (userId, licenseId) => {
+    if (!window.confirm('هل تريد سحب هذا الترخيص وإلغاءه من العميل؟')) return;
+    try {
+      await authAxios.delete(`/superadmin/users/${userId}/licenses/${licenseId}`);
+      setManagingUser(null);
+      fetchAllPlatformData();
+    } catch {
+      alert('فشل سحب الترخيص');
+    }
+  };
+
+  const openUserManager = (targetUser) => {
+    setManagingUser(targetUser);
+    setUserManageForm({
+      exp: targetUser.exp || 100,
+      companyName: targetUser.companyName || '',
+      newPassword: ''
+    });
+  };
+
+  const handleSaveUserManage = async (e) => {
+    e.preventDefault();
+    try {
+      await authAxios.patch(`/superadmin/users/${managingUser._id}/manage`, userManageForm);
+      alert('✅ تم تحديث بيانات الحساب بنجاح');
+      setManagingUser(null);
+      fetchAllPlatformData();
+    } catch {
+      alert('فشل تحديث بيانات الحساب');
+    }
+  };
+
+  const handleFeatureArticle = async (articleId) => {
+    try {
+      await authAxios.patch(`/superadmin/articles/${articleId}/feature`);
+      fetchAllPlatformData();
+    } catch {
+      alert('فشل تحديث التثبيت');
+    }
+  };
+
+  const handleDeleteArticle = async (id) => {
+    if (!window.confirm('حذف هذا المقال نهائياً من المنصة؟')) return;
+    try {
+      await authAxios.delete(`/articles/${id}`);
+      fetchAllPlatformData();
+    } catch {
+      alert('فشل حذف المقال');
+    }
+  };
+
+  const handleDeleteSystem = async (id) => {
+    if (!window.confirm('حذف هذا البرنامج نهائياً من المنصة؟')) return;
+    try {
+      await authAxios.delete(`/systems/${id}`);
+      fetchAllPlatformData();
+    } catch {
+      alert('فشل حذف البرنامج');
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  const getRoleLabel = (role) => {
+    if (role === 'superadmin') return 'Super Admin';
+    if (role === 'admin') return 'Admin';
+    return 'Client';
+  };
+
+  return (
+    <div className="fixed inset-0 bg-[#030712] text-slate-300 flex overflow-hidden z-[100]" dir="rtl">
+      <aside className="w-72 bg-[#080b12] border-l border-amber-500/20 flex flex-col shrink-0">
+        <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80">
+          <Link to="/" className="flex items-center gap-2.5">
+            <Hexagon size={24} className="text-amber-400" strokeWidth={1.5} />
+            <span className="text-xl font-black text-white tracking-[0.2em] font-mono">XERIV</span>
+          </Link>
+          <span className="text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2.5 py-1 rounded uppercase">
+            Super Admin
+          </span>
+        </div>
+
+        <div className="p-6 border-b border-slate-800/60 bg-amber-950/10">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-slate-950 font-black">
+              <Crown size={22} />
+            </div>
+            <div className="overflow-hidden">
+              <h3 className="font-bold text-white text-sm truncate">{user?.fullName}</h3>
+              <p className="text-[11px] text-amber-400 font-mono truncate">Sovereign Authority</p>
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 py-6 px-4 space-y-2 overflow-y-auto">
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'users'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <Users size={18} /> الحسابات والتراخيص ({usersList.length})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('articles')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'articles'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <FileText size={18} /> كل المقالات والإسناد ({articlesList.length})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('systems')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'systems'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <Terminal size={18} /> كل برامج Systems ({systemsList.length})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('audit')}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+              activeTab === 'audit'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            <ShieldCheck size={18} /> سجل المراقبة الأمني ({auditLogs.length})
+          </button>
+
+          <div className="pt-4 mt-4 border-t border-slate-800/80 space-y-2">
+            <Link
+              to="/studio"
+              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-indigo-400 hover:bg-indigo-500/10"
+            >
+              <PenTool size={16} /> الدخول لاستوديو النشر
+            </Link>
+            <Link
+              to="/dashboard"
+              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-xs font-bold text-cyan-400 hover:bg-cyan-500/10"
+            >
+              <LayoutDashboard size={16} /> معاينة واجهة العميل
+            </Link>
+          </div>
+        </nav>
+
+        <div className="p-4 border-t border-slate-800/80">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 transition-colors"
+          >
+            <LogOut size={18} /> تسجيل الخروج
+          </button>
+        </div>
+      </aside>
+
+      <main className="flex-1 overflow-y-auto p-8 custom-scrollbar">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+            <div>
+              <h1 className="heading-xeriv text-3xl font-black text-white">
+                غرفة القيادة السيادية (Super Admin)
+              </h1>
+              <p className="text-sm text-slate-400 mt-1">
+                تحكم مطلق في الحسابات، الرتب، التراخيص، وإسناد المقالات لأي مستخدم.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 p-2 rounded-xl">
+              <span className="text-xs font-bold text-slate-400 px-2">النظام للمنح:</span>
+              <select
+                value={selectedSystem}
+                onChange={(e) => setSelectedSystem(e.target.value)}
+                className="bg-[#030712] border border-slate-700 text-xs text-amber-400 font-bold rounded-lg px-3 py-2 outline-none"
+              >
+                <option value="XERIV ERP & POS System">XERIV ERP & POS System</option>
+                <option value="Phoenix Algorithmic Bot">Phoenix Algorithmic Bot</option>
+                <option value="Vision & DSP Engines">Vision & DSP Engines</option>
+                {systemsList.map((s) => (
+                  <option key={s._id} value={s.title}>
+                    {s.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">إجمالي الحسابات</p>
+              <p className="text-3xl font-black text-white font-mono mt-2">{stats.totalUsers}</p>
+            </div>
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">طاقم الإدارة</p>
+              <p className="text-3xl font-black text-amber-400 font-mono mt-2">{stats.adminsCount}</p>
+            </div>
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">التراخيص النشطة</p>
+              <p className="text-3xl font-black text-cyan-400 font-mono mt-2">{stats.totalLicenses}</p>
+            </div>
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">مقالات Pulse</p>
+              <p className="text-3xl font-black text-indigo-400 font-mono mt-2">{stats.totalArticles}</p>
+            </div>
+            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
+              <p className="text-xs text-slate-400 font-bold">برامج Systems</p>
+              <p className="text-3xl font-black text-emerald-400 font-mono mt-2">{stats.totalSystems}</p>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="flex justify-center py-20 text-amber-400">
+              <Loader2 size={40} className="animate-spin" />
+            </div>
+          ) : activeTab === 'users' ? (
+            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-sm">
+                  <thead className="bg-slate-900/80 text-xs text-slate-400 uppercase">
+                    <tr>
+                      <th className="py-4 px-5">المستخدم</th>
+                      <th className="py-4 px-5">الرتبة</th>
+                      <th className="py-4 px-5">EXP</th>
+                      <th className="py-4 px-5">الحالة</th>
+                      <th className="py-4 px-5">التراخيص</th>
+                      <th className="py-4 px-5">التحكم السيادي</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60">
+                    {usersList.map((u) => (
+                      <tr key={u._id} className="hover:bg-slate-900/40">
+                        <td className="py-4 px-5">
+                          <p className="font-bold text-white">{u.fullName}</p>
+                          <p className="font-mono text-xs text-slate-400">{u.email}</p>
+                        </td>
+                        <td className="py-4 px-5">
+                          <select
+                            disabled={u._id === user?._id || u._id === user?.id}
+                            value={u.role}
+                            onChange={(e) => handleRoleChange(u._id, e.target.value)}
+                            className="bg-slate-900 border border-slate-700 text-xs font-bold rounded-lg px-2.5 py-1.5 text-amber-300 outline-none"
+                          >
+                            <option value="client">client</option>
+                            <option value="admin">admin</option>
+                            <option value="superadmin">superadmin</option>
+                          </select>
+                        </td>
+                        <td className="py-4 px-5 font-mono text-xs text-amber-400">{u.exp || 100}</td>
+                        <td className="py-4 px-5">
+                          {u.isActive !== false ? (
+                            <span className="text-[11px] font-bold text-emerald-400 flex items-center gap-1">
+                              <CheckCircle size={13} /> نشط
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-bold text-rose-400 flex items-center gap-1">
+                              <Ban size={13} /> مجمد
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-4 px-5 font-mono text-xs">{u.licenses?.length || 0}</td>
+                        <td className="py-4 px-5 flex flex-wrap items-center gap-2">
+                          <button
+                            onClick={() => handleGrantLicense(u._id)}
+                            className="bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/30 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1"
+                          >
+                            <PlusCircle size={13} /> ترخيص
+                          </button>
+                          <button
+                            onClick={() => openUserManager(u)}
+                            className="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1"
+                          >
+                            <Sliders size={13} /> إدارة
+                          </button>
+                          {u._id !== user?._id && u._id !== user?.id && (
+                            <>
+                              <button
+                                onClick={() => handleToggleStatus(u._id)}
+                                className="bg-slate-800 hover:bg-amber-600 text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg text-xs font-bold"
+                              >
+                                {u.isActive !== false ? 'تجميد' : 'تفعيل'}
+                              </button>
+                              <button
+                                onClick={() => handleDeleteUser(u._id, u.fullName)}
+                                className="p-1.5 bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white rounded-lg"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : activeTab === 'articles' ? (
+            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <h2 className="heading-xeriv text-lg font-black text-white">
+                  إدارة مقالات Pulse وإسناد الحسابات
+                </h2>
+                <button
+                  onClick={openCreateSovereignArticle}
+                  className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 w-fit shadow-lg"
+                >
+                  <PlusCircle size={16} /> إنشاء مقال سيادي جديد
+                </button>
+              </div>
+
+              {articlesList.map((art) => (
+                <div
+                  key={art._id}
+                  className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {art.isFeatured && (
+                        <span className="text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded">
+                          ★ مثبت في الصدارة
+                        </span>
+                      )}
+                      <h3 className="font-bold text-white text-sm">{art.articleTitle}</h3>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1.5 flex items-center gap-2 flex-wrap">
+                      <span>المؤلف المُسند إليه:</span>
+                      <span className="text-cyan-300 font-bold bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded">
+                        {art.authorName || 'XERIV AutoFactory'}
+                      </span>
+                      <span>• {art.sections?.length || 0} فصول</span>
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => handleFeatureArticle(art._id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 border ${
+                        art.isFeatured
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
+                          : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-amber-500/50'
+                      }`}
+                    >
+                      <Star size={13} /> {art.isFeatured ? 'مثبت' : 'تثبيت'}
+                    </button>
+                    <button
+                      onClick={() => openEditSovereignArticle(art)}
+                      className="px-3 py-1.5 bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white rounded-lg text-xs font-bold flex items-center gap-1"
+                    >
+                      <Edit3 size={13} /> تعديل وإسناد
+                    </button>
+                    <Link
+                      to={`/article/${art._id}`}
+                      className="p-2 bg-slate-800 hover:bg-cyan-600 rounded-lg text-slate-300 hover:text-white"
+                    >
+                      <ExternalLink size={14} />
+                    </Link>
+                    <button
+                      onClick={() => handleDeleteArticle(art._id)}
+                      className="p-2 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : activeTab === 'systems' ? (
+            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-3">
+              {systemsList.length === 0 ? (
+                <p className="text-sm text-slate-500">لا توجد برامج مضافة ديناميكياً بعد.</p>
+              ) : (
+                systemsList.map((sys) => (
+                  <div
+                    key={sys._id}
+                    className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex items-center justify-between gap-4"
+                  >
+                    <div>
+                      <h3 className="font-bold text-white text-sm">{sys.title}</h3>
+                      <p className="text-xs text-slate-400 mt-1">
+                        المطور: <span className="text-cyan-400 font-mono">{sys.authorName}</span> •{' '}
+                        {sys.category}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleDeleteSystem(sys._id)}
+                      className="p-2 bg-rose-500/10 hover:bg-rose-600 rounded-lg text-rose-400 hover:text-white"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : (
+            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-3">
+              <h2 className="heading-xeriv text-lg font-black text-white mb-4">
+                سجل العمليات الحية (Security Audit Log)
+              </h2>
+              {auditLogs.map((log) => (
+                <div
+                  key={log._id}
+                  className="bg-slate-900/60 border border-slate-800/80 p-3.5 rounded-xl flex items-center justify-between text-xs"
+                >
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono uppercase">
+                      {log.actorRole}
+                    </span>
+                    <span className="font-bold text-white">{log.actorName}</span>
+                    <span className="text-slate-400">
+                      قام بـ: <strong className="text-cyan-300">{log.action}</strong>
+                    </span>
+                    <span className="text-slate-300 font-mono">({log.target})</span>
+                  </div>
+                  <span className="text-slate-500 font-mono">
+                    {new Date(log.createdAt).toLocaleString('ar-EG')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* نافذة الإنشاء / التعديل السيادي للمقال + المحرر المرئي + المعاينة الحية */}
+      {articleModal && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-[200] flex items-center justify-center p-4 sm:p-6">
+          <form
+            onSubmit={handleSaveGlobalArticle}
+            className="bg-[#0b1120] border border-slate-700 rounded-3xl max-w-5xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5 custom-scrollbar"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4 sticky top-0 bg-[#0b1120] z-20">
+              <h3 className="heading-xeriv text-xl font-black text-white">
+                {articleModal._id ? 'تعديل سيادي للمقال' : 'إنشاء مقال سيادي جديد'}
+              </h3>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setModalPreviewMode(!modalPreviewMode)}
+                  className="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-400 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  {modalPreviewMode ? (
+                    <>
+                      <EyeOff size={15} /> العودة للمحرر
+                    </>
+                  ) : (
+                    <>
+                      <Eye size={15} /> معاينة حية
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArticleModal(null);
+                    setModalPreviewMode(false);
+                  }}
+                  className="text-slate-400 hover:text-white p-1"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+
+            {modalPreviewMode ? (
+              <div className="bg-[#070d19] border border-cyan-500/30 rounded-2xl p-6 sm:p-8 space-y-6">
+                <div className="flex items-center gap-3 text-xs font-bold text-indigo-400">
+                  <span>{articleModal.category}</span>
+                  <span>•</span>
+                  <span className="uppercase">
+                    {articleModal.status === 'draft' ? 'مسودة' : 'منشور'}
+                  </span>
+                </div>
+                <h2 className="heading-xeriv text-2xl sm:text-3xl font-black text-white">
+                  {articleModal.articleTitle || 'عنوان المقال سيظهر هنا...'}
+                </h2>
+                <p className="text-slate-400 text-sm sm:text-base border-b border-slate-800 pb-5">
+                  {articleModal.articleExcerpt || 'مقتطف المقال...'}
+                </p>
+                <div className="space-y-8">
+                  {(articleModal.sections || []).map((sec, idx) => (
+                    <div key={idx} className="space-y-4">
+                      <h4 className="heading-xeriv text-lg sm:text-xl font-black text-cyan-400">
+                        {sec.heading || `الفصل ${idx + 1}`}
+                      </h4>
+                      <RichArticleRenderer section={sec} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* شريط إسناد المقال إلى حساب */}
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 space-y-2">
+                  <label className="text-xs font-black text-amber-300 flex items-center gap-2">
+                    <UserCheck size={16} /> إسناد المقال إلى حساب (صاحب المقال المعروض في المنصة):
+                  </label>
+                  <select
+                    value={articleModal.authorId || 'autofactory'}
+                    onChange={(e) =>
+                      setArticleModal({ ...articleModal, authorId: e.target.value })
+                    }
+                    className="w-full bg-slate-950 border border-amber-500/40 rounded-xl p-3 text-xs font-bold text-white outline-none focus:border-amber-400"
+                  >
+                    <option value="autofactory">🤖 XERIV AutoFactory (النظام الآلي)</option>
+                    {usersList.map((u) => {
+                      const displayName = u.fullName || u.name || u.username || u.email;
+                      return (
+                        <option key={u._id} value={u._id}>
+                          {u._id === (user?._id || user?.id) ? '👑 ' : ''}
+                          {displayName} ({u.email}) — [{getRoleLabel(u.role)}]
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <input
+                  type="text"
+                  required
+                  placeholder="عنوان المقال الرئيسي"
+                  value={articleModal.articleTitle}
+                  onChange={(e) =>
+                    setArticleModal({ ...articleModal, articleTitle: e.target.value })
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white font-bold outline-none focus:border-amber-400"
+                />
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="مقتطف المقال..."
+                  value={articleModal.articleExcerpt}
+                  onChange={(e) =>
+                    setArticleModal({ ...articleModal, articleExcerpt: e.target.value })
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white outline-none focus:border-amber-400"
+                />
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <select
+                    value={articleModal.category || 'هندسة النظم التقنية'}
+                    onChange={(e) =>
+                      setArticleModal({ ...articleModal, category: e.target.value })
+                    }
+                    className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-bold text-cyan-400 outline-none"
+                  >
+                    <option value="هندسة النظم التقنية">هندسة النظم التقنية</option>
+                    <option value="الذكاء الاصطناعي والأتمتة">الذكاء الاصطناعي والأتمتة</option>
+                    <option value="الأمن السيبراني والبنية التحتية">
+                      الأمن السيبراني والبنية التحتية
+                    </option>
+                    <option value="تطوير المنتجات الرقمية">تطوير المنتجات الرقمية</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="الوسوم (XERIV, Architecture, AI)"
+                    value={articleModal.tags || ''}
+                    onChange={(e) => setArticleModal({ ...articleModal, tags: e.target.value })}
+                    className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white outline-none focus:border-amber-400"
+                  />
+                  <select
+                    value={articleModal.status || 'published'}
+                    onChange={(e) => setArticleModal({ ...articleModal, status: e.target.value })}
+                    className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-bold text-amber-300 outline-none"
+                  >
+                    <option value="published">نشر مباشر (Published)</option>
+                    <option value="draft">حفظ كمسودة (Draft)</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <span className="text-xs font-bold text-slate-400">
+                    فصول المقال ({articleModal.sections.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setArticleModal((prev) => ({
+                        ...prev,
+                        sections: [
+                          ...prev.sections,
+                          { heading: '', body: '', codeSnippet: '', callout: '' }
+                        ]
+                      }))
+                    }
+                    className="text-xs font-bold text-cyan-400 hover:underline flex items-center gap-1"
+                  >
+                    <PlusCircle size={14} /> إضافة فصل
+                  </button>
+                </div>
+
+                {(articleModal.sections || []).map((sec, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-slate-900/70 p-4 rounded-2xl space-y-3 border border-slate-800"
+                  >
+                    <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                      <span className="text-[11px] font-mono text-indigo-400 font-bold">
+                        Section #{idx + 1}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => moveModalSection(idx, -1)}
+                          disabled={idx === 0}
+                          className="p-1 bg-slate-800 rounded-lg text-slate-400 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveModalSection(idx, 1)}
+                          disabled={idx === articleModal.sections.length - 1}
+                          className="p-1 bg-slate-800 rounded-lg text-slate-400 hover:text-white disabled:opacity-30"
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                        {articleModal.sections.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setArticleModal((prev) => ({
+                                ...prev,
+                                sections: prev.sections.filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="text-rose-400 hover:text-rose-300 text-xs px-2 py-0.5 rounded bg-rose-500/10"
+                          >
+                            حذف الفصل
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      required
+                      placeholder={`عنوان الفصل ${idx + 1}`}
+                      value={sec.heading}
+                      onChange={(e) => updateModalSection(idx, 'heading', e.target.value)}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs sm:text-sm text-cyan-400 font-bold outline-none focus:border-cyan-500"
+                    />
+
+                    {/* المحرر الهجين للجداول والنصوص والأكواد والملاحظات */}
+                    <SectionContentEditor
+                      section={sec}
+                      index={idx}
+                      onChange={updateModalSection}
+                    />
+                  </div>
+                ))}
+              </>
+            )}
+
+            <button
+              type="submit"
+              className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+            >
+              <Save size={18} />{' '}
+              {articleModal._id ? 'حفظ التعديلات والإسناد' : 'نشر المقال السيادي'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* نافذة إدارة حساب المستخدم */}
+      {managingUser && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[200] flex items-center justify-center p-6">
+          <div className="bg-[#0b1120] border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <h3 className="heading-xeriv text-lg font-black text-white">
+                إدارة حساب: {managingUser.fullName}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setManagingUser(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveUserManage} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-400 block mb-1">
+                  رصيد الخبرة (EXP)
+                </label>
+                <input
+                  type="number"
+                  value={userManageForm.exp}
+                  onChange={(e) =>
+                    setUserManageForm({ ...userManageForm, exp: e.target.value })
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-amber-400 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-400 block mb-1">
+                  إعادة تعيين كلمة المرور (اتركه فارغاً للإبقاء)
+                </label>
+                <input
+                  type="text"
+                  placeholder="كلمة مرور جديدة (6 أحرف على الأقل)"
+                  value={userManageForm.newPassword}
+                  onChange={(e) =>
+                    setUserManageForm({ ...userManageForm, newPassword: e.target.value })
+                  }
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 rounded-xl"
+              >
+                حفظ إعدادات الحساب
+              </button>
+            </form>
+
+            {managingUser.licenses && managingUser.licenses.length > 0 && (
+              <div className="border-t border-slate-800 pt-4 space-y-2">
+                <p className="text-xs font-bold text-slate-400">
+                  التراخيص الممنوحة (اضغط لسحب الترخيص):
+                </p>
+                {managingUser.licenses.map((lic) => (
+                  <div
+                    key={lic._id}
+                    className="bg-slate-900 p-3 rounded-xl flex items-center justify-between text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-white">{lic.systemName}</p>
+                      <p className="font-mono text-cyan-400">{lic.licenseKey}</p>
+                    </div>
+                    <button
+                      onClick={() => handleRevokeLicense(managingUser._id, lic._id)}
+                      className="px-2.5 py-1 bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white rounded-lg font-bold"
+                    >
+                      سحب
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default SuperAdminDashboard;
+```
+
+---
+
+## `XERIV\src\pages\Systems.jsx`
+
+```javascript
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import { BarChart, Server, MonitorSmartphone, Calendar, CheckCircle, Hexagon, Terminal, Loader2 } from 'lucide-react';
+
+const defaultProducts = [
+  {
+    _id: 'default-1',
+    title: "XERIV ERP & POS System",
+    category: "Desktop / Enterprise",
+    tech: ["Electron", "React", "SQLite", "Tailwind"],
+    results: "سرعة تنفيذ 0.1s مع دعم كامل للعمل بلا إنترنت (Offline-First).",
+    desc: "نظام إدارة موارد متكامل ونقاط بيع مخصص للشركات. يتميز بمحرك قيود مخصص، قاعدة بيانات محلية فائقة السرعة، وتصميم زجاجي يسهل استخدامه.",
+    iconType: 'erp',
+    authorName: 'XERIV Core'
+  },
+  {
+    _id: 'default-2',
+    title: "Phoenix Algorithmic Bot",
+    category: "FinTech / Quantitative AI",
+    tech: ["Python", "XGBoost", "Binance API", "MQL5"],
+    results: "أتمتة استراتيجيات (SMC & ICT) بسرعة استجابة 0.02 ثانية.",
+    desc: "بوت تداول خوارزمي متقدم يعمل على تحليل البيانات الزمنية وتنفيذ أوامر التداول آلياً بناءً على مؤشرات زلازل الأسعار وإدارة مخاطر صارمة.",
+    iconType: 'bot',
+    authorName: 'XERIV Core'
+  },
+  {
+    _id: 'default-3',
+    title: "Vision & DSP Engines",
+    category: "AI Integration / Vision",
+    tech: ["OpenCV", "MediaPipe", "Node.js", "Python"],
+    results: "دقة 99% في التعرف على الإيماءات وتحليل الإشارات المعقدة.",
+    desc: "محركات ذكاء اصطناعي مخصصة قادرة على قراءة حركات الجسم في الوقت الفعلي، ومعالجة الصوت الرقمي المتقدم للأنظمة الأمنية والطبية.",
+    iconType: 'ai',
+    authorName: 'XERIV Core'
+  }
+];
+
+const Systems = () => {
+  const [products, setProducts] = useState(defaultProducts);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    axios.get('http://localhost:5001/api/systems')
+      .then((res) => {
+        if (res.data.success && res.data.data.length > 0) {
+          setProducts([...res.data.data, ...defaultProducts]);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const renderIcon = (type) => {
+    if (type === 'bot') return <BarChart className="text-blue-400" size={28} strokeWidth={1.5} />;
+    if (type === 'ai') return <Server className="text-indigo-400" size={28} strokeWidth={1.5} />;
+    return <MonitorSmartphone className="text-cyan-400" size={28} strokeWidth={1.5} />;
+  };
+
+  return (
+    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden flex flex-col items-center">
+      <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-blue-900/10 rounded-full blur-[150px] pointer-events-none"></div>
+      
+      <div className="w-full max-w-7xl mx-auto space-y-20 relative z-10">
+        <div className="text-center space-y-6 flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 bg-[#0b1120] border border-cyan-500/30 px-4 py-2 rounded-full text-xs font-black tracking-widest uppercase text-cyan-400">
+            <Terminal size={14} />
+            <span>XERIV Systems — B2B Solutions</span>
+          </div>
+          
+          <h1 className="heading-xeriv text-4xl md:text-5xl lg:text-6xl font-black text-white leading-tight max-w-4xl mx-auto">
+            نحن لا نكتب الكود فحسب.. <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400">
+              نحن نهندس أنظمة تضاعف أرباحك.
+            </span>
+          </h1>
+          
+          <p className="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
+            ترسانة برمجيات متكاملة يطورها مهندسو XERIV لدفع شركاتك إلى أقصى درجات الأتمتة والأداء.
+          </p>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-10 border-b border-slate-800/80 pb-4">
+            <div className="flex items-center gap-3">
+              <Hexagon className="text-cyan-500" size={24} />
+              <h2 className="heading-xeriv text-2xl font-black text-white">
+                ترسانة الأنظمة والبرمجيات (Software Arsenal)
+              </h2>
+            </div>
+            {loading && <Loader2 size={20} className="animate-spin text-cyan-400" />}
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {products.map((product) => (
+              <div 
+                key={product._id} 
+                className="bg-[#0b1120] border border-slate-800 hover:border-cyan-500/50 rounded-3xl p-8 transition-all duration-300 group flex flex-col h-full relative overflow-hidden hover:shadow-[0_0_35px_rgba(34,211,238,0.1)]"
+              >
+                <div className="flex justify-between items-start mb-6 relative z-10">
+                  <div className="bg-slate-900/80 border border-slate-700/50 p-4 rounded-2xl shadow-inner">
+                    {renderIcon(product.iconType)}
+                  </div>
+                  <span className="text-[10px] font-black tracking-wider uppercase text-slate-400 bg-slate-900 px-3 py-1.5 rounded-full border border-slate-800">
+                    {product.category}
+                  </span>
+                </div>
+                
+                <h3 className="heading-xeriv text-2xl font-black text-white mb-2 relative z-10">
+                  {product.title}
+                </h3>
+                {product.authorName && (
+                  <p className="text-[11px] font-mono text-cyan-400/80 mb-3">بواسطة: {product.authorName}</p>
+                )}
+                
+                <p className="text-slate-400 text-sm leading-[1.8] mb-8 flex-grow relative z-10">
+                  {product.desc}
+                </p>
+                
+                <div className="space-y-5 mt-auto relative z-10">
+                  <div className="bg-[#030712]/50 border border-slate-800 rounded-xl p-4 flex items-start gap-3">
+                    <CheckCircle className="text-emerald-400 mt-0.5 shrink-0" size={16} />
+                    <span className="text-xs font-bold text-slate-300 leading-relaxed">{product.results}</span>
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800/60">
+                    {(product.tech || []).map((t, index) => (
+                      <span key={index} className="text-[10px] font-mono text-cyan-200/70 bg-cyan-950/30 px-2.5 py-1 rounded-md border border-cyan-900/50">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-r from-[#0b1120] to-[#0a192f] border border-cyan-900/50 rounded-3xl p-10 md:p-14 flex flex-col md:flex-row items-center justify-between gap-10 shadow-2xl relative overflow-hidden">
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-70"></div>
+          <div className="md:w-2/3 space-y-4 relative z-10">
+            <span className="text-xs font-black text-cyan-400 tracking-widest uppercase">XERIV Enterprise Consulting</span>
+            <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight">
+              هل يواجه مشروعك تعقيدات هندسية؟
+            </h2>
+            <p className="text-slate-400 leading-relaxed text-sm md:text-base">
+              احجز جلسة استشارية تقنية لنناقش المعمارية البرمجية الصحيحة لمشروعك، وكيف نحوله إلى نظام قوي قابل للتوسع.
+            </p>
+          </div>
+          <div className="md:w-1/3 w-full flex justify-end relative z-10">
+            <button className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-[0_0_25px_rgba(8,145,178,0.4)] hover:scale-105">
+              <Calendar size={20} />
+              احجز مكالمة استشارية
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Systems;
+```
+
+---
+
+## `xeriv-backend\package.json`
+
+```json
+{
+  "name": "xeriv-backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "axios": "^1.21.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.1"
+  }
+}
+
+```
+
+---
+
+## `xeriv-backend\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const authRoutes = require('./routes/authRoutes');
+const contentRoutes = require('./routes/contentRoutes');
+const superAdminRoutes = require('./routes/superAdminRoutes');
+
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+    console.error('🚨 خطأ قاتل: تأكد من تعريف MONGO_URI و JWT_SECRET داخل ملف .env');
+    process.exit(1);
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+app.use('/api/auth', authRoutes);
+app.use('/api', contentRoutes);
+app.use('/api/superadmin', superAdminRoutes);
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Sovereign Backend running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\middleware\authMiddleware.js`
+
+```javascript
+const jwt = require('jsonwebtoken');
+
+const protect = (req, res, next) => {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'غير مصرح بالدخول، التوكن مفقود.' });
+    }
+
+    const token = authHeader.split(' ')[1];
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        req.user = decoded;
+        next();
+    } catch (error) {
+        return res.status(401).json({ success: false, error: 'جلسة الدخول منتهية أو غير صالحة.' });
+    }
+};
+
+const adminOrSuper = (req, res, next) => {
+    if (req.user && (req.user.role === 'admin' || req.user.role === 'superadmin')) {
+        return next();
+    }
+    return res.status(403).json({ success: false, error: 'صلاحيات مرفوضة: هذا القسم مخصص للناشرين والإدارة.' });
+};
+
+const superAdminOnly = (req, res, next) => {
+    if (req.user && req.user.role === 'superadmin') {
+        return next();
+    }
+    return res.status(403).json({ success: false, error: 'صلاحيات سيادية مطلوبة: مخصص للسوبر أدمن فقط.' });
+};
+
+module.exports = { protect, adminOrSuper, superAdminOnly };
+```
+
+---
+
+## `xeriv-backend\models\Article.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const ArticleSchema = new mongoose.Schema(
+    {
+        articleTitle: { type: String, required: true, trim: true },
+        articleExcerpt: { type: String, default: '' },
+        sections: { type: Array, default: [] },
+        contentType: {
+            type: String,
+            enum: ['article', 'crash_course'],
+            default: 'article'
+        },
+        studioType: { type: String, default: 'template_binary' },
+        courseBlueprint: { type: mongoose.Schema.Types.Mixed, default: null },
+        category: { type: String, default: 'هندسة النظم التقنية' },
+        tags: { type: [String], default: [] },
+        authorId: { type: String, default: 'autofactory' },
+        authorName: { type: String, default: 'XERIV AutoFactory' }
+    },
+    { timestamps: true }
+);
+
+module.exports = mongoose.model('Article', ArticleSchema);
+```
+
+---
+
+## `xeriv-backend\models\AuditLog.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const auditLogSchema = new mongoose.Schema({
+    actorName: { type: String, required: true },
+    actorRole: { type: String, required: true },
+    action: { type: String, required: true },
+    target: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('AuditLog', auditLogSchema);
+```
+
+---
+
+## `xeriv-backend\models\System.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const systemSchema = new mongoose.Schema({
+    title: { type: String, required: true, trim: true },
+    category: { type: String, required: true, trim: true },
+    desc: { type: String, required: true },
+    results: { type: String, required: true },
+    tech: [{ type: String }],
+    iconType: { type: String, enum: ['erp', 'bot', 'ai'], default: 'erp' },
+    author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    authorName: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('System', systemSchema);
+```
+
+---
+
+## `xeriv-backend\models\User.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const userSchema = new mongoose.Schema({
+    fullName: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: { type: String, required: true, minlength: 6 },
+    role: { type: String, enum: ['client', 'admin', 'superadmin'], default: 'client' },
+    isActive: { type: Boolean, default: true },
+    companyName: { type: String, default: '' },
+    exp: { type: Number, default: 100 },
+    licenses: [{
+        systemName: { type: String, required: true },
+        licenseKey: { type: String, required: true },
+        status: { type: String, enum: ['active', 'suspended'], default: 'active' },
+        issuedAt: { type: Date, default: Date.now }
+    }],
+    savedArticles: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Article' }],
+    createdAt: { type: Date, default: Date.now }
+});
+
+module.exports = mongoose.model('User', userSchema);
+```
+
+---
+
+## `xeriv-backend\models\server.js`
+
+```javascript
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
+const Article = require('./models/Article');
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '50mb' }));
+
+// الاتصال بقاعدة البيانات
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log('✅ Connected to XERIV Database (MongoDB)'))
+  .catch((err) => console.error('❌ MongoDB Error:', err.message));
+
+// 1. مسار استقبال المحتوى (مقالات Pulse أو كراش كورس Forge) من AutoFactory
+app.post('/api/articles', async (req, res) => {
+    try {
+        const {
+            articleTitle,
+            articleExcerpt,
+            sections,
+            contentType,
+            studioType,
+            courseBlueprint,
+            category,
+            tags,
+            authorId,
+            authorName
+        } = req.body;
+
+        if (!articleTitle) return res.status(400).json({ error: 'العنوان مطلوب' });
+
+        const isCrashCourse =
+            contentType === 'crash_course' ||
+            studioType === 'business_saas' ||
+            studioType === 'roadmap_steps' ||
+            Boolean(courseBlueprint);
+
+        const resolvedContentType = isCrashCourse ? 'crash_course' : 'article';
+
+        const newArticle = new Article({
+            articleTitle,
+            articleExcerpt: articleExcerpt || (
+                isCrashCourse
+                    ? 'كراش كورس تطبيقي متكامل من XERIV Forge'
+                    : 'مقال تقني جديد من XERIV Pulse'
+            ),
+            sections: sections || [],
+            contentType: resolvedContentType,
+            studioType: studioType || 'template_binary',
+            courseBlueprint: courseBlueprint || null,
+            category: category || (isCrashCourse ? 'خرائط التنفيذ التقنية' : 'هندسة النظم التقنية'),
+            tags: Array.isArray(tags) ? tags : [],
+            authorId: authorId || 'autofactory',
+            authorName: authorName || 'XERIV AutoFactory'
+        });
+
+        const savedArticle = await newArticle.save();
+        console.log(`📥 تم استلام وحفظ [${resolvedContentType}] جديد: ${articleTitle} | المؤلف: ${savedArticle.authorName}`);
+
+        res.status(201).json({
+            success: true,
+            articleId: savedArticle._id,
+            contentType: savedArticle.contentType,
+            data: savedArticle
+        });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المحتوى:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المحتوى' });
+    }
+});
+
+// 2. مسار جلب آخر المحتويات (يدعم الفلترة الاختيارية عبر ?contentType=article أو ?contentType=crash_course)
+
+app.get('/api/articles/latest', async (req, res) => {
+    try {
+        const filter = {};
+        if (req.query.contentType) {
+            filter.contentType = req.query.contentType;
+        }
+        const articles = await Article.find(filter).sort({ createdAt: -1 }).limit(50);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المحتوى' });
+    }
+});
+
+
+// 3. مسار جلب مقال أو كراش كورس محدد بالـ ID
+app.get('/api/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود' });
+
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المحتوى' });
+    }
+});
+
+const PORT = process.env.PORT || 5001;
+app.listen(PORT, () => {
+    console.log(`🚀 XERIV Backend Server is running on port ${PORT}`);
+});
+```
+
+---
+
+## `xeriv-backend\routes\adminRoutes.js`
+
+```javascript
+const express = require('express');
+const crypto = require('crypto');
+const User = require('../models/User');
+const Article = require('../models/Article');
+const { protect, adminOnly } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+// حماية جميع مسارات الأدمن بطبقتي التحقق
+router.use(protect, adminOnly);
+
+// 1. إحصائيات النظام الشاملة
+router.get('/stats', async (req, res) => {
+    try {
+        const totalUsers = await User.countDocuments();
+        const totalAdmins = await User.countDocuments({ role: 'admin' });
+        const totalArticles = await Article.countDocuments();
+        const usersWithLicenses = await User.find({ 'licenses.0': { $exists: true } });
+        const totalLicenses = usersWithLicenses.reduce((acc, u) => acc + u.licenses.length, 0);
+
+        res.json({
+            success: true,
+            stats: { totalUsers, totalAdmins, totalArticles, totalLicenses }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب الإحصائيات.' });
+    }
+});
+
+// 2. جلب جميع المستخدمين
+router.get('/users', async (req, res) => {
+    try {
+        const users = await User.find().select('-password').sort({ createdAt: -1 });
+        res.json({ success: true, users });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب قائمة المستخدمين.' });
+    }
+});
+
+// 3. تغيير صلاحية مستخدم (Client <-> Admin)
+router.patch('/users/:id/role', async (req, res) => {
+    try {
+        const { role } = req.body;
+        if (!['client', 'admin'].includes(role)) {
+            return res.status(400).json({ success: false, error: 'صلاحية غير صالحة.' });
+        }
+
+        const user = await User.findByIdAndUpdate(
+            req.params.id,
+            { role },
+            { returnDocument: 'after' }
+        ).select('-password');
+
+        res.json({ success: true, user });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل تحديث الصلاحية.' });
+    }
+});
+
+// 4. إصدار وتفعيل ترخيص B2B جديد لعميل
+router.post('/users/:id/licenses', async (req, res) => {
+    try {
+        const { systemName } = req.body;
+        if (!systemName) {
+            return res.status(400).json({ success: false, error: 'اسم النظام مطلوب.' });
+        }
+
+        const randomBlock = crypto.randomBytes(3).toString('hex').toUpperCase();
+        const licenseKey = `XRV-${Math.floor(1000 + Math.random() * 9000)}-${randomBlock}-2026`;
+
+        const user = await User.findById(req.params.id);
+        if (!user) return res.status(404).json({ success: false, error: 'العميل غير موجود.' });
+
+        user.licenses.push({ systemName, licenseKey, status: 'active' });
+        user.exp += 500; // مكافأة خبرة عند تفعيل نظام
+        await user.save();
+
+        const userSafe = await User.findById(user._id).select('-password');
+        res.json({ success: true, user: userSafe, licenseKey });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل إصدار الترخيص.' });
+    }
+});
+
+// 5. حذف مقال من Pulse
+router.delete('/articles/:id', async (req, res) => {
+    try {
+        await Article.findByIdAndDelete(req.params.id);
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر حذف المقال.' });
+    }
+});
+
+module.exports = router;
+```
+
+---
+
+## `xeriv-backend\routes\authRoutes.js`
+
+```javascript
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { protect } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+router.post('/register', async (req, res) => {
+    try {
+        const { fullName, email, password, companyName } = req.body;
+
+        if (!fullName || !email || !password) {
+            return res.status(400).json({ success: false, error: 'يرجى ملء جميع الحقول المطلوبة.' });
+        }
+
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({ success: false, error: 'هذا البريد الإلكتروني مسجل مسبقاً.' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        const user = await User.create({
+            fullName,
+            email,
+            password: hashedPassword,
+            companyName: companyName || '',
+            role: 'client',
+            isActive: true,
+            exp: 100
+        });
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        const userSafe = await User.findById(user._id).select('-password');
+        res.status(201).json({ success: true, token, user: userSafe });
+    } catch (error) {
+        console.error('❌ Register Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء إنشاء الحساب.' });
+    }
+});
+
+router.post('/login', async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        if (user.isActive === false) {
+            return res.status(403).json({ success: false, error: 'تم تعليق هذا الحساب من قبل الإدارة.' });
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
+        }
+
+        const token = jwt.sign(
+            { id: user._id, role: user.role },
+            process.env.JWT_SECRET,
+            { expiresIn: '30d' }
+        );
+
+        const userSafe = await User.findById(user._id).select('-password').populate('savedArticles');
+        res.json({ success: true, token, user: userSafe });
+    } catch (error) {
+        console.error('❌ Login Error:', error.message);
+        res.status(500).json({ success: false, error: 'حدث خطأ أثناء تسجيل الدخول.' });
+    }
+});
+
+router.get('/me', protect, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).select('-password').populate('savedArticles');
+        if (!user || user.isActive === false) {
+            return res.status(403).json({ success: false, error: 'الحساب غير متاح أو تم تعليقه.' });
+        }
+        res.json({ success: true, user });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب بيانات الحساب.' });
+    }
+});
+
+module.exports = router;
+```
+
+---
+
+## `xeriv-backend\routes\contentRoutes.js`
+
+```javascript
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
+const Article = require('../models/Article');
+const System = require('../models/System');
+const User = require('../models/User');
+const AuditLog = require('../models/AuditLog');
+const { protect, adminOrSuper } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+const calculateReadingTime = (sections = []) => {
+    const words = sections.reduce((acc, s) => {
+        const text = `${s.heading || ''} ${s.body || ''} ${s.codeSnippet || ''}`;
+        return acc + text.trim().split(/\s+/).length;
+    }, 0);
+    return Math.max(2, Math.ceil(words / 180));
+};
+
+// دالة ذكية لاستخراج اسم المستخدم أياً كان اسم الحقل في User Schema
+const getUserDisplayName = (userDoc) => {
+    if (!userDoc) return '';
+    if (userDoc.fullName && String(userDoc.fullName).trim()) return String(userDoc.fullName).trim();
+    if (userDoc.name && String(userDoc.name).trim()) return String(userDoc.name).trim();
+    if (userDoc.username && String(userDoc.username).trim()) return String(userDoc.username).trim();
+    if (userDoc.firstName) {
+        return `${userDoc.firstName} ${userDoc.lastName || ''}`.trim();
+    }
+    if (userDoc.email) {
+        return String(userDoc.email).split('@')[0];
+    }
+    return 'XERIV Engineer';
+};
+
+// دالة مركزية لحسم هوية صاحب المقال المسند إليه
+const resolveAuthorAttribution = async ({ authorId, authorEmail, fallbackAuthorName }) => {
+    const cleanId = authorId ? String(authorId).trim() : '';
+
+    if (cleanId && cleanId !== 'autofactory') {
+        if (mongoose.Types.ObjectId.isValid(cleanId)) {
+            const targetUser = await User.findById(cleanId);
+            if (targetUser) {
+                return { author: targetUser._id, authorName: getUserDisplayName(targetUser) };
+            }
+        }
+        const userByName = await User.findOne({
+            $or: [{ fullName: cleanId }, { name: cleanId }, { username: cleanId }]
+        });
+        if (userByName) {
+            return { author: userByName._id, authorName: getUserDisplayName(userByName) };
+        }
+        throw new Error('تعذر العثور على حساب المؤلف المختار في قاعدة البيانات.');
+    }
+
+    if (authorEmail) {
+        const targetUser = await User.findOne({ email: String(authorEmail).toLowerCase().trim() });
+        if (targetUser) {
+            return { author: targetUser._id, authorName: getUserDisplayName(targetUser) };
+        }
+    }
+
+    return {
+        author: null,
+        authorName: fallbackAuthorName || 'XERIV AutoFactory'
+    };
+};
+
+// ==========================================
+// 📰 مسارات المقالات (Articles CMS)
+// ==========================================
+
+// 1. قائمة الحسابات المتاحة لإسناد المقالات (مخصصة لـ AutoFactory ولوحات التحكم)
+router.get('/articles/authors', async (req, res) => {
+    try {
+        const users = await User.find({ isActive: { $ne: false } })
+            .select('_id fullName name username firstName lastName email role')
+            .sort({ role: -1, createdAt: 1 });
+
+        const formattedUsers = users.map((u) => ({
+            _id: u._id,
+            fullName: getUserDisplayName(u),
+            email: u.email,
+            role: u.role
+        }));
+
+        res.json({ success: true, data: formattedUsers });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب قائمة الحسابات.' });
+    }
+});
+
+// 2. إنشاء مقال جديد (يدعم SuperAdmin + Admin + AutoFactory مع إسناد الحساب)
+router.post('/articles', async (req, res) => {
+    try {
+        const {
+            articleTitle,
+            articleExcerpt,
+            category,
+            tags,
+            status,
+            sections,
+            authorId,
+            authorEmail,
+            authorName: customAuthorName
+        } = req.body;
+
+        if (!articleTitle) {
+            return res.status(400).json({ success: false, error: 'عنوان المقال مطلوب.' });
+        }
+
+        let callerUser = null;
+        let actorRole = 'automation';
+
+        const authHeader = req.headers.authorization;
+        if (authHeader && authHeader.startsWith('Bearer ')) {
+            try {
+                const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
+                if (decoded.role !== 'admin' && decoded.role !== 'superadmin') {
+                    return res.status(403).json({ success: false, error: 'غير مصرح لك بنشر المقالات.' });
+                }
+                callerUser = await User.findById(decoded.id);
+                actorRole = decoded.role;
+            } catch {
+                return res.status(401).json({ success: false, error: 'توكن غير صالح.' });
+            }
+        }
+
+        // تحديد الحساب المسند إليه المقال
+        let resolved = { author: null, authorName: 'XERIV AutoFactory' };
+        let assignedBy = 'XERIV AutoFactory';
+
+        if (callerUser) {
+            assignedBy = callerUser.fullName;
+            // السوبر أدمن يستطيع إسناد المقال لأي حساب أو لنفسه؛ الأدمن العادي يسنده لنفسه فقط
+            if (actorRole === 'superadmin' && (authorId || authorEmail)) {
+                resolved = await resolveAuthorAttribution({
+                    authorId,
+                    authorEmail,
+                    fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
+                });
+            } else {
+                resolved = { author: callerUser._id, authorName: callerUser.fullName };
+            }
+        } else {
+            // طلب قادم من AutoFactory: يقبل authorId أو authorEmail لاختيار صاحب المقال
+            resolved = await resolveAuthorAttribution({
+                authorId,
+                authorEmail,
+                fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
+            });
+        }
+
+        const cleanTags = Array.isArray(tags)
+            ? tags
+            : String(tags || '').split(',').map(t => t.trim()).filter(Boolean);
+
+        const parsedSections = Array.isArray(sections) && sections.length > 0 ? sections : [];
+
+        const newArticle = await Article.create({
+            articleTitle,
+            articleExcerpt: articleExcerpt || 'تحليل تقني معمق من مرصد XERIV Pulse',
+            category: category || 'هندسة النظم التقنية',
+            tags: cleanTags,
+            status: status === 'draft' ? 'draft' : 'published',
+            readingTime: calculateReadingTime(parsedSections),
+            sections: parsedSections,
+            author: resolved.author,
+            authorName: resolved.authorName,
+            assignedBy
+        });
+
+        await AuditLog.create({
+            actorName: assignedBy,
+            actorRole,
+            action: `نشر مقال مسند إلى (${resolved.authorName})`,
+            target: newArticle.articleTitle
+        });
+
+        res.status(201).json({ success: true, articleId: newArticle._id, data: newArticle });
+    } catch (error) {
+        console.error('❌ خطأ في حفظ المقال:', error);
+        res.status(500).json({ success: false, error: 'تعذر حفظ المقال.' });
+    }
+});
+
+// 3. جلب المقالات المنشورة للجمهور
+router.get('/articles/latest', async (req, res) => {
+    try {
+        const articles = await Article.find({ status: { $ne: 'draft' } })
+            .sort({ isFeatured: -1, createdAt: -1 })
+            .limit(30);
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقالات.' });
+    }
+});
+
+// 4. جلب مقالات المستخدم الحالي (المسندة إليه)
+router.get('/articles/my', protect, adminOrSuper, async (req, res) => {
+    try {
+        const articles = await Article.find({ author: req.user.id }).sort({ updatedAt: -1 });
+        res.json({ success: true, data: articles });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب مقالاتك.' });
+    }
+});
+
+// 5. جلب مقال واحد بالتفصيل
+router.get('/articles/:id', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب المقال.' });
+    }
+});
+
+// 6. تعديل مقال قائم + إعادة إسناد الحساب (للسوبر أدمن)
+router.put('/articles/:id', protect, adminOrSuper, async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+
+        const isOwner = article.author && article.author.toString() === req.user.id;
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل مقال لا يخصك.' });
+        }
+
+        const { articleTitle, articleExcerpt, category, tags, status, sections, authorId } = req.body;
+        const cleanTags = Array.isArray(tags)
+            ? tags
+            : String(tags || '').split(',').map(t => t.trim()).filter(Boolean);
+
+        article.articleTitle = articleTitle || article.articleTitle;
+        article.articleExcerpt = articleExcerpt || article.articleExcerpt;
+        article.category = category || article.category;
+        article.tags = cleanTags;
+        if (status) article.status = status;
+        if (Array.isArray(sections)) {
+            article.sections = sections;
+            article.readingTime = calculateReadingTime(sections);
+        }
+
+        // السوبر أدمن يمكنه تغيير الحساب المسند إليه المقال أثناء التعديل
+        if (req.user.role === 'superadmin' && authorId !== undefined) {
+            const resolved = await resolveAuthorAttribution({
+                authorId,
+                fallbackAuthorName: 'XERIV AutoFactory'
+            });
+            article.author = resolved.author;
+            article.authorName = resolved.authorName;
+        }
+
+        article.updatedAt = Date.now();
+        await article.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Admin',
+            actorRole: req.user.role,
+            action: `تعديل مقال (المؤلف: ${article.authorName})`,
+            target: article.articleTitle
+        });
+
+        res.json({ success: true, data: article });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر تحديث المقال.' });
+    }
+});
+
+// 7. حذف مقال (المالك أو السوبر أدمن فقط)
+router.delete('/articles/:id', protect, adminOrSuper, async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+
+        const isOwner = article.author && article.author.toString() === req.user.id;
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف مقال لم تقم بنشره.' });
+        }
+
+        const title = article.articleTitle;
+        await article.deleteOne();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Admin',
+            actorRole: req.user.role,
+            action: 'حذف مقال',
+            target: title
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر حذف المقال.' });
+    }
+});
+
+// ==========================================
+// 💻 مسارات الأنظمة والبرمجيات (Systems)
+// ==========================================
+
+router.get('/systems', async (req, res) => {
+    try {
+        const systems = await System.find().sort({ createdAt: -1 });
+        res.json({ success: true, data: systems });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب الأنظمة.' });
+    }
+});
+
+router.get('/systems/my', protect, adminOrSuper, async (req, res) => {
+    try {
+        const systems = await System.find({ author: req.user.id }).sort({ createdAt: -1 });
+        res.json({ success: true, data: systems });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر جلب أنظمتك.' });
+    }
+});
+
+router.post('/systems', protect, adminOrSuper, async (req, res) => {
+    try {
+        const { title, category, desc, results, tech, iconType } = req.body;
+        if (!title || !category || !desc || !results) {
+            return res.status(400).json({ success: false, error: 'يرجى ملء جميع حقول النظام.' });
+        }
+
+        const authorUser = await User.findById(req.user.id);
+        const newSystem = await System.create({
+            title,
+            category,
+            desc,
+            results,
+            tech: Array.isArray(tech) ? tech : String(tech || '').split(',').map(t => t.trim()).filter(Boolean),
+            iconType: iconType || 'erp',
+            author: req.user.id,
+            authorName: authorUser ? authorUser.fullName : 'XERIV Engineer'
+        });
+
+        await AuditLog.create({
+            actorName: authorUser?.fullName || 'Admin',
+            actorRole: req.user.role,
+            action: 'إطلاق نظام برمجي',
+            target: newSystem.title
+        });
+
+        res.status(201).json({ success: true, data: newSystem });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر إضافة النظام.' });
+    }
+});
+
+router.put('/systems/:id', protect, adminOrSuper, async (req, res) => {
+    try {
+        const system = await System.findById(req.params.id);
+        if (!system) return res.status(404).json({ success: false, error: 'النظام غير موجود.' });
+
+        const isOwner = system.author && system.author.toString() === req.user.id;
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل هذا البرنامج.' });
+        }
+
+        const { title, category, desc, results, tech, iconType } = req.body;
+        system.title = title || system.title;
+        system.category = category || system.category;
+        system.desc = desc || system.desc;
+        system.results = results || system.results;
+        if (iconType) system.iconType = iconType;
+        if (tech !== undefined) {
+            system.tech = Array.isArray(tech) ? tech : String(tech).split(',').map(t => t.trim()).filter(Boolean);
+        }
+
+        await system.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Admin',
+            actorRole: req.user.role,
+            action: 'تحديث نظام برمجي',
+            target: system.title
+        });
+
+        res.json({ success: true, data: system });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر تحديث النظام.' });
+    }
+});
+
+router.delete('/systems/:id', protect, adminOrSuper, async (req, res) => {
+    try {
+        const system = await System.findById(req.params.id);
+        if (!system) return res.status(404).json({ success: false, error: 'النظام غير موجود.' });
+
+        const isOwner = system.author && system.author.toString() === req.user.id;
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف برنامج لم تقم بنشره.' });
+        }
+
+        const sysTitle = system.title;
+        await system.deleteOne();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Admin',
+            actorRole: req.user.role,
+            action: 'حذف نظام برمجي',
+            target: sysTitle
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر حذف النظام.' });
+    }
+});
+
+module.exports = router;
+```
+
+---
+
+## `xeriv-backend\routes\superAdminRoutes.js`
+
+```javascript
+const express = require('express');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const User = require('../models/User');
+const Article = require('../models/Article');
+const System = require('../models/System');
+const AuditLog = require('../models/AuditLog');
+const { protect, superAdminOnly } = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+router.use(protect, superAdminOnly);
+
+// 1. نظرة شاملة + سجل المراقبة
+router.get('/overview', async (req, res) => {
+    try {
+        const [users, articles, systems, auditLogs] = await Promise.all([
+            User.find().select('-password').sort({ createdAt: -1 }),
+            Article.find().sort({ isFeatured: -1, createdAt: -1 }),
+            System.find().sort({ createdAt: -1 }),
+            AuditLog.find().sort({ createdAt: -1 }).limit(30)
+        ]);
+
+        const totalLicenses = users.reduce((acc, u) => acc + (u.licenses?.length || 0), 0);
+        const adminsCount = users.filter(u => u.role === 'admin' || u.role === 'superadmin').length;
+
+        res.json({
+            success: true,
+            stats: {
+                totalUsers: users.length,
+                adminsCount,
+                totalArticles: articles.length,
+                totalSystems: systems.length,
+                totalLicenses
+            },
+            users,
+            articles,
+            systems,
+            auditLogs
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل جلب بيانات القيادة المركزية.' });
+    }
+});
+
+// 2. تثبيت أو إلغاء تثبيت مقال في واجهة Pulse
+router.patch('/articles/:id/feature', async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) return res.status(404).json({ success: false, error: 'المقال غير موجود.' });
+
+        const nextState = !article.isFeatured;
+        if (nextState) {
+            // إلغاء التثبيت عن المقالات الأخرى ليتصدر هذا المقال الواجهة
+            await Article.updateMany({}, { isFeatured: false });
+        }
+        article.isFeatured = nextState;
+        await article.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: nextState ? 'تثبيت مقال في الصدارة' : 'إلغاء تثبيت مقال',
+            target: article.articleTitle
+        });
+
+        res.json({ success: true, isFeatured: article.isFeatured });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل تحديث حالة التثبيت.' });
+    }
+});
+
+// 3. تغيير رتبة أي حساب
+router.patch('/users/:id/role', async (req, res) => {
+    try {
+        const { role } = req.body;
+        if (!['client', 'admin', 'superadmin'].includes(role)) {
+            return res.status(400).json({ success: false, error: 'رتبة غير صالحة.' });
+        }
+        if (req.params.id === req.user.id) {
+            return res.status(400).json({ success: false, error: 'لا يمكنك خفض رتبة حسابك السيادي بنفسك.' });
+        }
+
+        const updated = await User.findByIdAndUpdate(
+            req.params.id,
+            { role },
+            { returnDocument: 'after' }
+        ).select('-password');
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: `تغيير رتبة إلى ${role}`,
+            target: updated.email
+        });
+
+        res.json({ success: true, user: updated });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل تحديث الرتبة.' });
+    }
+});
+
+// 4. تعديل بيانات حساب (EXP / الشركة / إعادة تعيين كلمة المرور)
+router.patch('/users/:id/manage', async (req, res) => {
+    try {
+        const { exp, companyName, newPassword } = req.body;
+        const targetUser = await User.findById(req.params.id);
+        if (!targetUser) return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+
+        if (exp !== undefined && !isNaN(Number(exp))) {
+            targetUser.exp = Number(exp);
+        }
+        if (companyName !== undefined) {
+            targetUser.companyName = companyName;
+        }
+        if (newPassword && newPassword.trim().length >= 6) {
+            const salt = await bcrypt.genSalt(10);
+            targetUser.password = await bcrypt.hash(newPassword.trim(), salt);
+        }
+
+        await targetUser.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: 'تعديل سيادي لبيانات حساب',
+            target: targetUser.email
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر تحديث بيانات المستخدم.' });
+    }
+});
+
+// 5. تجميد أو تفعيل حساب
+router.patch('/users/:id/status', async (req, res) => {
+    try {
+        if (req.params.id === req.user.id) {
+            return res.status(400).json({ success: false, error: 'لا يمكنك تجميد حسابك الشخصي.' });
+        }
+
+        const user = await User.findById(req.params.id);
+        if (!user) return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+
+        user.isActive = !user.isActive;
+        await user.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: user.isActive ? 'إعادة تفعيل حساب' : 'تجميد حساب',
+            target: user.email
+        });
+
+        res.json({ success: true, isActive: user.isActive });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل تغيير حالة الحساب.' });
+    }
+});
+
+// 6. حذف حساب نهائياً
+router.delete('/users/:id', async (req, res) => {
+    try {
+        if (req.params.id === req.user.id) {
+            return res.status(400).json({ success: false, error: 'لا يمكنك حذف حسابك السيادي.' });
+        }
+        const target = await User.findById(req.params.id);
+        await User.findByIdAndDelete(req.params.id);
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: 'حذف حساب نهائياً',
+            target: target?.email || req.params.id
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل حذف الحساب.' });
+    }
+});
+
+// 7. إصدار ترخيص B2B لأي مستخدم
+router.post('/users/:id/licenses', async (req, res) => {
+    try {
+        const { systemName } = req.body;
+        if (!systemName) return res.status(400).json({ success: false, error: 'اسم النظام مطلوب.' });
+
+        const randomBlock = crypto.randomBytes(3).toString('hex').toUpperCase();
+        const licenseKey = `XRV-${Math.floor(1000 + Math.random() * 9000)}-${randomBlock}-2026`;
+
+        const user = await User.findById(req.params.id);
+        if (!user) return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+
+        user.licenses.push({ systemName, licenseKey, status: 'active' });
+        user.exp += 500;
+        await user.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: `إصدار ترخيص (${systemName})`,
+            target: user.email
+        });
+
+        res.json({ success: true, licenseKey });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل إصدار الترخيص.' });
+    }
+});
+
+// 8. سحب وإلغاء ترخيص محدد من مستخدم
+router.delete('/users/:userId/licenses/:licenseId', async (req, res) => {
+    try {
+        const user = await User.findById(req.params.userId);
+        if (!user) return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+
+        user.licenses = user.licenses.filter(l => l._id.toString() !== req.params.licenseId);
+        await user.save();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: actor?.fullName || 'Super Admin',
+            actorRole: 'superadmin',
+            action: 'سحب ترخيص برمجي',
+            target: user.email
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'فشل سحب الترخيص.' });
+    }
+});
+
+module.exports = router;
+```
+
+---
+

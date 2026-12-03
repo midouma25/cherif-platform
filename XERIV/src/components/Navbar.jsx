@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Hexagon, Layers, Activity, User, ChevronLeft, Crown, PenTool, LayoutDashboard, LogOut } from 'lucide-react';
+import { Hexagon, Layers, Activity, GraduationCap, User, ChevronLeft, Crown, PenTool, LayoutDashboard, LogOut } from 'lucide-react';
+
 import { useAuth } from '../contexts/AuthContext';
 
 const Navbar = () => {
@@ -15,9 +16,10 @@ const Navbar = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const navLinks = [
+const navLinks = [
     { path: '/systems', name: 'Systems', icon: <Layers size={16} /> },
     { path: '/pulse', name: 'Pulse', icon: <Activity size={16} /> },
+    { path: '/forge', name: 'Forge', icon: <GraduationCap size={16} /> },
   ];
 
   const handleLogout = () => {
