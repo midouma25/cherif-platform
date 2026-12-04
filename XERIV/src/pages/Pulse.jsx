@@ -12,12 +12,13 @@ const Pulse = () => {
       try {
       const res = await axios.get('http://localhost:5001/api/articles/latest');
         if (res.data.success) {
-          const pureArticles = (res.data.data || []).filter(
-            (item) =>
-              item.contentType !== 'crash_course' &&
-              item.studioType !== 'business_saas' &&
-              item.studioType !== 'roadmap_steps'
-          );
+const pureArticles = (res.data.data || []).filter(
+  (item) =>
+    item.contentType !== 'crash_course' &&
+    item.contentType !== 'deck' &&
+    item.studioType !== 'business_saas' &&
+    item.studioType !== 'roadmap_steps'
+);
           setArticles(pureArticles);
         }
       } catch (error) {

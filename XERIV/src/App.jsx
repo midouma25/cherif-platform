@@ -13,6 +13,12 @@ import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
 import AdminStudio from './pages/AdminStudio';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
+import Decks from './pages/Decks';
+import DeckDetails from './pages/DeckDetails';
+
+
+
+
 
 const App = () => {
   return (
@@ -30,6 +36,8 @@ const App = () => {
               <Route path="/article/:id" element={<ArticleDetails />} />
               <Route path="/forge" element={<Forge />} />
               <Route path="/forge/:id" element={<CrashCourseDetails />} />
+              <Route path="/decks" element={<Decks />} />
+              <Route path="/decks/:slug" element={<DeckDetails />} />  
               <Route path="/auth" element={<Auth />} />
               <Route
                 path="/dashboard"
