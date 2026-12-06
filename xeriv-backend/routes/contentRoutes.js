@@ -61,7 +61,7 @@ const resolveAuthorAttribution = async ({ authorId, authorEmail, fallbackAuthorN
 
     return {
         author: null,
-        authorName: fallbackAuthorName || 'XERIV AutoFactory'
+        authorName: fallbackAuthorName || 'غربي محمد الشريف'
     };
 };
 
@@ -130,7 +130,7 @@ router.post('/articles', async (req, res) => {
         let assignedBy = 'XERIV AutoFactory';
 
         if (callerUser) {
-            assignedBy = callerUser.fullName;
+            assignedBy = getUserDisplayName(callerUser);
             if (actorRole === 'superadmin' && (authorId || authorEmail)) {
                 resolved = await resolveAuthorAttribution({
                     authorId,
@@ -138,7 +138,7 @@ router.post('/articles', async (req, res) => {
                     fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
                 });
             } else {
-                resolved = { author: callerUser._id, authorName: callerUser.fullName };
+                resolved = { author: callerUser._id, authorName: assignedBy };
             }
         } else {
             resolved = await resolveAuthorAttribution({
@@ -235,13 +235,15 @@ router.get('/articles/latest', async (req, res) => {
 
 router.get('/articles/my', protect, adminOrSuper, async (req, res) => {
     try {
-        const articles = await Article.find({ author: req.user.id }).sort({ updatedAt: -1 });
+        const articles = await Article.find({
+            author: req.user.id,
+            contentType: { $ne: 'deck' }
+        }).sort({ updatedAt: -1 });
         res.json({ success: true, data: articles });
     } catch (error) {
         res.status(500).json({ success: false, error: 'تعذر جلب محتواك.' });
     }
 });
-
 
 router.get('/articles/:id', async (req, res) => {
     try {
@@ -257,7 +259,6 @@ router.get('/articles/:id', async (req, res) => {
         res.status(500).json({ success: false, error: 'تعذر جلب المحتوى.' });
     }
 });
-
 
 router.put('/articles/:id', protect, adminOrSuper, async (req, res) => {
     try {
@@ -306,6 +307,7 @@ router.put('/articles/:id', protect, adminOrSuper, async (req, res) => {
                 fallbackAuthorName: 'XERIV AutoFactory'
             });
             article.author = resolved.author;
+            article.authorId = authorId || 'autofactory';
             article.authorName = resolved.authorName;
         }
 
@@ -471,13 +473,13 @@ router.delete('/systems/:id', protect, adminOrSuper, async (req, res) => {
 });
 
 // ==========================================
-// 🖼️ مسارات الأدلة البصرية (Visual Decks + Generative Deep-Dive)
+// 🎓 مسارات الكورسات التطبيقية والأدلة البصرية (XERIV Mastery Courses & Decks)
 // ==========================================
 
 const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const buildDeckSlug = (rawSlug, title) => {
-    const base = String(rawSlug || title || 'xeriv-deck')
+    const base = String(rawSlug || title || 'xeriv-course')
         .trim()
         .toLowerCase()
         .replace(/[^\u0600-\u06FFa-z0-9\s-]/g, '')
@@ -487,27 +489,78 @@ const buildDeckSlug = (rawSlug, title) => {
 
     if (rawSlug && String(rawSlug).trim() && base) return base;
     const suffix = Math.floor(10000 + Math.random() * 90000);
-    return `${base || 'deck'}-${suffix}`;
+    return `${base || 'course'}-${suffix}`;
+};
+
+const mapModuleToSlideDeepDive = (mod, fallbackSubtitle = '') => {
+    if (!mod) return null;
+    const steps = Array.isArray(mod.stepByStepExecution)
+        ? mod.stepByStepExecution.map((st) =>
+              typeof st === 'string'
+                  ? st
+                  : `${st.title ? `${st.title}: ` : ''}${st.instruction || ''}`
+          )
+        : [];
+
+    return {
+        deepExplanation:
+            mod.zeroToHeroConcept?.simpleExplanation || mod.goal || mod.deliverableSummary || '',
+        realWorldScenario:
+            mod.zeroToHeroConcept?.realWorldAnalogy || fallbackSubtitle || '',
+        actionableSteps: steps,
+        blueprintTitle:
+            mod.practicalAsset?.filename || mod.practicalAsset?.title || mod.title || '',
+        blueprintCode: mod.practicalAsset?.content || '',
+        proPitfall: mod.masteryPitfall?.commonMistake
+            ? `${mod.masteryPitfall.commonMistake} — الحل: ${mod.masteryPitfall.proSolution || ''}`
+            : ''
+    };
 };
 
 const formatDeckResponse = (doc) => {
     if (!doc) return null;
     const obj = doc.toObject ? doc.toObject() : doc;
+    const resolvedCourse =
+        obj.course || (obj.blueprint?.version === '2.0-course' ? obj.blueprint : null);
+    const modules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
+
     return {
         ...obj,
         _id: obj._id,
         id: obj._id,
-        title: obj.articleTitle || obj.title || obj.topic || 'دليل بصري',
-        articleTitle: obj.articleTitle || obj.title || obj.topic || 'دليل بصري',
-        excerpt: obj.articleExcerpt || obj.excerpt || obj.caption || '',
-        articleExcerpt: obj.articleExcerpt || obj.excerpt || obj.caption || '',
+        contentType: 'deck',
+        title: obj.articleTitle || obj.title || resolvedCourse?.hero?.title || obj.topic || 'كورس تطبيقي',
+        articleTitle:
+            obj.articleTitle || obj.title || resolvedCourse?.hero?.title || obj.topic || 'كورس تطبيقي',
+        excerpt:
+            obj.articleExcerpt ||
+            obj.excerpt ||
+            resolvedCourse?.hero?.subtitle ||
+            obj.caption ||
+            '',
+        articleExcerpt:
+            obj.articleExcerpt ||
+            obj.excerpt ||
+            resolvedCourse?.hero?.subtitle ||
+            obj.caption ||
+            '',
+        triggerKeyword:
+            obj.triggerKeyword ||
+            resolvedCourse?.hero?.keyword ||
+            resolvedCourse?.keyword ||
+            'XERIV',
+        course: resolvedCourse,
+        courseMode:
+            obj.courseMode || resolvedCourse?.courseMode || obj.archetype || 'build_track',
+        strategyType: obj.strategyType || resolvedCourse?.strategyType || 'custom',
+        targetOutcome: obj.targetOutcome || resolvedCourse?.hero?.targetOutcome || '',
+        modulesCount: obj.modulesCount || modules.length,
         images: Array.isArray(obj.images) ? obj.images : [],
         slides: Array.isArray(obj.slides) ? obj.slides : [],
-        publishedAt: obj.createdAt
+        publishedAt: obj.publishedAt || obj.createdAt
     };
 };
 
-// دالة مساعدة موحدة للبحث عن الدليل البصري وتحديد الموديل المالك له
 const findDeckDocument = async (rawIdOrSlug) => {
     let rawParam = String(rawIdOrSlug || '').trim();
     try {
@@ -568,14 +621,14 @@ const findDeckDocument = async (rawIdOrSlug) => {
     return { doc: null, model: null, rawParam };
 };
 
-// 1. جلب جميع الأدلة البصرية المنشورة
+// 1. جلب جميع الكورسات والأدلة التطبيقية المنشورة
 router.get('/decks', async (req, res) => {
     try {
         let fromDecks = [];
         if (Deck) {
             try {
                 fromDecks = await Deck.find({ status: { $ne: 'draft' } })
-                    .sort({ createdAt: -1 })
+                    .sort({ isFeatured: -1, createdAt: -1 })
                     .limit(50)
                     .lean();
             } catch (_) {
@@ -601,46 +654,179 @@ router.get('/decks', async (req, res) => {
             data: Array.from(mergedMap.values())
         });
     } catch (error) {
-        console.error('❌ خطأ في جلب الأدلة البصرية:', error);
-        res.status(500).json({ success: false, error: 'تعذر جلب الأدلة البصرية.' });
+        console.error('❌ خطأ في جلب الكورسات والأدلة التطبيقية:', error);
+        res.status(500).json({ success: false, error: 'تعذر جلب الكورسات التطبيقية.' });
     }
 });
 
-// 2. استقبال ونشر دليل بصري جديد من جسر AutoFactory
+// 2. جلب الكورسات التطبيقية الخاصة بالمؤلف الحالي (للوحة الأدمن والاستوديو)
+router.get('/decks/my', protect, adminOrSuper, async (req, res) => {
+    try {
+        let fromDecks = [];
+        if (Deck) {
+            try {
+                fromDecks = await Deck.find({ author: req.user.id })
+                    .sort({ updatedAt: -1, createdAt: -1 })
+                    .lean();
+            } catch (_) {
+                fromDecks = [];
+            }
+        }
+
+        const fromArticles = await Article.find({
+            author: req.user.id,
+            contentType: 'deck'
+        })
+            .sort({ updatedAt: -1, createdAt: -1 })
+            .lean();
+
+        const mergedMap = new Map();
+        [...fromDecks, ...fromArticles].forEach((item) => {
+            mergedMap.set(String(item._id), formatDeckResponse(item));
+        });
+
+        res.json({
+            success: true,
+            data: Array.from(mergedMap.values())
+        });
+    } catch (error) {
+        console.error('❌ خطأ في جلب كورساتك التطبيقية:', error);
+        res.status(500).json({ success: false, error: 'تعذر جلب كورساتك التطبيقية.' });
+    }
+});
+
+// 3. استقبال ونشر كورس تطبيقي متكامل (من الاستوديو أو جسر AutoFactory)
 router.post('/decks', async (req, res) => {
     try {
         const {
             title,
             articleTitle,
+            sourceTitle,
             slug,
             excerpt,
             articleExcerpt,
             topic,
+            keyword,
             triggerKeyword,
             caption,
             category,
             tags,
             slides,
             images,
+            course,
+            courseMode,
+            strategyType,
+            blueprint,
+            archetype,
+            isEnriched,
+            enrichedProvider,
             forgeCourseUrl,
             pulseArticleUrl,
             campaignDraft,
             status,
             authorId,
             authorEmail,
+            author,
             authorName: customAuthorName
         } = req.body;
 
-        const resolvedTitle = title || articleTitle || topic;
+        const resolvedCourse =
+            course || (blueprint?.version === '2.0-course' || Array.isArray(blueprint?.modules) ? blueprint : null);
+
+        const resolvedTitle =
+            title ||
+            articleTitle ||
+            resolvedCourse?.hero?.title ||
+            blueprint?.hero?.title ||
+            sourceTitle ||
+            topic;
+
         if (!resolvedTitle) {
-            return res.status(400).json({ success: false, error: 'عنوان الدليل البصري مطلوب.' });
+            return res.status(400).json({ success: false, error: 'عنوان الكورس أو الدليل مطلوب.' });
         }
 
-        if (!Array.isArray(images) || images.length === 0) {
-            return res.status(400).json({ success: false, error: 'بيانات الشرائح (images) ناقصة.' });
+        const safeImages = Array.isArray(images) ? images.filter(Boolean) : [];
+        let safeSlides = Array.isArray(slides) ? slides : [];
+        const courseModules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
+
+        if (courseModules.length > 0) {
+            if (safeSlides.length === 0) {
+                safeSlides = courseModules.map((mod, idx) => ({
+                    slideNumber: mod.sourceSlideNumber || idx + 1,
+                    title: mod.title,
+                    text: mod.goal || mod.deliverableSummary || '',
+                    deepDive: mapModuleToSlideDeepDive(mod, resolvedCourse?.hero?.subtitle || '')
+                }));
+            } else {
+                safeSlides = safeSlides.map((slide, idx) => {
+                    const matchedModule =
+                        courseModules.find((m) => Number(m.sourceSlideNumber) === Number(slide.slideNumber)) ||
+                        courseModules[idx] ||
+                        null;
+
+                    if (matchedModule && !slide.deepDive) {
+                        return {
+                            ...slide,
+                            deepDive: mapModuleToSlideDeepDive(matchedModule, resolvedCourse?.hero?.subtitle || '')
+                        };
+                    }
+                    return slide;
+                });
+            }
+        } else if (safeSlides.length === 0 && blueprint && Array.isArray(blueprint.phases)) {
+            const arsenal = Array.isArray(blueprint.copyPasteArsenal) ? blueprint.copyPasteArsenal : [];
+            safeSlides = blueprint.phases.map((phase, idx) => {
+                const tasks = Array.isArray(phase.tasks) ? phase.tasks : [];
+                const steps = tasks.map((t) => (typeof t === 'string' ? t : t.title || '')).filter(Boolean);
+                const art = arsenal[idx] || null;
+                return {
+                    title: phase.timeframe ? `${phase.timeframe} — ${phase.title}` : (phase.title || `المرحلة ${idx + 1}`),
+                    text: phase.subtitle || phase.summary || phase.description || '',
+                    deepDive: {
+                        deepExplanation: phase.description || phase.summary || phase.title || '',
+                        realWorldScenario: blueprint.hero?.subtitle || '',
+                        actionableSteps: steps,
+                        blueprintTitle: art?.title || '',
+                        blueprintCode: art?.code || art?.prompt || art?.template || art?.content || '',
+                        proPitfall: phase.pitfall || ''
+                    }
+                };
+            });
+        }
+
+        if (safeImages.length === 0 && safeSlides.length === 0 && !resolvedCourse && !blueprint) {
+            return res.status(400).json({
+                success: false,
+                error: 'بيانات الكورس ناقصة: يجب توفير وحدات الكورس (course) أو الشرائح (slides).'
+            });
         }
 
         const resolvedSlug = buildDeckSlug(slug, resolvedTitle);
+        const resolvedKeyword =
+            triggerKeyword ||
+            keyword ||
+            resolvedCourse?.hero?.keyword ||
+            resolvedCourse?.keyword ||
+            blueprint?.hero?.keyword ||
+            'XERIV';
+
+        const resolvedCourseMode =
+            courseMode ||
+            resolvedCourse?.courseMode ||
+            archetype ||
+            blueprint?.archetype ||
+            'build_track';
+
+        const resolvedStrategyType =
+            strategyType || resolvedCourse?.strategyType || 'custom';
+
+        const resolvedTargetOutcome =
+            resolvedCourse?.hero?.targetOutcome || '';
+
+        const incomingAuthorName =
+            customAuthorName ||
+            (typeof author === 'string' ? author : author?.name) ||
+            'غربي محمد الشريف';
 
         let callerUser = null;
         let actorRole = 'automation';
@@ -650,7 +836,7 @@ router.post('/decks', async (req, res) => {
             try {
                 const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
                 if (decoded.role !== 'admin' && decoded.role !== 'superadmin') {
-                    return res.status(403).json({ success: false, error: 'غير مصرح لك بنشر الأدلة البصرية.' });
+                    return res.status(403).json({ success: false, error: 'غير مصرح لك بنشر الكورسات.' });
                 }
                 callerUser = await User.findById(decoded.id);
                 actorRole = decoded.role;
@@ -659,8 +845,8 @@ router.post('/decks', async (req, res) => {
             }
         }
 
-        let resolved = { author: null, authorName: customAuthorName || 'XERIV AutoFactory' };
-        let assignedBy = 'XERIV AutoFactory';
+        let resolved = { author: null, authorName: incomingAuthorName };
+        let assignedBy = incomingAuthorName;
 
         if (callerUser) {
             assignedBy = getUserDisplayName(callerUser);
@@ -668,7 +854,7 @@ router.post('/decks', async (req, res) => {
                 resolved = await resolveAuthorAttribution({
                     authorId,
                     authorEmail,
-                    fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
+                    fallbackAuthorName: incomingAuthorName
                 });
             } else {
                 resolved = { author: callerUser._id, authorName: assignedBy };
@@ -677,7 +863,7 @@ router.post('/decks', async (req, res) => {
             resolved = await resolveAuthorAttribution({
                 authorId,
                 authorEmail,
-                fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
+                fallbackAuthorName: incomingAuthorName
             });
         }
 
@@ -685,22 +871,57 @@ router.post('/decks', async (req, res) => {
             ? tags
             : String(tags || '').split(',').map((t) => t.trim()).filter(Boolean);
 
+        const slidesAlreadyEnriched =
+            Boolean(isEnriched) ||
+            courseModules.length > 0 ||
+            (safeSlides.length > 0 &&
+                safeSlides.every(
+                    (s) =>
+                        s?.deepDive &&
+                        typeof s.deepDive.deepExplanation === 'string' &&
+                        s.deepDive.deepExplanation.length > 5
+                ));
+
+        const resolvedExcerpt =
+            excerpt ||
+            articleExcerpt ||
+            resolvedCourse?.hero?.subtitle ||
+            blueprint?.hero?.subtitle ||
+            caption ||
+            topic ||
+            'كورس تطبيقي متدرج من الصفر حتى الاحتراف على منصة XERIV';
+
         const payload = {
             title: resolvedTitle,
             articleTitle: resolvedTitle,
             slug: resolvedSlug,
-            excerpt: excerpt || articleExcerpt || caption || topic || 'مخطط تنفيذي بصري من XERIV Decks',
-            articleExcerpt: excerpt || articleExcerpt || caption || topic || 'مخطط تنفيذي بصري من XERIV Decks',
-            category: category || 'أدلة التنفيذ البصرية',
+            excerpt: resolvedExcerpt,
+            articleExcerpt: resolvedExcerpt,
+            category: category || 'كورسات وأدلة XERIV التطبيقية',
             tags: cleanTags,
             status: status === 'draft' ? 'draft' : 'published',
             contentType: 'deck',
             studioType: 'visual_deck',
-            topic: topic || resolvedTitle,
-            triggerKeyword: triggerKeyword || 'XERIV',
+            topic: topic || sourceTitle || resolvedKeyword || resolvedTitle,
+            triggerKeyword: resolvedKeyword,
             caption: caption || '',
-            slides: Array.isArray(slides) ? slides : [],
-            images,
+            slides: safeSlides,
+            images: safeImages,
+
+            course: resolvedCourse,
+            courseMode: resolvedCourseMode,
+            strategyType: resolvedStrategyType,
+            targetOutcome: resolvedTargetOutcome,
+            modulesCount: courseModules.length,
+
+            blueprint: blueprint || resolvedCourse || null,
+            archetype: resolvedCourseMode,
+
+            isEnriched: slidesAlreadyEnriched,
+            enrichedProvider: slidesAlreadyEnriched
+                ? enrichedProvider || (courseModules.length > 0 ? 'xeriv-course-compiler-v2' : 'autofactory-blueprint')
+                : '',
+            enrichedAt: slidesAlreadyEnriched ? new Date() : null,
             forgeCourseUrl: forgeCourseUrl || null,
             pulseArticleUrl: pulseArticleUrl || null,
             campaignDraft: campaignDraft || null,
@@ -722,19 +943,21 @@ router.post('/decks', async (req, res) => {
             deckDoc = await Article.create(payload);
         }
 
-try {
-    await AuditLog.create({
-        actorName: assignedBy,
-        actorRole,
-        action: `نشر دليل بصري مسند إلى (${resolved.authorName})`,
-        target: resolvedTitle
-    });
-} catch (auditErr) {
-    console.warn('⚠️ تعذر تسجيل AuditLog:', auditErr.message);
-}
+        try {
+            await AuditLog.create({
+                actorName: assignedBy,
+                actorRole,
+                action: `نشر كورس تطبيقي (${resolvedCourseMode}) مسند إلى (${resolved.authorName})`,
+                target: resolvedTitle
+            });
+        } catch (auditErr) {
+            console.warn('⚠️ تعذر تسجيل AuditLog:', auditErr.message);
+        }
 
         const formattedDeck = formatDeckResponse(deckDoc);
-        console.log(`🎴 تم حفظ [deck] بنجاح في MongoDB: "${resolvedTitle}" | ID: ${deckDoc._id}`);
+        console.log(
+            `🎓 تم حفظ [XERIV Course] بنجاح في MongoDB: "${resolvedTitle}" | الوحدات: ${courseModules.length} | ID: ${deckDoc._id}`
+        );
 
         res.status(201).json({
             success: true,
@@ -743,35 +966,234 @@ try {
             slug: resolvedSlug,
             deck: formattedDeck,
             data: formattedDeck,
+            deckUrl: `http://localhost:5173/decks/${deckDoc._id}`,
             publicUrl: `http://localhost:5173/decks/${deckDoc._id}`
         });
     } catch (error) {
-        console.error('❌ خطأ في حفظ الدليل البصري:', error);
-        res.status(500).json({ success: false, error: error.message || 'تعذر حفظ الدليل البصري.' });
+        console.error('❌ خطأ في حفظ الكورس التطبيقي:', error);
+        res.status(500).json({ success: false, error: error.message || 'تعذر حفظ الكورس التطبيقي.' });
     }
 });
 
-// 3. جلب دليل بصري واحد
+// 4. جلب كورس أو دليل بصري واحد (يجب أن يأتي بعد /decks/my)
 router.get('/decks/:id', async (req, res) => {
     try {
         const { doc, rawParam } = await findDeckDocument(req.params.id);
 
         if (!doc) {
-            console.warn(`⚠️ [404 Deck Not Found] Param: "${rawParam}"`);
+            console.warn(`⚠️ [404 Course/Deck Not Found] Param: "${rawParam}"`);
             return res.status(404).json({
                 success: false,
-                error: `الدليل البصري غير موجود: ${rawParam}`
+                error: `الكورس أو الدليل غير موجود: ${rawParam}`
             });
         }
 
         res.json({ success: true, data: formatDeckResponse(doc) });
     } catch (error) {
-        console.error('❌ خطأ في جلب تفاصيل الدليل البصري:', error);
-        res.status(500).json({ success: false, error: 'تعذر جلب الدليل البصري.' });
+        console.error('❌ خطأ في جلب تفاصيل الكورس:', error);
+        res.status(500).json({ success: false, error: 'تعذر جلب تفاصيل الكورس.' });
     }
 });
 
-// 2. منع تكرار التعميق التوليدي لنفس الدليل في نفس اللحظة (In-Flight Lock)
+// 5. تعديل كورس تطبيقي أو دليل بصري بالكامل (من الاستوديو أو لوحة السوبر أدمن)
+router.put('/decks/:id', protect, adminOrSuper, async (req, res) => {
+    try {
+        const { doc, model, rawParam } = await findDeckDocument(req.params.id);
+        if (!doc || !model) {
+            return res.status(404).json({ success: false, error: `الكورس أو الدليل غير موجود: ${rawParam}` });
+        }
+
+        const isOwner = doc.author && String(doc.author) === String(req.user.id);
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل كورس لا يخصك.' });
+        }
+
+        const {
+            title,
+            articleTitle,
+            excerpt,
+            articleExcerpt,
+            category,
+            tags,
+            status,
+            topic,
+            keyword,
+            triggerKeyword,
+            caption,
+            slides,
+            images,
+            course,
+            courseMode,
+            strategyType,
+            targetOutcome,
+            blueprint,
+            authorId,
+            authorEmail,
+            authorName: customAuthorName
+        } = req.body;
+
+        const resolvedCourse =
+            course !== undefined
+                ? course
+                : blueprint !== undefined && (blueprint?.version === '2.0-course' || Array.isArray(blueprint?.modules))
+                ? blueprint
+                : doc.course || (doc.blueprint?.version === '2.0-course' ? doc.blueprint : null);
+
+        const courseModules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
+
+        const resolvedTitle =
+            title ||
+            articleTitle ||
+            resolvedCourse?.hero?.title ||
+            doc.articleTitle ||
+            doc.title;
+
+        const resolvedExcerpt =
+            excerpt !== undefined
+                ? excerpt
+                : articleExcerpt !== undefined
+                ? articleExcerpt
+                : resolvedCourse?.hero?.subtitle || doc.articleExcerpt || doc.excerpt || '';
+
+        const resolvedKeyword =
+            triggerKeyword ||
+            keyword ||
+            resolvedCourse?.hero?.keyword ||
+            doc.triggerKeyword ||
+            'XERIV';
+
+        const resolvedCourseMode =
+            courseMode || resolvedCourse?.courseMode || doc.courseMode || 'build_track';
+
+        const resolvedStrategyType =
+            strategyType || resolvedCourse?.strategyType || doc.strategyType || 'custom';
+
+        const resolvedTargetOutcome =
+            targetOutcome !== undefined
+                ? targetOutcome
+                : resolvedCourse?.hero?.targetOutcome || doc.targetOutcome || '';
+
+        let safeSlides = Array.isArray(slides) ? slides : Array.isArray(doc.slides) ? doc.slides : [];
+        if (courseModules.length > 0) {
+            if (Array.isArray(slides) && slides.length > 0) {
+                safeSlides = slides.map((slide, idx) => {
+                    const matchedModule =
+                        courseModules.find((m) => Number(m.sourceSlideNumber) === Number(slide.slideNumber)) ||
+                        courseModules[idx] ||
+                        null;
+                    if (matchedModule) {
+                        return {
+                            ...slide,
+                            title: slide.title || matchedModule.title,
+                            text: slide.text || matchedModule.goal || matchedModule.deliverableSummary || '',
+                            deepDive: slide.deepDive || mapModuleToSlideDeepDive(matchedModule, resolvedExcerpt)
+                        };
+                    }
+                    return slide;
+                });
+            } else {
+                safeSlides = courseModules.map((mod, idx) => ({
+                    slideNumber: mod.sourceSlideNumber || idx + 1,
+                    title: mod.title,
+                    text: mod.goal || mod.deliverableSummary || '',
+                    deepDive: mapModuleToSlideDeepDive(mod, resolvedExcerpt)
+                }));
+            }
+        }
+
+        const cleanTags =
+            tags !== undefined
+                ? Array.isArray(tags)
+                    ? tags
+                    : String(tags || '').split(',').map((t) => t.trim()).filter(Boolean)
+                : doc.tags || [];
+
+        const updatePayload = {
+            title: resolvedTitle,
+            articleTitle: resolvedTitle,
+            excerpt: resolvedExcerpt,
+            articleExcerpt: resolvedExcerpt,
+            category: category || doc.category || 'كورسات وأدلة XERIV التطبيقية',
+            tags: cleanTags,
+            status: status || doc.status || 'published',
+            topic: topic || resolvedTitle,
+            triggerKeyword: resolvedKeyword,
+            caption: caption !== undefined ? caption : doc.caption || '',
+            slides: safeSlides,
+            images: Array.isArray(images) ? images.filter(Boolean) : doc.images || [],
+            course: resolvedCourse,
+            courseMode: resolvedCourseMode,
+            strategyType: resolvedStrategyType,
+            targetOutcome: resolvedTargetOutcome,
+            modulesCount: courseModules.length,
+            blueprint: blueprint !== undefined ? blueprint : resolvedCourse,
+            archetype: resolvedCourseMode,
+            isEnriched: courseModules.length > 0 ? true : doc.isEnriched,
+            updatedAt: new Date()
+        };
+
+        if (req.user.role === 'superadmin' && (authorId !== undefined || authorEmail !== undefined)) {
+            const resolvedAuth = await resolveAuthorAttribution({
+                authorId,
+                authorEmail,
+                fallbackAuthorName: customAuthorName || doc.authorName || 'XERIV AutoFactory'
+            });
+            updatePayload.author = resolvedAuth.author;
+            updatePayload.authorId = authorId || 'autofactory';
+            updatePayload.authorName = resolvedAuth.authorName;
+        }
+
+        const updatedDoc = await model
+            .findByIdAndUpdate(doc._id, { $set: updatePayload }, { new: true, strict: false })
+            .lean();
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: getUserDisplayName(actor) || 'Admin',
+            actorRole: req.user.role,
+            action: `تعديل كورس تطبيقي (المؤلف: ${updatePayload.authorName || doc.authorName})`,
+            target: resolvedTitle
+        });
+
+        res.json({ success: true, data: formatDeckResponse(updatedDoc) });
+    } catch (error) {
+        console.error('❌ خطأ في تحديث الكورس التطبيقي:', error);
+        res.status(500).json({ success: false, error: error.message || 'تعذر تحديث الكورس التطبيقي.' });
+    }
+});
+
+// 6. حذف كورس تطبيقي أو دليل بصري
+router.delete('/decks/:id', protect, adminOrSuper, async (req, res) => {
+    try {
+        const { doc, model, rawParam } = await findDeckDocument(req.params.id);
+        if (!doc || !model) {
+            return res.status(404).json({ success: false, error: `الكورس أو الدليل غير موجود: ${rawParam}` });
+        }
+
+        const isOwner = doc.author && String(doc.author) === String(req.user.id);
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف كورس لم تقم بنشره.' });
+        }
+
+        const targetTitle = doc.articleTitle || doc.title || 'كورس تطبيقي';
+        await model.findByIdAndDelete(doc._id);
+
+        const actor = await User.findById(req.user.id);
+        await AuditLog.create({
+            actorName: getUserDisplayName(actor) || 'Admin',
+            actorRole: req.user.role,
+            action: 'حذف كورس تطبيقي',
+            target: targetTitle
+        });
+
+        res.json({ success: true });
+    } catch (error) {
+        console.error('❌ خطأ في حذف الكورس التطبيقي:', error);
+        res.status(500).json({ success: false, error: 'تعذر حذف الكورس التطبيقي.' });
+    }
+});
+
+// 7. تعميق الشرائح القديمة أو إعادة التوليد بالذكاء الاصطناعي
 const activeEnrichments = new Map();
 
 router.post('/decks/:id/enrich', async (req, res) => {
@@ -780,12 +1202,16 @@ router.post('/decks/:id/enrich', async (req, res) => {
         const { doc, model, rawParam } = await findDeckDocument(req.params.id);
 
         if (!doc || !model) {
-            return res.status(404).json({ success: false, error: `الدليل البصري غير موجود: ${rawParam}` });
+            return res.status(404).json({ success: false, error: `الدليل غير موجود: ${rawParam}` });
+        }
+
+        if (doc.course && Array.isArray(doc.course.modules) && doc.course.modules.length > 0 && !force) {
+            return res.json({ success: true, cached: true, data: formatDeckResponse(doc) });
         }
 
         const existingSlides = Array.isArray(doc.slides) ? doc.slides : [];
         if (existingSlides.length === 0) {
-            return res.status(400).json({ success: false, error: 'لا توجد نصوص شرائح (slides) لتعميقها في هذا الدليل.' });
+            return res.status(400).json({ success: false, error: 'لا توجد نصوص شرائح (slides) لتعميقها.' });
         }
 
         const alreadyEnriched = existingSlides.every(

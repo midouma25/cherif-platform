@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const User = require('../models/User');
 const Article = require('../models/Article');
+const Deck = require('../models/Deck');
 const { protect, adminOnly } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -14,13 +15,16 @@ router.get('/stats', async (req, res) => {
     try {
         const totalUsers = await User.countDocuments();
         const totalAdmins = await User.countDocuments({ role: 'admin' });
-        const totalArticles = await Article.countDocuments();
+        const totalArticles = await Article.countDocuments({ contentType: { $ne: 'deck' } });
+        const deckModelCount = Deck ? await Deck.countDocuments().catch(() => 0) : 0;
+        const articleDeckCount = await Article.countDocuments({ contentType: 'deck' });
+        const totalDecks = deckModelCount + articleDeckCount;
         const usersWithLicenses = await User.find({ 'licenses.0': { $exists: true } });
         const totalLicenses = usersWithLicenses.reduce((acc, u) => acc + u.licenses.length, 0);
 
         res.json({
             success: true,
-            stats: { totalUsers, totalAdmins, totalArticles, totalLicenses }
+            stats: { totalUsers, totalAdmins, totalArticles, totalDecks, totalLicenses }
         });
     } catch (error) {
         res.status(500).json({ success: false, error: 'تعذر جلب الإحصائيات.' });
@@ -72,7 +76,7 @@ router.post('/users/:id/licenses', async (req, res) => {
         if (!user) return res.status(404).json({ success: false, error: 'العميل غير موجود.' });
 
         user.licenses.push({ systemName, licenseKey, status: 'active' });
-        user.exp += 500; // مكافأة خبرة عند تفعيل نظام
+        user.exp += 500;
         await user.save();
 
         const userSafe = await User.findById(user._id).select('-password');
@@ -82,13 +86,27 @@ router.post('/users/:id/licenses', async (req, res) => {
     }
 });
 
-// 5. حذف مقال من Pulse
+// 5. حذف مقال أو كراش كورس من Pulse / Forge
 router.delete('/articles/:id', async (req, res) => {
     try {
         await Article.findByIdAndDelete(req.params.id);
         res.json({ success: true });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر حذف المقال.' });
+        res.status(500).json({ success: false, error: 'تعذر حذف المحتوى.' });
+    }
+});
+
+// 6. حذف كورس تطبيقي أو دليل بصري (Decks)
+router.delete('/decks/:id', async (req, res) => {
+    try {
+        if (Deck) {
+            const deletedDeck = await Deck.findByIdAndDelete(req.params.id);
+            if (deletedDeck) return res.json({ success: true });
+        }
+        await Article.findOneAndDelete({ _id: req.params.id, contentType: 'deck' });
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ success: false, error: 'تعذر حذف الكورس التطبيقي.' });
     }
 });
 

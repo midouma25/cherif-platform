@@ -1,268 +1,922 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import {
-  ShieldAlert, Users, FileText, KeyRound, BarChart3,
-  LogOut, Hexagon, Trash2, UserCheck, PlusCircle, ExternalLink, Loader2
+    LayoutDashboard,
+    BookOpen,
+    Compass,
+    Layers,
+    Cpu,
+    Users,
+    Plus,
+    Edit3,
+    Trash2,
+    ExternalLink,
+    RefreshCw,
+    Key,
+    CheckCircle2,
+    AlertCircle,
+    Shield
 } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
 
-const AdminDashboard = () => {
-  const { user, logout, authAxios } = useAuth();
-  const navigate = useNavigate();
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
-  const [activeTab, setActiveTab] = useState('users');
-  const [stats, setStats] = useState({ totalUsers: 0, totalAdmins: 0, totalArticles: 0, totalLicenses: 0 });
-  const [usersList, setUsersList] = useState([]);
-  const [articlesList, setArticlesList] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedSystem, setSelectedSystem] = useState('XERIV ERP & POS System');
+const isCrashCourseItem = (item) =>
+    item?.contentType === 'crash_course' ||
+    item?.studioType === 'business_saas' ||
+    item?.studioType === 'roadmap_steps' ||
+    Boolean(item?.courseBlueprint);
 
-  const fetchAdminData = async () => {
-    setLoading(true);
-    try {
-      const [statsRes, usersRes, articlesRes] = await Promise.all([
-        authAxios.get('/admin/stats'),
-        authAxios.get('/admin/users'),
-        authAxios.get('/articles/latest')
-      ]);
-      if (statsRes.data.success) setStats(statsRes.data.stats);
-      if (usersRes.data.success) setUsersList(usersRes.data.users);
-      if (articlesRes.data.success) setArticlesList(articlesRes.data.data);
-    } catch (err) {
-      console.error('Admin Fetch Error:', err);
-    } finally {
-      setLoading(false);
+export default function AdminDashboard() {
+    const navigate = useNavigate();
+
+    const [currentUser, setCurrentUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [activeTab, setActiveTab] = useState('forge'); // 'forge' | 'decks' | 'articles' | 'systems' | 'users'
+    const [toast, setToast] = useState({ type: '', text: '' });
+    const [busyId, setBusyId] = useState('');
+
+    const [stats, setStats] = useState({
+        totalUsers: 0,
+        totalAdmins: 0,
+        totalArticles: 0,
+        totalDecks: 0,
+        totalLicenses: 0
+    });
+    const [myArticles, setMyArticles] = useState([]);
+    const [myDecks, setMyDecks] = useState([]);
+    const [mySystems, setMySystems] = useState([]);
+    const [users, setUsers] = useState([]);
+
+    // نموذج النظام البرمجي
+    const [showSystemModal, setShowSystemModal] = useState(false);
+    const [editingSystemId, setEditingSystemId] = useState('');
+    const [systemForm, setSystemForm] = useState({
+        title: '',
+        category: 'أنظمة ERP وإدارة المؤسسات',
+        desc: '',
+        results: '',
+        tech: 'Node.js, React, MongoDB',
+        iconType: 'erp'
+    });
+
+    // نموذج إصدار ترخيص لعميل
+    const [licenseTargetUser, setLicenseTargetUser] = useState(null);
+    const [licenseSystemName, setLicenseSystemName] = useState('');
+
+    const getToken = () =>
+        localStorage.getItem('token') || localStorage.getItem('xeriv_token') || '';
+
+    const getHeaders = () => ({
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getToken()}`
+    });
+
+    const showFeedback = (type, text) => {
+        setToast({ type, text });
+        setTimeout(() => setToast({ type: '', text: '' }), 4000);
+    };
+
+    const loadDashboardData = async () => {
+        const token = getToken();
+        if (!token) {
+            navigate('/login');
+            return;
+        }
+
+        try {
+            const meRes = await fetch(`${API_URL}/auth/me`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const meData = await meRes.json();
+            if (!meData.success || !['admin', 'superadmin'].includes(meData.user?.role)) {
+                navigate('/');
+                return;
+            }
+            setCurrentUser(meData.user);
+
+            const [statsRes, artRes, decksRes, sysRes, usersRes] = await Promise.all([
+                fetch(`${API_URL}/admin/stats`, { headers: { Authorization: `Bearer ${token}` } }),
+                fetch(`${API_URL}/content/articles/my`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                }),
+                fetch(`${API_URL}/content/decks/my`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                }),
+                fetch(`${API_URL}/content/systems/my`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                }),
+                fetch(`${API_URL}/admin/users`, { headers: { Authorization: `Bearer ${token}` } })
+            ]);
+
+            const [statsData, artData, decksData, sysData, usersData] = await Promise.all([
+                statsRes.json(),
+                artRes.json(),
+                decksRes.json(),
+                sysRes.json(),
+                usersRes.json()
+            ]);
+
+            if (statsData.success) setStats(statsData.stats || {});
+            if (artData.success) setMyArticles(Array.isArray(artData.data) ? artData.data : []);
+            if (decksData.success) setMyDecks(Array.isArray(decksData.data) ? decksData.data : []);
+            if (sysData.success) setMySystems(Array.isArray(sysData.data) ? sysData.data : []);
+            if (usersData.success) setUsers(Array.isArray(usersData.users) ? usersData.users : []);
+        } catch (err) {
+            showFeedback('error', 'تعذر تحميل بيانات لوحة التحكم.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        loadDashboardData();
+    }, []);
+
+    const myForgeCourses = useMemo(
+        () => myArticles.filter((a) => isCrashCourseItem(a)),
+        [myArticles]
+    );
+    const myPulseArticles = useMemo(
+        () => myArticles.filter((a) => !isCrashCourseItem(a)),
+        [myArticles]
+    );
+
+    const handleDeleteArticle = async (id, title) => {
+        if (!window.confirm(`حذف "${title}" نهائياً؟`)) return;
+        setBusyId(id);
+        try {
+            const res = await fetch(`${API_URL}/content/articles/${id}`, {
+                method: 'DELETE',
+                headers: getHeaders()
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            showFeedback('success', 'تم الحذف بنجاح.');
+            await loadDashboardData();
+        } catch (err) {
+            showFeedback('error', err.message || 'تعذر الحذف.');
+        } finally {
+            setBusyId('');
+        }
+    };
+
+    const handleDeleteDeck = async (id, title) => {
+        if (!window.confirm(`حذف الكورس التطبيقي "${title}" نهائياً؟`)) return;
+        setBusyId(id);
+        try {
+            const res = await fetch(`${API_URL}/content/decks/${id}`, {
+                method: 'DELETE',
+                headers: getHeaders()
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            showFeedback('success', 'تم حذف الكورس التطبيقي بنجاح.');
+            await loadDashboardData();
+        } catch (err) {
+            showFeedback('error', err.message || 'تعذر حذف الكورس.');
+        } finally {
+            setBusyId('');
+        }
+    };
+
+    const handleEnrichDeck = async (deckId) => {
+        setBusyId(deckId);
+        try {
+            const res = await fetch(`${API_URL}/content/decks/${deckId}/enrich`, {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify({ force: true })
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            showFeedback('success', 'تم تحديث وتعميق شروحات الكورس بالذكاء الاصطناعي.');
+            await loadDashboardData();
+        } catch (err) {
+            showFeedback('error', err.message || 'فشل الإثراء بالذكاء الاصطناعي.');
+        } finally {
+            setBusyId('');
+        }
+    };
+
+    const handleSaveSystem = async (e) => {
+        e.preventDefault();
+        try {
+            const endpoint = editingSystemId
+                ? `${API_URL}/content/systems/${editingSystemId}`
+                : `${API_URL}/content/systems`;
+            const method = editingSystemId ? 'PUT' : 'POST';
+
+            const res = await fetch(endpoint, {
+                method,
+                headers: getHeaders(),
+                body: JSON.stringify(systemForm)
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            setShowSystemModal(false);
+            showFeedback(
+                'success',
+                editingSystemId ? 'تم تحديث النظام البرمجي.' : 'تم نشر النظام البرمجي.'
+            );
+            await loadDashboardData();
+        } catch (err) {
+            showFeedback('error', err.message || 'فشل حفظ النظام.');
+        }
+    };
+
+    const handleDeleteSystem = async (id, title) => {
+        if (!window.confirm(`حذف النظام "${title}"؟`)) return;
+        try {
+            const res = await fetch(`${API_URL}/content/systems/${id}`, {
+                method: 'DELETE',
+                headers: getHeaders()
+            });
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            showFeedback('success', 'تم حذف النظام.');
+            await loadDashboardData();
+        } catch (err) {
+            showFeedback('error', err.message || 'فشل الحذف.');
+        }
+    };
+
+    const handleIssueClientLicense = async (e) => {
+        e.preventDefault();
+        if (!licenseTargetUser || !licenseSystemName.trim()) return;
+        try {
+            const res = await fetch(
+                `${API_URL}/admin/users/${licenseTargetUser._id}/licenses`,
+                {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ systemName: licenseSystemName.trim() })
+                }
+            );
+            const data = await res.json();
+            if (!data.success) throw new Error(data.error);
+            showFeedback('success', `تم إصدار ترخيص العميل: ${data.licenseKey}`);
+            setLicenseTargetUser(null);
+            setLicenseSystemName('');
+            await loadDashboardData();
+        } catch (err) {
+            showFeedback('error', err.message || 'تعذر إصدار الترخيص.');
+        }
+    };
+
+    if (loading) {
+        return (
+            <div
+                dir="rtl"
+                className="min-h-screen bg-[#060913] text-slate-200 flex items-center justify-center"
+            >
+                <div className="w-12 h-12 border-4 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin" />
+            </div>
+        );
     }
-  };
 
-  useEffect(() => {
-    fetchAdminData();
-  }, []);
+    return (
+        <div dir="rtl" className="min-h-screen bg-[#060913] text-slate-100 pb-24">
+            {/* الرأس */}
+            <header className="bg-[#080D1B] border-b border-slate-800/90 pt-8 pb-6 px-4 sm:px-8">
+                <div className="max-w-7xl mx-auto space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5">
+                            <div className="p-3 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
+                                <LayoutDashboard className="w-7 h-7" />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-black">
+                                        ENGINEER & ADMIN WORKSPACE
+                                    </span>
+                                    {currentUser?.role === 'superadmin' && (
+                                        <Link
+                                            to="/super-admin"
+                                            className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1"
+                                        >
+                                            <Shield className="w-3 h-3" />
+                                            <span>القيادة السيادية</span>
+                                        </Link>
+                                    )}
+                                </div>
+                                <h1 className="text-2xl font-black text-white mt-1">
+                                    لوحة إدارة الإنتاج الهندسي — {currentUser?.fullName}
+                                </h1>
+                            </div>
+                        </div>
 
-  const handleRoleToggle = async (targetUser) => {
-    const newRole = targetUser.role === 'admin' ? 'client' : 'admin';
-    if (!window.confirm(`هل تريد تغيير صلاحية ${targetUser.fullName} إلى ${newRole}؟`)) return;
-    try {
-      await authAxios.patch(`/admin/users/${targetUser._id}/role`, { role: newRole });
-      fetchAdminData();
-    } catch (err) {
-      alert('فشل تحديث الصلاحية');
-    }
-  };
-
-  const handleGrantLicense = async (userId) => {
-    try {
-      const res = await authAxios.post(`/admin/users/${userId}/licenses`, { systemName: selectedSystem });
-      if (res.data.success) {
-        alert(`✅ تم إصدار الترخيص بنجاح: ${res.data.licenseKey}`);
-        fetchAdminData();
-      }
-    } catch (err) {
-      alert('فشل إصدار الترخيص');
-    }
-  };
-
-  const handleDeleteArticle = async (articleId) => {
-    if (!window.confirm('هل أنت متأكد من حذف هذا المقال نهائياً من XERIV Pulse؟')) return;
-    try {
-      await authAxios.delete(`/admin/articles/${articleId}`);
-      fetchAdminData();
-    } catch (err) {
-      alert('فشل حذف المقال');
-    }
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/');
-  };
-
-  return (
-    <div className="fixed inset-0 bg-[#030712] text-slate-300 flex overflow-hidden z-[100]" dir="rtl">
-      {/* الشريط الجانبي للأدمن */}
-      <aside className="w-72 bg-[#090d16] border-l border-rose-500/20 flex flex-col shrink-0">
-        <div className="h-20 flex items-center justify-between px-6 border-b border-slate-800/80">
-          <Link to="/" className="flex items-center gap-2.5">
-            <Hexagon size={24} className="text-rose-500" strokeWidth={1.5} />
-            <span className="text-xl font-black text-white tracking-[0.2em] font-mono">XERIV</span>
-          </Link>
-          <span className="text-[10px] font-black bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2.5 py-1 rounded uppercase">
-            Root Admin
-          </span>
-        </div>
-
-        <div className="p-6 border-b border-slate-800/60 bg-rose-950/10">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-rose-600 flex items-center justify-center text-white font-black">
-              <ShieldAlert size={22} />
-            </div>
-            <div className="overflow-hidden">
-              <h3 className="font-bold text-white text-sm truncate">{user?.fullName}</h3>
-              <p className="text-[11px] text-rose-400 font-mono truncate">Sovereign Control</p>
-            </div>
-          </div>
-        </div>
-
-        <nav className="flex-1 py-6 px-4 space-y-2">
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'users' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
-            }`}
-          >
-            <Users size={18} /> إدارة المستخدمين والتراخيص
-          </button>
-
-          <button
-            onClick={() => setActiveTab('articles')}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-              activeTab === 'articles' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' : 'text-slate-400 hover:bg-slate-900 hover:text-white'
-            }`}
-          >
-            <FileText size={18} /> إدارة مقالات Pulse ({articlesList.length})
-          </button>
-
-          <Link
-            to="/dashboard"
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-cyan-400 hover:bg-cyan-500/10 transition-all"
-          >
-            <BarChart3 size={18} /> معاينة واجهة العميل
-          </Link>
-        </nav>
-
-        <div className="p-4 border-t border-slate-800/80">
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-rose-400 hover:bg-rose-500/10 transition-colors"
-          >
-            <LogOut size={18} /> تسجيل الخروج
-          </button>
-        </div>
-      </aside>
-
-      {/* المحتوى الرئيسي للأدمن */}
-      <main className="flex-1 overflow-y-auto p-8 custom-scrollbar">
-        <div className="max-w-6xl mx-auto space-y-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6">
-            <div>
-              <h1 className="heading-xeriv text-3xl font-black text-white">غرفة القيادة المركزية (Admin)</h1>
-              <p className="text-sm text-slate-400 mt-1">تحكم كامل في الحسابات، تراخيص الأنظمة، ومخرجات AutoFactory.</p>
-            </div>
-
-            <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 p-2 rounded-xl">
-              <span className="text-xs font-bold text-slate-400 px-2">النظام الافتراضي للمنح:</span>
-              <select
-                value={selectedSystem}
-                onChange={(e) => setSelectedSystem(e.target.value)}
-                className="bg-[#030712] border border-slate-700 text-xs text-cyan-400 font-bold rounded-lg px-3 py-2 outline-none"
-              >
-                <option value="XERIV ERP & POS System">XERIV ERP & POS System</option>
-                <option value="Phoenix Algorithmic Bot">Phoenix Algorithmic Bot</option>
-                <option value="Vision & DSP Engines">Vision & DSP Engines</option>
-              </select>
-            </div>
-          </div>
-
-          {/* بطاقات KPI */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
-              <p className="text-xs text-slate-400 font-bold">إجمالي الحسابات</p>
-              <p className="text-3xl font-black text-white font-mono mt-2">{stats.totalUsers}</p>
-            </div>
-            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
-              <p className="text-xs text-slate-400 font-bold">المشرفون (Admins)</p>
-              <p className="text-3xl font-black text-rose-400 font-mono mt-2">{stats.totalAdmins}</p>
-            </div>
-            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
-              <p className="text-xs text-slate-400 font-bold">التراخيص المُصدرة</p>
-              <p className="text-3xl font-black text-cyan-400 font-mono mt-2">{stats.totalLicenses}</p>
-            </div>
-            <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl">
-              <p className="text-xs text-slate-400 font-bold">مقالات Pulse</p>
-              <p className="text-3xl font-black text-indigo-400 font-mono mt-2">{stats.totalArticles}</p>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="flex justify-center py-20 text-rose-400"><Loader2 size={40} className="animate-spin" /></div>
-          ) : activeTab === 'users' ? (
-            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl overflow-hidden">
-              <div className="p-6 border-b border-slate-800 flex items-center justify-between">
-                <h2 className="heading-xeriv text-lg font-black text-white flex items-center gap-2">
-                  <Users size={20} className="text-rose-400" /> قاعدة بيانات العملاء والمشرفين
-                </h2>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-right text-sm">
-                  <thead className="bg-slate-900/80 text-xs text-slate-400 uppercase">
-                    <tr>
-                      <th className="py-4 px-6">الاسم</th>
-                      <th className="py-4 px-6">البريد الإلكتروني</th>
-                      <th className="py-4 px-6">الصلاحية</th>
-                      <th className="py-4 px-6">التراخيص</th>
-                      <th className="py-4 px-6">الإجراءات</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60">
-                    {usersList.map((u) => (
-                      <tr key={u._id} className="hover:bg-slate-900/40">
-                        <td className="py-4 px-6 font-bold text-white">{u.fullName}</td>
-                        <td className="py-4 px-6 font-mono text-xs text-slate-400">{u.email}</td>
-                        <td className="py-4 px-6">
-                          <span className={`text-[11px] font-black px-2.5 py-1 rounded-full ${
-                            u.role === 'admin' ? 'bg-rose-500/20 text-rose-300' : 'bg-cyan-500/10 text-cyan-300'
-                          }`}>
-                            {u.role}
-                          </span>
-                        </td>
-                        <td className="py-4 px-6 font-mono text-xs">{u.licenses?.length || 0} مفاتيح</td>
-                        <td className="py-4 px-6 flex items-center gap-2">
-                          <button
-                            onClick={() => handleGrantLicense(u._id)}
-                            className="bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/30 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition-all"
-                          >
-                            <PlusCircle size={14} /> منح ترخيص
-                          </button>
-                          {u._id !== user?.id && (
-                            <button
-                              onClick={() => handleRoleToggle(u)}
-                              className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1"
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <Link
+                                to="/studio?type=crash_course"
+                                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5"
                             >
-                              <UserCheck size={14} /> تبديل الصلاحية
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-6 space-y-4">
-              <h2 className="heading-xeriv text-lg font-black text-white mb-4">المقالات المنشورة في المرصد</h2>
-              {articlesList.map((art) => (
-                <div key={art._id} className="bg-slate-900/60 border border-slate-800 p-4 rounded-2xl flex items-center justify-between gap-4">
-                  <div>
-                    <h3 className="font-bold text-white text-sm">{art.articleTitle}</h3>
-                    <p className="text-xs text-slate-500 mt-1">{new Date(art.createdAt).toLocaleString('ar-EG')}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Link to={`/article/${art._id}`} className="p-2 bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white rounded-lg transition-colors">
-                      <ExternalLink size={16} />
-                    </Link>
-                    <button onClick={() => handleDeleteArticle(art._id)} className="p-2 bg-rose-500/10 hover:bg-rose-600 text-rose-400 hover:text-white rounded-lg transition-colors">
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
-  );
-};
+                                <Compass className="w-4 h-4" />
+                                <span>+ كراش كورس Forge</span>
+                            </Link>
+                            <Link
+                                to="/studio?type=deck"
+                                className="px-4 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-black text-xs flex items-center gap-1.5"
+                            >
+                                <Layers className="w-4 h-4" />
+                                <span>+ كورس تطبيقي Deck</span>
+                            </Link>
+                            <Link
+                                to="/studio?type=article"
+                                className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1.5"
+                            >
+                                <Plus className="w-4 h-4" />
+                                <span>+ مقال Pulse</span>
+                            </Link>
+                        </div>
+                    </div>
 
-export default AdminDashboard;
+                    {/* الإحصائيات */}
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-emerald-500/20">
+                            <span className="text-xs text-emerald-400 font-bold">
+                                كراش كورساتي (Forge)
+                            </span>
+                            <p className="text-2xl font-black text-white mt-1">
+                                {myForgeCourses.length}
+                            </p>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-purple-500/20">
+                            <span className="text-xs text-purple-400 font-bold">
+                                كورساتي التطبيقية (Decks)
+                            </span>
+                            <p className="text-2xl font-black text-white mt-1">
+                                {myDecks.length}
+                            </p>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-cyan-500/20">
+                            <span className="text-xs text-cyan-400 font-bold">
+                                مقالاتي (Pulse)
+                            </span>
+                            <p className="text-2xl font-black text-white mt-1">
+                                {myPulseArticles.length}
+                            </p>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-slate-800">
+                            <span className="text-xs text-blue-400 font-bold">أنظمتي</span>
+                            <p className="text-2xl font-black text-white mt-1">
+                                {mySystems.length}
+                            </p>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-slate-800">
+                            <span className="text-xs text-amber-400 font-bold">
+                                إجمالي التراخيص B2B
+                            </span>
+                            <p className="text-2xl font-black text-white mt-1">
+                                {stats.totalLicenses || 0}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 space-y-6">
+                {toast.text && (
+                    <div
+                        className={`p-4 rounded-2xl border flex items-center gap-3 font-bold text-sm ${
+                            toast.type === 'error'
+                                ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        }`}
+                    >
+                        {toast.type === 'error' ? (
+                            <AlertCircle className="w-5 h-5 text-rose-400" />
+                        ) : (
+                            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                        )}
+                        <span>{toast.text}</span>
+                    </div>
+                )}
+
+                {/* التبويبات */}
+                <div className="flex flex-wrap items-center gap-2 bg-[#0B1120] p-3 rounded-2xl border border-slate-800">
+                    <button
+                        onClick={() => setActiveTab('forge')}
+                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                            activeTab === 'forge'
+                                ? 'bg-emerald-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                        }`}
+                    >
+                        <Compass className="w-4 h-4" />
+                        <span>كراش كورسات Forge ({myForgeCourses.length})</span>
+                    </button>
+
+                    <button
+                        onClick={() => setActiveTab('decks')}
+                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                            activeTab === 'decks'
+                                ? 'bg-purple-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                        }`}
+                    >
+                        <Layers className="w-4 h-4" />
+                        <span>الكورسات التطبيقية Decks ({myDecks.length})</span>
+                    </button>
+
+                    <button
+                        onClick={() => setActiveTab('articles')}
+                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                            activeTab === 'articles'
+                                ? 'bg-cyan-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                        }`}
+                    >
+                        <BookOpen className="w-4 h-4" />
+                        <span>مقالات Pulse ({myPulseArticles.length})</span>
+                    </button>
+
+                    <button
+                        onClick={() => setActiveTab('systems')}
+                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                            activeTab === 'systems'
+                                ? 'bg-blue-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                        }`}
+                    >
+                        <Cpu className="w-4 h-4" />
+                        <span>أنظمتي البرمجية ({mySystems.length})</span>
+                    </button>
+
+                    <button
+                        onClick={() => setActiveTab('users')}
+                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                            activeTab === 'users'
+                                ? 'bg-amber-500 text-slate-950'
+                                : 'text-slate-400 hover:text-white'
+                        }`}
+                    >
+                        <Users className="w-4 h-4" />
+                        <span>العملاء والتراخيص ({users.length})</span>
+                    </button>
+                </div>
+
+                {/* 1. كراش كورسات Forge */}
+                {activeTab === 'forge' && (
+                    <section className="space-y-4">
+                        {myForgeCourses.length === 0 ? (
+                            <div className="p-10 rounded-3xl bg-[#0B1120] border border-slate-800 text-center space-y-3">
+                                <p className="text-slate-400 text-sm font-bold">
+                                    لم تقم بنشر أي كراش كورس في Forge بعد.
+                                </p>
+                                <Link
+                                    to="/studio?type=crash_course"
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    <span>ابدأ بناء كراش كورس</span>
+                                </Link>
+                            </div>
+                        ) : (
+                            myForgeCourses.map((course) => (
+                                <div
+                                    key={course._id}
+                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                >
+                                    <div className="space-y-1.5">
+                                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-bold">
+                                            {course.studioType === 'roadmap_steps'
+                                                ? 'خارطة تنفيذ'
+                                                : 'نظام SaaS'}
+                                        </span>
+                                        <h3 className="text-lg font-black text-white">
+                                            {course.articleTitle}
+                                        </h3>
+                                        <p className="text-xs text-slate-400 line-clamp-2">
+                                            {course.articleExcerpt}
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Link
+                                            to={`/forge/${course._id}`}
+                                            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+                                        >
+                                            <ExternalLink className="w-3.5 h-3.5" />
+                                            <span>معاينة</span>
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/studio?edit=${course._id}&type=crash_course`,
+                                                    { state: { editItem: course } }
+                                                )
+                                            }
+                                            className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-black flex items-center gap-1.5"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                            <span>تعديل</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={busyId === course._id}
+                                            onClick={() =>
+                                                handleDeleteArticle(
+                                                    course._id,
+                                                    course.articleTitle
+                                                )
+                                            }
+                                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </section>
+                )}
+
+                {/* 2. الكورسات التطبيقية Decks */}
+                {activeTab === 'decks' && (
+                    <section className="space-y-4">
+                        {myDecks.length === 0 ? (
+                            <div className="p-10 rounded-3xl bg-[#0B1120] border border-slate-800 text-center space-y-3">
+                                <p className="text-slate-400 text-sm font-bold">
+                                    لم تقم بنشر أي كورس تطبيقي (Deck) بعد.
+                                </p>
+                                <Link
+                                    to="/studio?type=deck"
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-500 text-slate-950 font-black text-xs"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    <span>إنشاء كورس تطبيقي</span>
+                                </Link>
+                            </div>
+                        ) : (
+                            myDecks.map((deck) => (
+                                <div
+                                    key={deck._id}
+                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                >
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center gap-2">
+                                            <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 text-[11px] font-bold">
+                                                {deck.modulesCount ||
+                                                    deck.course?.modules?.length ||
+                                                    deck.slides?.length ||
+                                                    0}{' '}
+                                                وحدات
+                                            </span>
+                                            {deck.triggerKeyword && (
+                                                <span
+                                                    dir="ltr"
+                                                    className="text-xs font-mono text-cyan-400"
+                                                >
+                                                    #{deck.triggerKeyword}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <h3 className="text-lg font-black text-white">
+                                            {deck.articleTitle || deck.title}
+                                        </h3>
+                                        <p className="text-xs text-slate-400 line-clamp-2">
+                                            {deck.articleExcerpt || deck.excerpt}
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                        <Link
+                                            to={`/decks/${deck._id}`}
+                                            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+                                        >
+                                            <ExternalLink className="w-3.5 h-3.5" />
+                                            <span>معاينة</span>
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                navigate(`/studio?edit=${deck._id}&type=deck`, {
+                                                    state: { editItem: deck }
+                                                })
+                                            }
+                                            className="px-3.5 py-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-black flex items-center gap-1.5"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                            <span>تعديل</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={busyId === deck._id}
+                                            onClick={() => handleEnrichDeck(deck._id)}
+                                            className="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold flex items-center gap-1"
+                                        >
+                                            <RefreshCw
+                                                className={`w-3.5 h-3.5 ${
+                                                    busyId === deck._id ? 'animate-spin' : ''
+                                                }`}
+                                            />
+                                            <span>AI إثراء</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={busyId === deck._id}
+                                            onClick={() =>
+                                                handleDeleteDeck(
+                                                    deck._id,
+                                                    deck.articleTitle || deck.title
+                                                )
+                                            }
+                                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </section>
+                )}
+
+                {/* 3. مقالات Pulse */}
+                {activeTab === 'articles' && (
+                    <section className="space-y-4">
+                        {myPulseArticles.length === 0 ? (
+                            <div className="p-10 rounded-3xl bg-[#0B1120] border border-slate-800 text-center">
+                                <p className="text-slate-400 text-sm font-bold">
+                                    لا توجد مقالات منشورة في حسابك بعد.
+                                </p>
+                            </div>
+                        ) : (
+                            myPulseArticles.map((art) => (
+                                <div
+                                    key={art._id}
+                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                >
+                                    <div className="space-y-1.5">
+                                        <span className="text-xs font-bold text-cyan-400">
+                                            {art.category}
+                                        </span>
+                                        <h3 className="text-lg font-black text-white">
+                                            {art.articleTitle}
+                                        </h3>
+                                        <p className="text-xs text-slate-400 line-clamp-2">
+                                            {art.articleExcerpt}
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Link
+                                            to={`/pulse/${art._id}`}
+                                            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+                                        >
+                                            <ExternalLink className="w-3.5 h-3.5" />
+                                            <span>معاينة</span>
+                                        </Link>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/studio?edit=${art._id}&type=article`,
+                                                    { state: { editItem: art } }
+                                                )
+                                            }
+                                            className="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-black flex items-center gap-1.5"
+                                        >
+                                            <Edit3 className="w-3.5 h-3.5" />
+                                            <span>تعديل</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={busyId === art._id}
+                                            onClick={() =>
+                                                handleDeleteArticle(art._id, art.articleTitle)
+                                            }
+                                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400"
+                                        >
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </section>
+                )}
+
+                {/* 4. الأنظمة البرمجية */}
+                {activeTab === 'systems' && (
+                    <section className="space-y-4">
+                        <div className="flex justify-end">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setEditingSystemId('');
+                                    setSystemForm({
+                                        title: '',
+                                        category: 'أنظمة ERP وإدارة المؤسسات',
+                                        desc: '',
+                                        results: '',
+                                        tech: 'Node.js, React, MongoDB',
+                                        iconType: 'erp'
+                                    });
+                                    setShowSystemModal(true);
+                                }}
+                                className="px-4 py-2 rounded-xl bg-blue-500 text-slate-950 font-black text-xs flex items-center gap-1.5"
+                            >
+                                <Plus className="w-4 h-4" />
+                                <span>+ إضافة نظام برمجي</span>
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {mySystems.map((sys) => (
+                                <div
+                                    key={sys._id}
+                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 space-y-2"
+                                >
+                                    <div className="flex items-start justify-between">
+                                        <h3 className="font-black text-white text-base">
+                                            {sys.title}
+                                        </h3>
+                                        <div className="flex gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setEditingSystemId(sys._id);
+                                                    setSystemForm({
+                                                        title: sys.title,
+                                                        category: sys.category,
+                                                        desc: sys.desc,
+                                                        results: sys.results,
+                                                        tech: Array.isArray(sys.tech)
+                                                            ? sys.tech.join(', ')
+                                                            : sys.tech || '',
+                                                        iconType: sys.iconType || 'erp'
+                                                    });
+                                                    setShowSystemModal(true);
+                                                }}
+                                                className="p-1.5 rounded-lg bg-slate-800 text-cyan-300"
+                                            >
+                                                <Edit3 className="w-4 h-4" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleDeleteSystem(sys._id, sys.title)
+                                                }
+                                                className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400"
+                                            >
+                                                <Trash2 className="w-4 h-4" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-slate-400">{sys.desc}</p>
+                                    <p className="text-xs text-emerald-400 font-bold">
+                                        {sys.results}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+                )}
+
+                {/* 5. العملاء والتراخيص */}
+                {activeTab === 'users' && (
+                    <section className="space-y-3">
+                        {users.map((u) => (
+                            <div
+                                key={u._id}
+                                className="p-4 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-wrap items-center justify-between gap-4"
+                            >
+                                <div>
+                                    <h4 className="font-black text-white text-sm">{u.fullName}</h4>
+                                    <p className="text-xs text-slate-400">
+                                        {u.email} • التراخيص: {u.licenses?.length || 0}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setLicenseTargetUser(u);
+                                        setLicenseSystemName('');
+                                    }}
+                                    className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-black flex items-center gap-1.5"
+                                >
+                                    <Key className="w-3.5 h-3.5" />
+                                    <span>إصدار ترخيص B2B</span>
+                                </button>
+                            </div>
+                        ))}
+                    </section>
+                )}
+            </main>
+
+            {/* نافذة النظام البرمجي */}
+            {showSystemModal && (
+                <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+                    <form
+                        onSubmit={handleSaveSystem}
+                        className="bg-[#0B1120] border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-4"
+                    >
+                        <h3 className="font-black text-white text-base">
+                            {editingSystemId ? 'تعديل النظام البرمجي' : 'إطلاق نظام برمجي'}
+                        </h3>
+                        <input
+                            type="text"
+                            required
+                            value={systemForm.title}
+                            onChange={(e) =>
+                                setSystemForm({ ...systemForm, title: e.target.value })
+                            }
+                            placeholder="اسم النظام"
+                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                        />
+                        <input
+                            type="text"
+                            required
+                            value={systemForm.category}
+                            onChange={(e) =>
+                                setSystemForm({ ...systemForm, category: e.target.value })
+                            }
+                            placeholder="التصنيف"
+                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                        />
+                        <textarea
+                            rows={3}
+                            required
+                            value={systemForm.desc}
+                            onChange={(e) =>
+                                setSystemForm({ ...systemForm, desc: e.target.value })
+                            }
+                            placeholder="الوصف"
+                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                        />
+                        <input
+                            type="text"
+                            required
+                            value={systemForm.results}
+                            onChange={(e) =>
+                                setSystemForm({ ...systemForm, results: e.target.value })
+                            }
+                            placeholder="النتائج المحققة"
+                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-emerald-300"
+                        />
+                        <input
+                            type="text"
+                            value={systemForm.tech}
+                            onChange={(e) =>
+                                setSystemForm({ ...systemForm, tech: e.target.value })
+                            }
+                            placeholder="التقنيات"
+                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-slate-300"
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowSystemModal(false)}
+                                className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300"
+                            >
+                                إلغاء
+                            </button>
+                            <button
+                                type="submit"
+                                className="px-5 py-2 rounded-xl bg-blue-500 text-slate-950 text-xs font-black"
+                            >
+                                حفظ
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* نافذة إصدار ترخيص */}
+            {licenseTargetUser && (
+                <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+                    <form
+                        onSubmit={handleIssueClientLicense}
+                        className="bg-[#0B1120] border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-4"
+                    >
+                        <h3 className="font-black text-white text-base">
+                            إصدار ترخيص لـ {licenseTargetUser.fullName}
+                        </h3>
+                        <input
+                            type="text"
+                            required
+                            value={licenseSystemName}
+                            onChange={(e) => setLicenseSystemName(e.target.value)}
+                            placeholder="اسم النظام البرمجي المرخص..."
+                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setLicenseTargetUser(null)}
+                                className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300"
+                            >
+                                إلغاء
+                            </button>
+                            <button
+                                type="submit"
+                                className="px-5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black"
+                            >
+                                توليد المفتاح
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+        </div>
+    );
+}

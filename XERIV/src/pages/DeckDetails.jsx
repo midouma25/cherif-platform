@@ -8,6 +8,7 @@ import {
   BookOpen,
   Share2,
   CheckCircle2,
+  Circle,
   ArrowRight,
   AlertCircle,
   LayoutGrid,
@@ -23,7 +24,16 @@ import {
   AlertTriangle,
   Activity,
   Code2,
-  RefreshCw
+  RefreshCw,
+  Download,
+  Lightbulb,
+  Wrench,
+  ShieldCheck,
+  Award,
+  Target,
+  HelpCircle,
+  Eye,
+  Compass
 } from 'lucide-react';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001';
@@ -67,6 +77,17 @@ const renderHighlightedText = (text) => {
   });
 };
 
+const isLikelyCodeAsset = (asset) => {
+  if (!asset) return false;
+  const type = String(asset.assetType || '').toUpperCase();
+  const lang = String(asset.language || '').toLowerCase();
+  if (type === 'CODE') return true;
+  if (['javascript', 'js', 'ts', 'typescript', 'python', 'py', 'bash', 'sh', 'json', 'yaml', 'sql', 'html', 'css', 'dockerfile'].includes(lang)) {
+    return true;
+  }
+  return false;
+};
+
 const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
   const cleanSlideTitle = (slide?.title || `المرحلة التنفيذية ${index + 1}`).replace(/\*/g, '');
   const slideNumber = String(index + 1).padStart(2, '0');
@@ -94,7 +115,7 @@ const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="text-[11px] font-mono tracking-widest text-cyan-400 uppercase font-bold" dir="ltr">
-            XERIV // BRIEFING
+            XERIV // ACADEMY
           </span>
         </div>
         <span
@@ -108,7 +129,7 @@ const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
       <div className="relative z-10 my-auto space-y-5 py-4">
         <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 rounded-full">
           <Crosshair size={12} />
-          <span>{category || 'مخطط تنفيذي'}</span>
+          <span>{category || 'وحدة تطبيقية'}</span>
         </div>
 
         <h3 className="text-2xl sm:text-3xl font-black text-white leading-snug tracking-tight">
@@ -139,15 +160,105 @@ const DeckDetails = () => {
   const [enriching, setEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState('');
   const [notFound, setNotFound] = useState(false);
+
   const [activeIdx, setActiveIdx] = useState(0);
-  const [viewMode, setViewMode] = useState('focus');
+  const [viewMode, setViewMode] = useState('focus'); // 'focus' | 'grid'
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
-  const [copiedCodeIdx, setCopiedCodeIdx] = useState(null);
+  const [copiedKey, setCopiedKey] = useState('');
   const [imgErrors, setImgErrors] = useState({});
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
+  // حالات التفاعل والتقدم الخاصة بالكورس التطبيقي
+  const [completedModules, setCompletedModules] = useState([]);
+  const [completedSteps, setCompletedSteps] = useState({});
+  const [revealedQuizzes, setRevealedQuizzes] = useState({});
+  const [showZeroRoadmap, setShowZeroRoadmap] = useState(true);
+
   const autoEnrichedIdsRef = useRef(new Set());
+
+  const course = useMemo(() => {
+    if (!deck) return null;
+    if (deck.course && Array.isArray(deck.course.modules) && deck.course.modules.length > 0) {
+      return deck.course;
+    }
+    if (deck.blueprint && Array.isArray(deck.blueprint.modules) && deck.blueprint.modules.length > 0) {
+      return deck.blueprint;
+    }
+    return null;
+  }, [deck]);
+
+  const hasCourse = Boolean(course);
+  const courseModules = useMemo(() => (hasCourse ? course.modules : []), [hasCourse, course]);
+
+  const progressStorageKey = useMemo(() => {
+    const uid = deck?._id || deckParam;
+    return uid ? `xeriv_course_progress_${uid}` : null;
+  }, [deck, deckParam]);
+
+  // تحميل تقدم الطالب المحفوظ محلياً
+  useEffect(() => {
+    if (!progressStorageKey) return;
+    try {
+      const raw = localStorage.getItem(progressStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.completedModules)) setCompletedModules(parsed.completedModules);
+        if (parsed.completedSteps && typeof parsed.completedSteps === 'object') {
+          setCompletedSteps(parsed.completedSteps);
+        }
+      } else {
+        setCompletedModules([]);
+        setCompletedSteps({});
+      }
+    } catch {
+      setCompletedModules([]);
+      setCompletedSteps({});
+    }
+  }, [progressStorageKey]);
+
+  const saveProgress = useCallback(
+    (nextModules, nextSteps) => {
+      if (!progressStorageKey) return;
+      try {
+        localStorage.setItem(
+          progressStorageKey,
+          JSON.stringify({
+            completedModules: nextModules,
+            completedSteps: nextSteps,
+            updatedAt: new Date().toISOString()
+          })
+        );
+      } catch {}
+    },
+    [progressStorageKey]
+  );
+
+  const toggleModuleComplete = (modIdx) => {
+    setCompletedModules((prev) => {
+      const exists = prev.includes(modIdx);
+      const next = exists ? prev.filter((i) => i !== modIdx) : [...prev, modIdx];
+      saveProgress(next, completedSteps);
+      if (!exists && modIdx < courseModules.length - 1) {
+        setActiveIdx(modIdx + 1);
+        window.scrollTo({ top: 180, behavior: 'smooth' });
+      }
+      return next;
+    });
+  };
+
+  const toggleStepComplete = (modIdx, stepIdx) => {
+    setCompletedSteps((prev) => {
+      const currentList = Array.isArray(prev[modIdx]) ? prev[modIdx] : [];
+      const exists = currentList.includes(stepIdx);
+      const nextList = exists
+        ? currentList.filter((i) => i !== stepIdx)
+        : [...currentList, stepIdx];
+      const nextState = { ...prev, [modIdx]: nextList };
+      saveProgress(completedModules, nextState);
+      return nextState;
+    });
+  };
 
   const triggerDeepEnrichment = useCallback(async (targetId, force = false) => {
     if (!targetId) return;
@@ -163,7 +274,6 @@ const DeckDetails = () => {
       }
     } catch (err) {
       const status = err.response?.status;
-      console.warn('⚠️ تعذر تشغيل المسار التوليدي للتعميق:', status || err.message);
       if (status === 404) {
         setEnrichError('مسار التعميق غير مفعّل بعد على السيرفر — أعد تشغيل الباك-إند على المنفذ 5001.');
       } else {
@@ -189,6 +299,7 @@ const DeckDetails = () => {
     setImgErrors({});
     setLightboxOpen(false);
     setEnrichError('');
+    setRevealedQuizzes({});
 
     axios
       .get(`${API_BASE}/api/decks/${encodeURIComponent(deckParam)}`, {
@@ -199,15 +310,22 @@ const DeckDetails = () => {
           const loadedDeck = res.data.data;
           setDeck(loadedDeck);
 
-          const resolvedId = String(loadedDeck._id || deckParam);
-          const slidesArr = Array.isArray(loadedDeck.slides) ? loadedDeck.slides : [];
-          const needsEnrichment =
-            slidesArr.length > 0 &&
-            !slidesArr.every((s) => s?.deepDive && s.deepDive.deepExplanation);
+          const hasEmbeddedCourse = Boolean(
+            (loadedDeck.course && Array.isArray(loadedDeck.course.modules) && loadedDeck.course.modules.length > 0) ||
+            (loadedDeck.blueprint && Array.isArray(loadedDeck.blueprint.modules) && loadedDeck.blueprint.modules.length > 0)
+          );
 
-          if (needsEnrichment && !autoEnrichedIdsRef.current.has(resolvedId)) {
-            autoEnrichedIdsRef.current.add(resolvedId);
-            triggerDeepEnrichment(resolvedId, false);
+          if (!hasEmbeddedCourse) {
+            const resolvedId = String(loadedDeck._id || deckParam);
+            const slidesArr = Array.isArray(loadedDeck.slides) ? loadedDeck.slides : [];
+            const needsEnrichment =
+              slidesArr.length > 0 &&
+              !slidesArr.every((s) => s?.deepDive && s.deepDive.deepExplanation);
+
+            if (needsEnrichment && !autoEnrichedIdsRef.current.has(resolvedId)) {
+              autoEnrichedIdsRef.current.add(resolvedId);
+              triggerDeepEnrichment(resolvedId, false);
+            }
           }
         } else {
           setNotFound(true);
@@ -215,7 +333,7 @@ const DeckDetails = () => {
       })
       .catch((err) => {
         if (axios.isCancel(err)) return;
-        console.error('❌ خطأ في تحميل الدليل البصري:', err.response?.data || err.message);
+        console.error('❌ خطأ في تحميل الكورس أو الدليل:', err.response?.data || err.message);
         setNotFound(true);
       })
       .finally(() => {
@@ -227,16 +345,17 @@ const DeckDetails = () => {
     return () => controller.abort();
   }, [deckParam, triggerDeepEnrichment]);
 
-  const totalSlides = useMemo(() => {
+  const totalItems = useMemo(() => {
     if (!deck) return 0;
+    if (hasCourse) return courseModules.length;
     const imgCount = Array.isArray(deck.images) ? deck.images.length : 0;
     const slideCount = Array.isArray(deck.slides) ? deck.slides.length : 0;
     return Math.max(imgCount, slideCount);
-  }, [deck]);
+  }, [deck, hasCourse, courseModules]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (!totalSlides) return;
+      if (!totalItems) return;
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
 
@@ -247,50 +366,87 @@ const DeckDetails = () => {
       if (viewMode !== 'focus' && !lightboxOpen) return;
 
       if (e.key === 'ArrowLeft') {
-        setActiveIdx((prev) => Math.min(prev + 1, totalSlides - 1));
+        setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1));
       } else if (e.key === 'ArrowRight') {
         setActiveIdx((prev) => Math.max(prev - 1, 0));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [totalSlides, viewMode, lightboxOpen]);
+  }, [totalItems, viewMode, lightboxOpen]);
+
+  const handleCopySnippet = (text, key) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(''), 2000);
+  };
+
+  const handleDownloadAsset = (asset, modIndex) => {
+    if (!asset?.content) return;
+    const fallbackExt = isLikelyCodeAsset(asset) ? 'txt' : 'md';
+    const filename = asset.filename || `xeriv-module-${modIndex + 1}.${fallbackExt}`;
+    const blob = new Blob([asset.content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
 
   if (loading) {
     return (
       <div className="min-h-screen bg-[#030712] pt-28 pb-20 px-4 sm:px-8" dir="rtl">
-        <div className="max-w-6xl mx-auto space-y-6 animate-pulse">
+        <div className="max-w-7xl mx-auto space-y-6 animate-pulse">
           <div className="h-10 w-64 bg-slate-900 rounded-xl" />
-          <div className="h-28 w-full bg-slate-900/80 rounded-3xl border border-slate-800" />
+          <div className="h-36 w-full bg-slate-900/80 rounded-3xl border border-slate-800" />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-5 h-[520px] bg-slate-900/70 rounded-3xl border border-slate-800" />
-            <div className="lg:col-span-7 h-[520px] bg-slate-900/70 rounded-3xl border border-slate-800" />
+            <div className="lg:col-span-4 h-[520px] bg-slate-900/70 rounded-3xl border border-slate-800" />
+            <div className="lg:col-span-8 h-[520px] bg-slate-900/70 rounded-3xl border border-slate-800" />
           </div>
         </div>
       </div>
     );
   }
 
-  if (notFound || !deck || totalSlides === 0) {
+  if (notFound || !deck || totalItems === 0) {
     return (
       <div className="min-h-screen bg-[#030712] pt-32 px-6 text-center space-y-5" dir="rtl">
         <AlertCircle size={46} className="mx-auto text-rose-400" />
-        <h2 className="text-2xl font-black text-white">هذا الدليل البصري غير موجود أو تم حذفه</h2>
+        <h2 className="text-2xl font-black text-white">هذا الكورس أو الدليل غير موجود أو تم حذفه</h2>
         <p className="text-slate-400 text-sm max-w-md mx-auto">
-          تأكد من صحة الرابط أو ارجع إلى مكتبة الأدلة البصرية لتصفح أحدث المخططات المنشورة.
+          تأكد من صحة الرابط أو ارجع إلى مكتبة الكورسات والأدلة التطبيقية لتصفح أحدث المسارات المنشورة.
         </p>
         <Link
           to="/decks"
           className="inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-6 py-3 rounded-xl text-sm transition-all"
         >
-          <ArrowRight size={16} /> العودة إلى جميع الأدلة البصرية
+          <ArrowRight size={16} /> العودة إلى المكتبة التطبيقية
         </Link>
       </div>
     );
   }
 
-  const deckTitle = deck.title || deck.articleTitle || deck.topic || 'مخطط تنفيذي بصري';
-  const deckExcerpt = deck.excerpt || deck.articleExcerpt || deck.caption || '';
+  const deckTitle =
+    (hasCourse ? course.hero?.title : null) ||
+    deck.title ||
+    deck.articleTitle ||
+    deck.topic ||
+    'كورس تطبيقي متدرج';
+
+  const deckExcerpt =
+    (hasCourse ? course.hero?.subtitle : null) ||
+    deck.excerpt ||
+    deck.articleExcerpt ||
+    deck.caption ||
+    '';
+
+  const triggerKeyword =
+    deck.triggerKeyword || course?.hero?.keyword || course?.keyword || '';
+
   const forgeTarget = normalizeInternalRoute(
     deck.forgeCourseUrl || deck.forgeCourseSlug,
     '/forge',
@@ -302,67 +458,908 @@ const DeckDetails = () => {
     '/pulse'
   );
 
-  const currentSlide = deck.slides?.[activeIdx] || null;
-  const deepDive = currentSlide?.deepDive || null;
-  const currentImage = deck.images?.[activeIdx] || null;
-  const hasValidImage = Boolean(currentImage) && !imgErrors[activeIdx];
-
   const handleShareLink = () => {
     navigator.clipboard.writeText(window.location.href);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
   };
 
-  const handleCopyCode = (codeText, idx) => {
-    if (!codeText) return;
-    navigator.clipboard.writeText(codeText);
-    setCopiedCodeIdx(idx);
-    setTimeout(() => setCopiedCodeIdx(null), 2000);
-  };
-
   const handleCopyFullBrief = () => {
-    const lines = [
-      `# ${deckTitle.replace(/\*/g, '')}`,
-      deckExcerpt ? `> ${deckExcerpt.replace(/\*/g, '')}` : '',
-      '',
-      ...(deck.slides || []).map((s, i) => {
-        const cleanTitle = (s.title || `المرحلة ${i + 1}`).replace(/\*/g, '');
-        const cleanText = (s.text || '').replace(/\*/g, '');
-        const dd = s.deepDive;
-        const block = [`## ${i + 1}. ${cleanTitle}`, cleanText];
-        if (dd?.deepExplanation) {
-          block.push(`\n**التحليل الهندسي:** ${dd.deepExplanation.replace(/\*/g, '')}`);
-        }
-        if (dd?.realWorldScenario) {
-          block.push(`**السيناريو العملي:** ${dd.realWorldScenario.replace(/\*/g, '')}`);
-        }
-        if (Array.isArray(dd?.actionableSteps) && dd.actionableSteps.length > 0) {
-          block.push(
-            `**خطوات التنفيذ:**\n${dd.actionableSteps
-              .map((st, k) => `  ${k + 1}. ${String(st).replace(/\*/g, '')}`)
-              .join('\n')}`
-          );
-        }
-        if (dd?.blueprintCode) {
-          block.push(`**${dd.blueprintTitle || 'قالب التطبيق'}:**\n\`\`\`\n${dd.blueprintCode}\n\`\`\``);
-        }
-        return block.join('\n');
-      }),
-      '',
-      `الرابط: ${window.location.href}`
-    ].filter(Boolean);
+    if (hasCourse) {
+      const lines = [
+        `# ${deckTitle.replace(/\*/g, '')}`,
+        deckExcerpt ? `> ${deckExcerpt.replace(/\*/g, '')}` : '',
+        course.hero?.targetOutcome ? `**المخرج النهائي:** ${course.hero.targetOutcome}` : '',
+        '',
+        ...courseModules.map((m, i) => {
+          const stepsText = (m.stepByStepExecution || [])
+            .map((st, k) => `  ${k + 1}. **${st.title}**: ${st.instruction} (النتيجة: ${st.expectedResult || ''})`)
+            .join('\n');
+          return [
+            `## الوحدة ${i + 1}: ${m.title}`,
+            `**الهدف:** ${m.goal}`,
+            `**الشرح من الصفر:** ${m.zeroToHeroConcept?.simpleExplanation || ''}`,
+            stepsText ? `**خطوات التنفيذ:**\n${stepsText}` : '',
+            m.practicalAsset?.content
+              ? `**${m.practicalAsset.filename || m.practicalAsset.title}:**\n\`\`\`${m.practicalAsset.language || ''}\n${m.practicalAsset.content}\n\`\`\``
+              : '',
+            m.masteryPitfall?.commonMistake
+              ? `**تنبيه المحترفين:** ${m.masteryPitfall.commonMistake} -> ${m.masteryPitfall.proSolution || ''}`
+              : ''
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+        }),
+        '',
+        `الرابط: ${window.location.href}`
+      ].filter(Boolean);
 
-    navigator.clipboard.writeText(lines.join('\n'));
+      navigator.clipboard.writeText(lines.join('\n'));
+    } else {
+      const lines = [
+        `# ${deckTitle.replace(/\*/g, '')}`,
+        deckExcerpt ? `> ${deckExcerpt.replace(/\*/g, '')}` : '',
+        '',
+        ...(deck.slides || []).map((s, i) => {
+          const cleanTitle = (s.title || `المرحلة ${i + 1}`).replace(/\*/g, '');
+          const cleanText = (s.text || '').replace(/\*/g, '');
+          const dd = s.deepDive;
+          const block = [`## ${i + 1}. ${cleanTitle}`, cleanText];
+          if (dd?.deepExplanation) {
+            block.push(`\n**التحليل الهندسي:** ${dd.deepExplanation.replace(/\*/g, '')}`);
+          }
+          if (Array.isArray(dd?.actionableSteps) && dd.actionableSteps.length > 0) {
+            block.push(
+              `**خطوات التنفيذ:**\n${dd.actionableSteps
+                .map((st, k) => `  ${k + 1}. ${String(st).replace(/\*/g, '')}`)
+                .join('\n')}`
+            );
+          }
+          if (dd?.blueprintCode) {
+            block.push(`**${dd.blueprintTitle || 'قالب التطبيق'}:**\n\`\`\`\n${dd.blueprintCode}\n\`\`\``);
+          }
+          return block.join('\n');
+        }),
+        '',
+        `الرابط: ${window.location.href}`
+      ].filter(Boolean);
+
+      navigator.clipboard.writeText(lines.join('\n'));
+    }
+
     setCopiedBrief(true);
     setTimeout(() => setCopiedBrief(false), 2200);
   };
 
+  // =========================================================================
+  // مسار العرض 1: الكورس التطبيقي المتدرج (Zero-to-Hero Interactive Course)
+  // =========================================================================
+  if (hasCourse) {
+    const activeModule = courseModules[activeIdx] || courseModules[0];
+    const progressPercent = Math.round((completedModules.length / courseModules.length) * 100);
+    const isAllCompleted = completedModules.length === courseModules.length;
+    const isCurrentModuleDone = completedModules.includes(activeIdx);
+
+    // محاولة ربط الشريحة البصرية المقابلة للوحدة إن وجدت
+    const linkedSlideIdx = activeModule?.sourceSlideNumber
+      ? Math.max(0, Number(activeModule.sourceSlideNumber) - 1)
+      : activeIdx;
+    const linkedSlide = deck.slides?.[linkedSlideIdx] || deck.slides?.[activeIdx] || null;
+    const linkedImage = deck.images?.[linkedSlideIdx] || deck.images?.[activeIdx] || null;
+    const hasLinkedImage = Boolean(linkedImage) && !imgErrors[linkedSlideIdx];
+
+    const assetIsCode = isLikelyCodeAsset(activeModule?.practicalAsset);
+
+    return (
+      <div
+        className="min-h-screen bg-[#030712] text-slate-100 pt-24 pb-24 px-4 sm:px-8 relative overflow-hidden"
+        dir="rtl"
+      >
+        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[950px] h-[360px] bg-emerald-500/5 blur-[140px] rounded-full" />
+
+        <div className="max-w-7xl mx-auto space-y-8 relative z-10">
+          {/* 1. شريط التنقل العلوي */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+            <Link
+              to="/decks"
+              className="text-xs font-bold text-slate-400 hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
+            >
+              <ArrowRight size={15} /> العودة إلى مكتبة الكورسات والأدلة
+            </Link>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="bg-slate-900/90 border border-slate-800 p-1 rounded-xl flex items-center gap-1">
+                <button
+                  onClick={() => setViewMode('focus')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
+                    viewMode === 'focus'
+                      ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <GraduationCap size={14} /> قاعة التطبيق
+                </button>
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
+                    viewMode === 'grid'
+                      ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <LayoutGrid size={13} /> خريطة المنهج ({courseModules.length})
+                </button>
+              </div>
+
+              <button
+                onClick={handleCopyFullBrief}
+                className="bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-xs font-bold text-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+              >
+                {copiedBrief ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                {copiedBrief ? 'تم نسخ الكورس كاملاً' : 'نسخ المنهج والأكواد'}
+              </button>
+
+              <button
+                onClick={handleShareLink}
+                className="bg-slate-900/90 border border-slate-800 hover:border-cyan-500/40 text-xs font-bold text-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+              >
+                {copiedLink ? <CheckCircle2 size={14} className="text-emerald-400" /> : <Share2 size={14} />}
+                {copiedLink ? 'تم النسخ' : 'مشاركة'}
+              </button>
+            </div>
+          </div>
+
+          {/* 2. بطاقة الترحيب وتحقيق الوعد (Hero & Promise Banner) */}
+          <div className="bg-gradient-to-l from-slate-900/95 via-slate-900/75 to-[#060D19] border border-slate-800/90 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+              <div className="space-y-3.5 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
+                    <Sparkles size={12} /> {course.courseModeLabel || 'مسار تطبيقي من الصفر'}
+                  </span>
+                  {triggerKeyword && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                      💬 كلمة التفعيل: "{triggerKeyword}"
+                    </span>
+                  )}
+                  <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950 border border-slate-800 text-cyan-400">
+                    {course.hero?.difficulty || 'من الصفر المطلق إلى الاحتراف'}
+                  </span>
+                </div>
+
+                <h1 className="text-2xl sm:text-4xl font-black text-white leading-tight tracking-tight">
+                  {deckTitle.replace(/\*/g, '')}
+                </h1>
+
+                {deckExcerpt && (
+                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+                    {deckExcerpt.replace(/\*/g, '')}
+                  </p>
+                )}
+
+                {course.hero?.promiseBanner && (
+                  <div className="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 text-xs sm:text-sm text-cyan-200 leading-relaxed">
+                    🎯 {course.hero.promiseBanner}
+                  </div>
+                )}
+
+                {course.hero?.targetOutcome && (
+                  <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-xs sm:text-sm text-emerald-200 flex items-start gap-2.5">
+                    <Target size={18} className="text-emerald-400 shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="text-emerald-300">المخرج النهائي الملموس الذي ستبنيه بيدك: </strong>
+                      <span>{course.hero.targetOutcome}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* بطاقة التقدم والإشراف */}
+              <div className="shrink-0 bg-slate-950/95 border border-slate-800 rounded-2xl p-5 min-w-[250px] space-y-4">
+                <div className="space-y-1">
+                  <div className="text-[11px] text-slate-500 font-bold">إشراف وهندسة المسار</div>
+                  <div className="text-sm font-black text-white">
+                    {deck.authorName || 'م. غربي محمد الشريف'}
+                  </div>
+                  <div className="text-[11px] text-emerald-400">
+                    {course.hero?.estimatedTime || `${courseModules.length} وحدات تطبيقية`}
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400 font-bold">تقدمك في الكورس</span>
+                    <span className="font-mono font-black text-emerald-400">
+                      {completedModules.length}/{courseModules.length} ({progressPercent}%)
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-300"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* شريط البداية من الصفر ومحطات الإتقان */}
+            {(course.prerequisitesFromZero?.length > 0 || course.masteryMilestones?.length > 0) && (
+              <div className="pt-4 border-t border-slate-800/80">
+                <button
+                  type="button"
+                  onClick={() => setShowZeroRoadmap((v) => !v)}
+                  className="text-xs font-black text-slate-300 hover:text-white flex items-center gap-2 mb-3"
+                >
+                  <Compass size={15} className="text-cyan-400" />
+                  <span>
+                    {showZeroRoadmap
+                      ? 'إخفاء متطلبات البداية من الصفر ومخرجات الإتقان ▲'
+                      : 'عرض متطلبات البداية من الصفر ومخرجات الإتقان ▼'}
+                  </span>
+                </button>
+
+                {showZeroRoadmap && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {course.prerequisitesFromZero?.length > 0 && (
+                      <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 space-y-2">
+                        <div className="text-xs font-black text-cyan-400">
+                          🟢 نقطة الانطلاق (بدون خبرة مسبقة):
+                        </div>
+                        <ul className="space-y-1.5 text-xs text-slate-300">
+                          {course.prerequisitesFromZero.map((item, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <span className="text-cyan-400 font-bold">•</span>
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {course.masteryMilestones?.length > 0 && (
+                      <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 space-y-2">
+                        <div className="text-xs font-black text-emerald-400">
+                          🏆 ما ستتقنه وتمتلكه بنهاية الكورس:
+                        </div>
+                        <ul className="space-y-1.5 text-xs text-slate-300">
+                          {course.masteryMilestones.map((item, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 3. عرض الخريطة الكاملة أو قاعة التطبيق */}
+          {viewMode === 'grid' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {courseModules.map((mod, idx) => {
+                const isDone = completedModules.includes(idx);
+                return (
+                  <div
+                    key={mod.moduleNumber || idx}
+                    onClick={() => {
+                      setActiveIdx(idx);
+                      setViewMode('focus');
+                    }}
+                    className={`cursor-pointer rounded-3xl p-6 border transition-all flex flex-col justify-between space-y-4 shadow-xl hover:-translate-y-1 ${
+                      isDone
+                        ? 'bg-emerald-950/20 border-emerald-500/40'
+                        : 'bg-slate-900/75 border-slate-800 hover:border-cyan-500/50'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-cyan-400">
+                          الوحدة {String(mod.moduleNumber || idx + 1).padStart(2, '0')}
+                        </span>
+                        {isDone ? (
+                          <span className="text-[11px] font-black text-emerald-400 flex items-center gap-1">
+                            <CheckCircle2 size={14} /> مكتملة
+                          </span>
+                        ) : (
+                          <span className="text-[11px] font-mono text-slate-500">
+                            {mod.duration || '20 دقيقة'}
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="text-lg font-black text-white leading-snug">{mod.title}</h3>
+                      <p className="text-xs text-slate-300 leading-relaxed">{mod.goal}</p>
+
+                      {mod.deliverableSummary && (
+                        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-[11px] text-emerald-300">
+                          <strong>المخرج العملي:</strong> {mod.deliverableSummary}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-bold">
+                      <span className="text-purple-300 font-mono text-[11px]">
+                        {mod.practicalAsset?.assetType || 'PRACTICAL'}
+                      </span>
+                      <span className="text-cyan-400">ابدأ الوحدة ◄</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* العمود الأيمن: فهرس وحدات الكورس + الشريحة المرجعية */}
+              <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
+                <div className="bg-slate-900/85 border border-slate-800 rounded-3xl p-4 space-y-3 shadow-xl">
+                  <div className="flex items-center justify-between px-2 pt-1">
+                    <span className="text-xs font-black text-white flex items-center gap-2">
+                      <Layers size={15} className="text-emerald-400" />
+                      فهرس الوحدات التطبيقية
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400">
+                      {activeIdx + 1} / {courseModules.length}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 max-h-[420px] overflow-y-auto pl-1 custom-scrollbar">
+                    {courseModules.map((mod, idx) => {
+                      const isActive = idx === activeIdx;
+                      const isDone = completedModules.includes(idx);
+                      return (
+                        <button
+                          key={mod.moduleNumber || idx}
+                          onClick={() => setActiveIdx(idx)}
+                          className={`w-full text-right p-3 rounded-2xl border transition-all flex items-start gap-3 ${
+                            isActive
+                              ? 'bg-emerald-500/15 border-emerald-500/50 text-white shadow-md'
+                              : isDone
+                              ? 'bg-slate-950/60 border-emerald-500/25 text-slate-300 hover:border-emerald-500/40'
+                              : 'bg-slate-950/80 border-slate-800/90 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                          }`}
+                        >
+                          <div className="mt-0.5 shrink-0">
+                            {isDone ? (
+                              <CheckCircle2 size={17} className="text-emerald-400" />
+                            ) : (
+                              <Circle
+                                size={17}
+                                className={isActive ? 'text-emerald-400' : 'text-slate-600'}
+                              />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] font-mono text-cyan-400 font-bold">
+                                الوحدة 0{mod.moduleNumber || idx + 1}
+                              </span>
+                              {mod.duration && (
+                                <span className="text-[10px] text-slate-500">{mod.duration}</span>
+                              )}
+                            </div>
+                            <div className="text-xs font-black leading-snug mt-0.5 line-clamp-2">
+                              {mod.title}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* الشريحة البصرية المرجعية من المنشور */}
+                {(hasLinkedImage || linkedSlide) && (
+                  <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+                    <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-400">
+                      <span>الشريحة المرجعية من المنشور</span>
+                      {hasLinkedImage && (
+                        <button
+                          onClick={() => setLightboxOpen(true)}
+                          className="text-cyan-400 hover:underline flex items-center gap-1"
+                        >
+                          <Maximize2 size={12} /> تكبير
+                        </button>
+                      )}
+                    </div>
+                    {hasLinkedImage ? (
+                      <img
+                        src={linkedImage}
+                        alt={activeModule.title}
+                        onError={() =>
+                          setImgErrors((prev) => ({ ...prev, [linkedSlideIdx]: true }))
+                        }
+                        className="w-full h-auto block"
+                      />
+                    ) : (
+                      <SynthesizedTacticalCard
+                        slide={linkedSlide}
+                        index={linkedSlideIdx}
+                        total={Math.max(deck.slides?.length || 1, courseModules.length)}
+                        title={deckTitle}
+                        category={course.courseModeLabel}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* العمود الأيسر: مساحة التعلم والتطبيق للوحدة النشطة */}
+              <div className="lg:col-span-8 space-y-6">
+                <div className="bg-slate-900/85 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-7 shadow-2xl">
+                  {/* رأس الوحدة */}
+                  <div className="space-y-3 border-b border-slate-800/80 pb-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
+                        الوحدة 0{activeModule.moduleNumber || activeIdx + 1} من {courseModules.length}
+                      </span>
+                      <span className="text-xs font-mono text-slate-400">
+                        {activeModule.duration || 'تطبيق عملي'}
+                      </span>
+                    </div>
+
+                    <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
+                      {activeModule.title}
+                    </h2>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+                      <span className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
+                        <strong className="text-cyan-400">الهدف:</strong> {activeModule.goal}
+                      </span>
+                      {activeModule.deliverableSummary && (
+                        <span className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
+                          <strong className="text-emerald-400">المخرج:</strong>{' '}
+                          {activeModule.deliverableSummary}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* الطبقة 1: الشرح من الصفر المطلق */}
+                  {activeModule.zeroToHeroConcept && (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-sm font-black text-cyan-400">
+                        <Lightbulb size={17} />
+                        <span>1. الفهم من الصفر المطلق (Zero-to-Hero Concept)</span>
+                      </div>
+
+                      <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-3.5">
+                        <p className="text-sm sm:text-[15px] text-slate-200 leading-loose">
+                          {renderHighlightedText(activeModule.zeroToHeroConcept.simpleExplanation)}
+                        </p>
+
+                        {activeModule.zeroToHeroConcept.realWorldAnalogy && (
+                          <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 text-xs sm:text-sm text-indigo-200 leading-relaxed">
+                            <strong>💡 تشبيه واقعي يرسّخ الفكرة: </strong>
+                            {activeModule.zeroToHeroConcept.realWorldAnalogy}
+                          </div>
+                        )}
+
+                        {activeModule.zeroToHeroConcept.whyItMatters && (
+                          <div className="text-xs text-slate-400">
+                            <strong className="text-emerald-400">لماذا هذه الخطوة أساسية؟ </strong>
+                            {activeModule.zeroToHeroConcept.whyItMatters}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* الطبقة 2: التجهيز والأدوات */}
+                  {activeModule.prerequisitesAndSetup && (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-sm font-black text-amber-400">
+                        <Wrench size={16} />
+                        <span>2. التجهيز والأدوات المطلوبة للبدء</span>
+                      </div>
+
+                      <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+                        {Array.isArray(activeModule.prerequisitesAndSetup.toolsNeeded) &&
+                          activeModule.prerequisitesAndSetup.toolsNeeded.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs text-slate-400 font-bold">الأدوات:</span>
+                              {activeModule.prerequisitesAndSetup.toolsNeeded.map((tool, tIdx) => (
+                                <span
+                                  key={tIdx}
+                                  className="text-xs font-bold bg-slate-900 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-lg"
+                                >
+                                  {tool}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                        {activeModule.prerequisitesAndSetup.setupCommandOrAction && (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-[11px] text-slate-400">
+                              <span>أمر التجهيز أو الإجراء التحضيري:</span>
+                              <button
+                                onClick={() =>
+                                  handleCopySnippet(
+                                    activeModule.prerequisitesAndSetup.setupCommandOrAction,
+                                    `setup_${activeIdx}`
+                                  )
+                                }
+                                className="text-cyan-400 hover:underline flex items-center gap-1"
+                              >
+                                {copiedKey === `setup_${activeIdx}` ? (
+                                  <>
+                                    <Check size={12} /> تم النسخ
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={12} /> نسخ الأمر
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                            <pre
+                              dir="ltr"
+                              className="p-3 rounded-xl bg-[#03060C] border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto whitespace-pre-wrap"
+                            >
+                              {activeModule.prerequisitesAndSetup.setupCommandOrAction}
+                            </pre>
+                          </div>
+                        )}
+
+                        {Array.isArray(activeModule.prerequisitesAndSetup.filesTouched) &&
+                          activeModule.prerequisitesAndSetup.filesTouched.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <span className="text-[11px] text-slate-500">الملفات المستهدفة:</span>
+                              {activeModule.prerequisitesAndSetup.filesTouched.map((f, fIdx) => (
+                                <span
+                                  key={fIdx}
+                                  dir="ltr"
+                                  className="text-[11px] font-mono bg-purple-500/10 border border-purple-500/30 text-purple-300 px-2 py-0.5 rounded"
+                                >
+                                  {f}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* الطبقة 3: التنفيذ التفاعلي خطوة بخطوة */}
+                  {Array.isArray(activeModule.stepByStepExecution) &&
+                    activeModule.stepByStepExecution.length > 0 && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2 text-sm font-black text-emerald-400">
+                            <Activity size={17} />
+                            <span>3. التنفيذ العملي خطوة بخطوة (اضغط على كل خطوة عند إنجازها)</span>
+                          </div>
+                          <span className="text-[11px] font-mono text-slate-400">
+                            {(completedSteps[activeIdx] || []).length} /{' '}
+                            {activeModule.stepByStepExecution.length}
+                          </span>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {activeModule.stepByStepExecution.map((st, sIdx) => {
+                            const stepDone = (completedSteps[activeIdx] || []).includes(sIdx);
+                            return (
+                              <div
+                                key={st.stepNumber || sIdx}
+                                onClick={() => toggleStepComplete(activeIdx, sIdx)}
+                                className={`cursor-pointer p-4 rounded-2xl border transition-all flex items-start gap-3.5 ${
+                                  stepDone
+                                    ? 'bg-emerald-950/20 border-emerald-500/40'
+                                    : 'bg-slate-950/85 border-slate-800 hover:border-slate-700'
+                                }`}
+                              >
+                                <div className="mt-0.5 shrink-0">
+                                  {stepDone ? (
+                                    <CheckCircle2 size={20} className="text-emerald-400" />
+                                  ) : (
+                                    <span className="w-6 h-6 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-mono text-xs font-black flex items-center justify-center">
+                                      {st.stepNumber || sIdx + 1}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="space-y-1.5 flex-1">
+                                  <div
+                                    className={`text-sm font-black ${
+                                      stepDone ? 'text-emerald-300 line-through opacity-80' : 'text-white'
+                                    }`}
+                                  >
+                                    {st.title}
+                                  </div>
+                                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                    {renderHighlightedText(st.instruction)}
+                                  </p>
+                                  {st.expectedResult && (
+                                    <div className="text-[11px] text-cyan-300 bg-cyan-950/30 border border-cyan-500/25 px-3 py-1.5 rounded-lg inline-block">
+                                      <strong>النتيجة المتوقعة:</strong> {st.expectedResult}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                  {/* الطبقة 4: الأصل التطبيقي الجاهز للنسخ والتحميل */}
+                  {activeModule.practicalAsset?.content && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-sm font-black text-purple-300">
+                          <Code2 size={17} />
+                          <span>
+                            4. {activeModule.practicalAsset.title || 'الأصل التطبيقي الكامل'}
+                          </span>
+                          {activeModule.practicalAsset.filename && (
+                            <span
+                              dir="ltr"
+                              className="text-xs font-mono bg-purple-500/15 border border-purple-500/30 text-purple-200 px-2.5 py-0.5 rounded-lg"
+                            >
+                              {activeModule.practicalAsset.filename}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() =>
+                              handleDownloadAsset(activeModule.practicalAsset, activeIdx)
+                            }
+                            className="text-xs font-bold text-slate-200 hover:text-white bg-slate-950 border border-slate-700 hover:border-purple-500/50 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+                          >
+                            <Download size={13} /> تحميل الملف
+                          </button>
+                          <button
+                            onClick={() =>
+                              handleCopySnippet(
+                                activeModule.practicalAsset.content,
+                                `asset_${activeIdx}`
+                              )
+                            }
+                            className="text-xs font-black text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+                          >
+                            {copiedKey === `asset_${activeIdx}` ? (
+                              <>
+                                <Check size={13} /> تم النسخ!
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={13} /> نسخ الكود / القالب
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <pre
+                        dir={assetIsCode ? 'ltr' : 'auto'}
+                        className="p-5 rounded-2xl bg-[#03050A] border border-slate-800 text-xs sm:text-[13px] font-mono text-cyan-100 overflow-x-auto leading-relaxed whitespace-pre-wrap max-h-[460px]"
+                      >
+                        {activeModule.practicalAsset.content}
+                      </pre>
+
+                      {Array.isArray(activeModule.practicalAsset.keyTakeaways) &&
+                        activeModule.practicalAsset.keyTakeaways.length > 0 && (
+                          <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 space-y-1.5">
+                            <div className="text-xs font-black text-purple-300">
+                              📌 نقاط هندسية مهمة في هذا الأصل:
+                            </div>
+                            <ul className="space-y-1 text-xs text-slate-300">
+                              {activeModule.practicalAsset.keyTakeaways.map((kt, kIdx) => (
+                                <li key={kIdx} className="flex items-start gap-2">
+                                  <span className="text-purple-400 font-bold">•</span>
+                                  <span>{kt}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                    </div>
+                  )}
+
+                  {/* الطبقة 5: اختبار التحقق الميداني وسؤال الفهم التفاعلي */}
+                  {activeModule.verificationTest && (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-sm font-black text-cyan-300">
+                        <ShieldCheck size={17} />
+                        <span>5. {activeModule.verificationTest.title || 'اختبار التحقق الميداني'}</span>
+                      </div>
+
+                      <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-2xl p-5 space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+                          <div className="bg-slate-950/80 border border-slate-800 p-3.5 rounded-xl space-y-1">
+                            <div className="font-black text-cyan-400">كيف تختبر عملك الآن؟</div>
+                            <p className="text-slate-200 leading-relaxed">
+                              {activeModule.verificationTest.howToTest}
+                            </p>
+                          </div>
+                          <div className="bg-slate-950/80 border border-slate-800 p-3.5 rounded-xl space-y-1">
+                            <div className="font-black text-emerald-400">المخرج الصحيح المتوقع:</div>
+                            <p className="text-slate-200 leading-relaxed">
+                              {activeModule.verificationTest.expectedOutput}
+                            </p>
+                          </div>
+                        </div>
+
+                        {activeModule.verificationTest.quickQuizQuestion && (
+                          <div className="pt-3 border-t border-cyan-500/20 space-y-2.5">
+                            <div className="flex items-start gap-2 text-xs sm:text-sm font-bold text-white">
+                              <HelpCircle size={17} className="text-amber-400 shrink-0 mt-0.5" />
+                              <span>
+                                سؤال تثبيت المعلومة: {activeModule.verificationTest.quickQuizQuestion}
+                              </span>
+                            </div>
+
+                            {revealedQuizzes[activeIdx] ? (
+                              <div className="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs sm:text-sm text-emerald-200">
+                                <strong>✅ الإجابة النموذجية: </strong>
+                                {activeModule.verificationTest.quickQuizAnswer}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRevealedQuizzes((prev) => ({ ...prev, [activeIdx]: true }))
+                                }
+                                className="text-xs font-black text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+                              >
+                                <Eye size={14} /> إظهار الإجابة النموذجية
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* الطبقة 6: فخ المبتدئين وحل المحترفين */}
+                  {activeModule.masteryPitfall && (
+                    <div className="bg-amber-950/20 border border-amber-500/30 rounded-2xl p-5 flex items-start gap-3.5">
+                      <AlertTriangle size={20} className="text-amber-400 shrink-0 mt-0.5" />
+                      <div className="space-y-1.5 text-xs sm:text-sm">
+                        <div className="font-black text-amber-300">
+                          ⚠️ فخ شائع يقع فيه المبتدئون: {activeModule.masteryPitfall.commonMistake}
+                        </div>
+                        {activeModule.masteryPitfall.whyItHappens && (
+                          <p className="text-amber-100/80">
+                            <strong>لماذا يحدث؟ </strong>
+                            {activeModule.masteryPitfall.whyItHappens}
+                          </p>
+                        )}
+                        {activeModule.masteryPitfall.proSolution && (
+                          <p className="text-emerald-300 font-bold">
+                            <strong>✅ حل المحترفين: </strong>
+                            {activeModule.masteryPitfall.proSolution}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* شريط التنقل وإتمام الوحدة */}
+                  <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+                    <button
+                      onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
+                      disabled={activeIdx === 0}
+                      className="px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 hover:border-slate-600 disabled:opacity-30 flex items-center gap-1.5 transition-all"
+                    >
+                      <ChevronRight size={15} /> الوحدة السابقة
+                    </button>
+
+                    <button
+                      onClick={() => toggleModuleComplete(activeIdx)}
+                      className={`px-6 py-3 rounded-xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all shadow-lg ${
+                        isCurrentModuleDone
+                          ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300'
+                          : 'bg-gradient-to-l from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950'
+                      }`}
+                    >
+                      <CheckCircle2 size={17} />
+                      {isCurrentModuleDone
+                        ? 'تم إتمام هذه الوحدة ✓ (اضغط للإلغاء)'
+                        : activeIdx < courseModules.length - 1
+                        ? 'أتممت التطبيق — انتقل للوحدة التالية ◄'
+                        : 'إتمام الوحدة الأخيرة والتخرج من المسار 🏆'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* بطاقة التخرج والانتقال لمنظومة XERIV */}
+                <div
+                  className={`rounded-3xl p-6 md:p-7 border space-y-5 transition-all ${
+                    isAllCompleted
+                      ? 'bg-gradient-to-l from-emerald-950/50 via-slate-900 to-[#060C18] border-emerald-500/50 shadow-[0_0_40px_rgba(16,185,129,0.15)]'
+                      : 'bg-gradient-to-l from-slate-900/90 to-[#060C18] border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
+                      <Award size={24} />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-xs font-black text-amber-400 uppercase">
+                        {isAllCompleted
+                          ? '🎉 تهانينا! لقد أتممت جميع وحدات الكورس التطبيقي'
+                          : 'الخطوة التالية بعد التطبيق العملي'}
+                      </div>
+                      <h3 className="text-lg font-black text-white">
+                        {course.finalGraduation?.headline || 'واصل البناء والتوسع داخل منظومة XERIV'}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                        {course.finalGraduation?.summary ||
+                          'يمكنك الآن توسيع مشروعك عبر مختبر XERIV Forge أو قراءة التحليلات المعمقة في XERIV Pulse.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <Link
+                      to={forgeTarget}
+                      className="bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 shadow-[0_0_25px_rgba(245,158,11,0.25)] transition-all"
+                    >
+                      <GraduationCap size={19} />
+                      <span>متابعة التطوير في XERIV Forge</span>
+                    </Link>
+
+                    <Link
+                      to={pulseTarget}
+                      className="bg-slate-950 hover:bg-slate-900 border border-cyan-500/40 text-cyan-300 font-bold text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 transition-all"
+                    >
+                      <BookOpen size={18} />
+                      <span>استكشاف مقالات XERIV Pulse</span>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {lightboxOpen && hasLinkedImage && (
+          <div
+            onClick={() => setLightboxOpen(false)}
+            className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4"
+          >
+            <button
+              onClick={() => setLightboxOpen(false)}
+              className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors"
+            >
+              <X size={20} />
+            </button>
+            <img
+              src={linkedImage}
+              alt={activeModule.title}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[90vh] max-w-[85vw] rounded-2xl border border-slate-800 shadow-2xl select-none"
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // مسار العرض 2: التوافق العكسي مع الأدلة البصرية السابقة (Legacy Decks)
+  // =========================================================================
+  const currentSlide = deck.slides?.[activeIdx] || null;
+  const deepDive = currentSlide?.deepDive || null;
+  const currentImage = deck.images?.[activeIdx] || null;
+  const hasValidImage = Boolean(currentImage) && !imgErrors[activeIdx];
+
   return (
-    <div className="min-h-screen bg-[#030712] text-slate-100 pt-24 pb-24 px-4 sm:px-8 relative overflow-hidden" dir="rtl">
+    <div
+      className="min-h-screen bg-[#030712] text-slate-100 pt-24 pb-24 px-4 sm:px-8 relative overflow-hidden"
+      dir="rtl"
+    >
       <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[900px] h-[340px] bg-cyan-500/5 blur-[130px] rounded-full" />
 
       <div className="max-w-7xl mx-auto space-y-8 relative z-10">
-        {/* 1. شريط القيادة العلوي */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
           <Link
             to="/decks"
@@ -391,7 +1388,7 @@ const DeckDetails = () => {
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <LayoutGrid size={13} /> الخريطة الكاملة ({totalSlides})
+                <LayoutGrid size={13} /> الخريطة الكاملة ({totalItems})
               </button>
             </div>
 
@@ -399,7 +1396,6 @@ const DeckDetails = () => {
               onClick={() => triggerDeepEnrichment(deck._id || deckParam, true)}
               disabled={enriching}
               className="bg-slate-900/90 border border-cyan-500/30 hover:border-cyan-400 text-xs font-black text-cyan-300 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all disabled:opacity-50"
-              title="إعادة توليد وتعميق التحليل الهندسي لجميع الشرائح"
             >
               <RefreshCw size={13} className={enriching ? 'animate-spin' : ''} />
               {enriching ? 'جاري التعميق...' : 'تعميق بالذكاء الاصطناعي'}
@@ -423,21 +1419,15 @@ const DeckDetails = () => {
           </div>
         </div>
 
-        {/* 2. رأس الملف الاستراتيجي */}
         <div className="bg-gradient-to-l from-slate-900/90 via-slate-900/60 to-[#060B16] border border-slate-800/90 rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-2xl">
           <div className="space-y-3 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
-                <Terminal size={12} /> TACTICAL PLAYBOOK • {totalSlides} PHASES
+                <Terminal size={12} /> TACTICAL PLAYBOOK • {totalItems} PHASES
               </span>
               {deck.category && (
                 <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950 border border-slate-800 text-cyan-400">
                   {deck.category}
-                </span>
-              )}
-              {deck.isEnriched && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-black bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                  <Sparkles size={11} /> DEEP-DIVE ENRICHED
                 </span>
               )}
             </div>
@@ -457,35 +1447,17 @@ const DeckDetails = () => {
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400 font-bold">نسبة الاستيعاب</span>
               <span className="font-mono font-black text-cyan-400">
-                {Math.round(((activeIdx + 1) / totalSlides) * 100)}%
+                {Math.round(((activeIdx + 1) / totalItems) * 100)}%
               </span>
             </div>
             <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
               <div
                 className="h-full bg-gradient-to-l from-cyan-400 to-emerald-400 transition-all duration-300"
-                style={{ width: `${((activeIdx + 1) / totalSlides) * 100}%` }}
+                style={{ width: `${((activeIdx + 1) / totalItems) * 100}%` }}
               />
-            </div>
-            <div dir="ltr" className="text-[11px] font-mono text-slate-500 text-left">
-              PHASE {String(activeIdx + 1).padStart(2, '0')} OF {String(totalSlides).padStart(2, '0')}
             </div>
           </div>
         </div>
-
-        {/* شريط حالة المسار التوليدي */}
-        {enriching && (
-          <div className="bg-cyan-950/30 border border-cyan-500/30 rounded-2xl px-5 py-3.5 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-cyan-300">
-              <Cpu size={18} className="animate-pulse text-cyan-400 shrink-0" />
-              <span>
-                المسار التوليدي قيد التشغيل: يتم الآن تفكيك الشرائح واستخراج التحليل الهندسي، خطوات التنفيذ، وقوالب التطبيق...
-              </span>
-            </div>
-            <span className="text-[11px] font-mono text-cyan-400/80 hidden sm:inline" dir="ltr">
-              SYNTHESIZING DOSSIER...
-            </span>
-          </div>
-        )}
 
         {enrichError && (
           <div className="bg-amber-950/30 border border-amber-500/30 rounded-2xl px-5 py-3 text-xs font-bold text-amber-300">
@@ -493,408 +1465,86 @@ const DeckDetails = () => {
           </div>
         )}
 
-        {/* 3. منطقة العرض الرئيسية */}
-        {viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {Array.from({ length: totalSlides }).map((_, idx) => {
-              const s = deck.slides?.[idx];
-              const dd = s?.deepDive;
-              const img = deck.images?.[idx];
-              const valid = Boolean(img) && !imgErrors[idx];
-
-              return (
-                <div
-                  key={idx}
-                  onClick={() => {
-                    setActiveIdx(idx);
-                    setViewMode('focus');
-                  }}
-                  className="group cursor-pointer bg-slate-900/70 border border-slate-800 hover:border-cyan-500/50 rounded-3xl overflow-hidden transition-all duration-300 flex flex-col shadow-xl hover:-translate-y-1"
-                >
-                  <div className="relative w-full overflow-hidden bg-[#05070A]">
-                    {valid ? (
-                      <img
-                        src={img}
-                        alt={`Slide ${idx + 1}`}
-                        onError={() => setImgErrors((prev) => ({ ...prev, [idx]: true }))}
-                        className="w-full h-auto block group-hover:scale-[1.02] transition-transform duration-300"
-                      />
-                    ) : (
-                      <SynthesizedTacticalCard
-                        slide={s}
-                        index={idx}
-                        total={totalSlides}
-                        title={deckTitle}
-                        category={deck.category}
-                      />
-                    )}
-                    <div
-                      dir="ltr"
-                      className="absolute top-3 right-3 bg-slate-950/90 border border-slate-700 text-cyan-400 font-mono text-xs font-black px-2.5 py-1 rounded-lg"
-                    >
-                      #{String(idx + 1).padStart(2, '0')}
-                    </div>
-                  </div>
-
-                  {s && (
-                    <div className="p-5 space-y-2.5 border-t border-slate-800/80 flex-1 flex flex-col justify-between">
-                      <div className="space-y-2">
-                        <h3 className="text-base font-black text-white group-hover:text-cyan-400 transition-colors">
-                          {(s.title || `الخطوة ${idx + 1}`).replace(/\*/g, '')}
-                        </h3>
-                        <p className="text-xs text-slate-300 leading-relaxed line-clamp-3">
-                          {dd?.deepExplanation
-                            ? renderHighlightedText(dd.deepExplanation)
-                            : renderHighlightedText(s.text)}
-                        </p>
-                      </div>
-
-                      {dd?.actionableSteps?.length > 0 && (
-                        <div className="pt-3 border-t border-slate-800/70 flex items-center justify-between text-[11px] font-bold text-emerald-400">
-                          <span>{dd.actionableSteps.length} خطوات تنفيذية + قالب جاهز</span>
-                          <span>فتح التفاصيل ◄</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* العمود الأيمن: الشريحة البصرية + أرقام التنقل */}
-            <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center space-y-4">
-              <div className="relative w-full max-w-[440px] rounded-3xl overflow-hidden border border-slate-800 shadow-[0_25px_70px_rgba(0,0,0,0.85)] bg-[#05070A] group">
-                {hasValidImage ? (
-                  <>
-                    <img
-                      src={currentImage}
-                      alt={`Slide ${activeIdx + 1}`}
-                      onError={() => setImgErrors((prev) => ({ ...prev, [activeIdx]: true }))}
-                      className="w-full h-auto block select-none"
-                    />
-                    <button
-                      onClick={() => setLightboxOpen(true)}
-                      className="absolute top-3 left-3 w-9 h-9 rounded-xl bg-slate-950/85 border border-slate-700/80 text-slate-300 hover:text-cyan-400 hover:border-cyan-500/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                      title="تكبير الشريحة"
-                    >
-                      <Maximize2 size={16} />
-                    </button>
-                  </>
-                ) : (
-                  <SynthesizedTacticalCard
-                    slide={currentSlide}
-                    index={activeIdx}
-                    total={totalSlides}
-                    title={deckTitle}
-                    category={deck.category}
-                  />
-                )}
-
-                <button
-                  onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
-                  disabled={activeIdx === 0}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700 text-white flex items-center justify-center disabled:opacity-20 hover:border-cyan-400 hover:text-cyan-300 transition-all"
-                  aria-label="الشريحة السابقة"
-                >
-                  <ChevronRight size={20} />
-                </button>
-
-                <button
-                  onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalSlides - 1))}
-                  disabled={activeIdx === totalSlides - 1}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700 text-white flex items-center justify-center disabled:opacity-20 hover:border-cyan-400 hover:text-cyan-300 transition-all"
-                  aria-label="الشريحة التالية"
-                >
-                  <ChevronLeft size={20} />
-                </button>
-              </div>
-
-              {/* شريط القفز الرقمي السريع */}
-              <div className="w-full max-w-[440px] flex items-center justify-center gap-2 flex-wrap">
-                {Array.from({ length: totalSlides }).map((_, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setActiveIdx(idx)}
-                    className={`h-9 min-w-[38px] px-2.5 rounded-xl font-mono text-xs font-black border transition-all ${
-                      idx === activeIdx
-                        ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-[0_0_20px_rgba(6,182,212,0.35)]'
-                        : idx < activeIdx
-                        ? 'bg-slate-900/90 text-emerald-400 border-emerald-500/30 hover:border-emerald-400'
-                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-600'
-                    }`}
-                  >
-                    {String(idx + 1).padStart(2, '0')}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* العمود الأيسر: الملف الهندسي المعمق */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="bg-slate-900/75 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6 shadow-xl relative overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-4">
-                  <div className="flex items-center gap-2 text-xs font-black text-emerald-400">
-                    <Layers size={15} />
-                    <span>الملف الهندسي المعمق — المرحلة {activeIdx + 1} من {totalSlides}</span>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    استخدم الأسهم ◄ ► للتنقل
-                  </span>
-                </div>
-
-                {currentSlide ? (
-                  <div className="space-y-6">
-                    <div className="space-y-3">
-                      <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
-                        {(currentSlide.title || `المرحلة ${activeIdx + 1}`).replace(/\*/g, '')}
-                      </h2>
-
-                      <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800/90 text-sm text-slate-300 leading-relaxed">
-                        {renderHighlightedText(currentSlide.text)}
-                      </div>
-                    </div>
-
-                    {enriching && !deepDive ? (
-                      <div className="space-y-4 animate-pulse pt-2">
-                        <div className="h-24 bg-slate-950/80 rounded-2xl border border-slate-800" />
-                        <div className="h-32 bg-slate-950/80 rounded-2xl border border-slate-800" />
-                        <div className="h-28 bg-slate-950/80 rounded-2xl border border-slate-800" />
-                      </div>
-                    ) : deepDive ? (
-                      <div className="space-y-5 pt-1">
-                        {deepDive.deepExplanation && (
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2 text-xs font-black text-cyan-400">
-                              <Cpu size={14} />
-                              <span>التحليل الهندسي المعمق (Architectural Breakdown)</span>
-                            </div>
-                            <p className="text-sm md:text-[15px] text-slate-200 leading-loose bg-slate-950/60 border border-slate-800/80 p-4 rounded-2xl">
-                              {renderHighlightedText(deepDive.deepExplanation)}
-                            </p>
-                          </div>
-                        )}
-
-                        {deepDive.realWorldScenario && (
-                          <div className="space-y-2">
-                            <div className="flex items-center gap-2 text-xs font-black text-emerald-400">
-                              <Activity size={14} />
-                              <span>الأثر الميداني والمقارنة العملية (Field Benchmark)</span>
-                            </div>
-                            <div className="text-xs sm:text-sm text-emerald-100/90 leading-relaxed bg-emerald-950/20 border border-emerald-500/25 p-4 rounded-2xl">
-                              {renderHighlightedText(deepDive.realWorldScenario)}
-                            </div>
-                          </div>
-                        )}
-
-                        {Array.isArray(deepDive.actionableSteps) && deepDive.actionableSteps.length > 0 && (
-                          <div className="space-y-2.5">
-                            <div className="text-xs font-black text-white">
-                              بروتوكول التنفيذ الفوري (Actionable Steps):
-                            </div>
-                            <div className="space-y-2">
-                              {deepDive.actionableSteps.map((step, sIdx) => (
-                                <div
-                                  key={sIdx}
-                                  className="flex items-start gap-3 bg-slate-950/80 border border-slate-800/80 p-3.5 rounded-2xl"
-                                >
-                                  <span className="w-6 h-6 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-mono text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
-                                    {sIdx + 1}
-                                  </span>
-                                  <span className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                                    {renderHighlightedText(step)}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {deepDive.blueprintCode && (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2 text-xs font-black text-purple-300">
-                                <Code2 size={14} />
-                                <span>{deepDive.blueprintTitle || 'قالب التطبيق الجاهز'}</span>
-                              </div>
-                              <button
-                                onClick={() => handleCopyCode(deepDive.blueprintCode, activeIdx)}
-                                className="text-[11px] font-bold text-slate-300 hover:text-cyan-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition-colors"
-                              >
-                                {copiedCodeIdx === activeIdx ? (
-                                  <>
-                                    <Check size={12} className="text-emerald-400" /> تم النسخ
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy size={12} /> نسخ القالب
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                            <pre
-                              dir="ltr"
-                              className="p-4 rounded-2xl bg-[#04070E] border border-slate-800 text-xs font-mono text-cyan-200 overflow-x-auto leading-relaxed whitespace-pre-wrap"
-                            >
-                              {deepDive.blueprintCode}
-                            </pre>
-                          </div>
-                        )}
-
-                        {deepDive.proPitfall && (
-                          <div className="flex items-start gap-3 bg-amber-950/25 border border-amber-500/30 p-4 rounded-2xl">
-                            <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
-                            <div className="space-y-1">
-                              <div className="text-xs font-black text-amber-300">
-                                تحذير هندسي — خطأ شائع يجب تجنبه:
-                              </div>
-                              <p className="text-xs sm:text-sm text-amber-100/85 leading-relaxed">
-                                {renderHighlightedText(deepDive.proPitfall)}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="text-sm text-slate-400">
-                    استعرض الشريحة البصرية المقابلة ثم انتقل للمرحلة التالية.
-                  </p>
-                )}
-
-                <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-3">
-                  <button
-                    onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
-                    disabled={activeIdx === 0}
-                    className="px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 hover:border-slate-600 disabled:opacity-30 flex items-center gap-1.5 transition-all"
-                  >
-                    <ChevronRight size={15} /> المرحلة السابقة
-                  </button>
-
-                  {activeIdx < totalSlides - 1 ? (
-                    <button
-                      onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalSlides - 1))}
-                      className="px-5 py-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/40 hover:bg-cyan-500/25 text-xs font-black text-cyan-300 flex items-center gap-1.5 transition-all"
-                    >
-                      المرحلة التالية ({activeIdx + 2}/{totalSlides}) <ChevronLeft size={15} />
-                    </button>
-                  ) : (
-                    <span className="text-xs font-black text-emerald-400 flex items-center gap-1.5">
-                      <CheckCircle2 size={15} /> اكتملت دراسة الملف الهندسي
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {Array.isArray(deck.slides) && deck.slides.length > 1 && (
-                <div className="bg-slate-900/40 border border-slate-800/80 rounded-3xl p-5 space-y-3">
-                  <div className="text-xs font-black text-slate-400 px-1">
-                    هيكل المخطط الكامل (اضغط للانتقال الفوري):
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {deck.slides.map((s, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => setActiveIdx(idx)}
-                        className={`text-right p-3 rounded-2xl border transition-all flex items-start gap-3 ${
-                          idx === activeIdx
-                            ? 'bg-cyan-500/10 border-cyan-500/40 text-white'
-                            : 'bg-slate-950/70 border-slate-800/80 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                        }`}
-                      >
-                        <span
-                          className={`font-mono text-xs font-black px-2 py-0.5 rounded-md shrink-0 ${
-                            idx === activeIdx
-                              ? 'bg-cyan-500 text-slate-950'
-                              : 'bg-slate-900 text-slate-500'
-                          }`}
-                        >
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        <span className="text-xs font-bold line-clamp-1">
-                          {(s.title || `المرحلة ${idx + 1}`).replace(/\*/g, '')}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center space-y-4">
+            <div className="relative w-full max-w-[440px] rounded-3xl overflow-hidden border border-slate-800 shadow-2xl bg-[#05070A]">
+              {hasValidImage ? (
+                <img
+                  src={currentImage}
+                  alt={`Slide ${activeIdx + 1}`}
+                  onError={() => setImgErrors((prev) => ({ ...prev, [activeIdx]: true }))}
+                  className="w-full h-auto block select-none"
+                />
+              ) : (
+                <SynthesizedTacticalCard
+                  slide={currentSlide}
+                  index={activeIdx}
+                  total={totalItems}
+                  title={deckTitle}
+                  category={deck.category}
+                />
               )}
 
-              <div className="bg-gradient-to-l from-slate-900/90 to-[#060C18] border border-slate-800 rounded-3xl p-6 space-y-4">
-                <span className="text-xs font-black text-amber-400 uppercase tracking-wider block">
-                  بروتوكول التنفيذ الميداني (NEXT ACTIONS)
-                </span>
+              <button
+                onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
+                disabled={activeIdx === 0}
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
+              >
+                <ChevronRight size={20} />
+              </button>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <Link
-                    to={forgeTarget}
-                    className="bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 shadow-[0_0_25px_rgba(245,158,11,0.25)] transition-all"
-                  >
-                    <GraduationCap size={19} />
-                    <span>التطبيق العملي في XERIV Forge</span>
-                  </Link>
-
-                  <Link
-                    to={pulseTarget}
-                    className="bg-slate-950 hover:bg-slate-900 border border-cyan-500/40 text-cyan-300 font-bold text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 transition-all"
-                  >
-                    <BookOpen size={18} />
-                    <span>التحليل المعمق في XERIV Pulse</span>
-                  </Link>
-                </div>
-              </div>
+              <button
+                onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1))}
+                disabled={activeIdx === totalItems - 1}
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
+              >
+                <ChevronLeft size={20} />
+              </button>
             </div>
           </div>
-        )}
-      </div>
 
-      {lightboxOpen && hasValidImage && (
-        <div
-          onClick={() => setLightboxOpen(false)}
-          className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4"
-        >
-          <button
-            onClick={() => setLightboxOpen(false)}
-            className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors"
-            aria-label="إغلاق التكبير"
-          >
-            <X size={20} />
-          </button>
-
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveIdx((prev) => Math.max(prev - 1, 0));
-            }}
-            disabled={activeIdx === 0}
-            className="absolute right-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/90 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20 hover:border-cyan-400 transition-all"
-            aria-label="الشريحة السابقة"
-          >
-            <ChevronRight size={22} />
-          </button>
-
-          <img
-            src={currentImage}
-            alt={`Slide ${activeIdx + 1}`}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] max-w-[85vw] rounded-2xl border border-slate-800 shadow-2xl select-none"
-          />
-
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setActiveIdx((prev) => Math.min(prev + 1, totalSlides - 1));
-            }}
-            disabled={activeIdx === totalSlides - 1}
-            className="absolute left-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-slate-900/90 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20 hover:border-cyan-400 transition-all"
-            aria-label="الشريحة التالية"
-          >
-            <ChevronLeft size={22} />
-          </button>
+          <div className="lg:col-span-7 space-y-6">
+            <div className="bg-slate-900/75 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6 shadow-xl">
+              {currentSlide && (
+                <>
+                  <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
+                    {(currentSlide.title || `المرحلة ${activeIdx + 1}`).replace(/\*/g, '')}
+                  </h2>
+                  <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 text-sm text-slate-300 leading-relaxed">
+                    {renderHighlightedText(currentSlide.text)}
+                  </div>
+                  {deepDive?.deepExplanation && (
+                    <p className="text-sm text-slate-200 leading-loose bg-slate-950/60 border border-slate-800 p-4 rounded-2xl">
+                      {renderHighlightedText(deepDive.deepExplanation)}
+                    </p>
+                  )}
+                  {deepDive?.blueprintCode && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-black text-purple-300">
+                          {deepDive.blueprintTitle || 'قالب التطبيق'}
+                        </span>
+                        <button
+                          onClick={() => handleCopySnippet(deepDive.blueprintCode, `legacy_${activeIdx}`)}
+                          className="text-xs text-cyan-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg"
+                        >
+                          {copiedKey === `legacy_${activeIdx}` ? 'تم النسخ' : 'نسخ'}
+                        </button>
+                      </div>
+                      <pre
+                        dir="ltr"
+                        className="p-4 rounded-2xl bg-[#04070E] border border-slate-800 text-xs font-mono text-cyan-200 overflow-x-auto whitespace-pre-wrap"
+                      >
+                        {deepDive.blueprintCode}
+                      </pre>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 };
