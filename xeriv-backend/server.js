@@ -8,6 +8,8 @@ const Article = require('./models/Article');
 const authRoutes = require('./routes/authRoutes');
 const contentRoutes = require('./routes/contentRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+
 
 if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
     console.error('🚨 خطأ قاتل: تأكد من تعريف MONGO_URI و JWT_SECRET داخل ملف .env');
@@ -17,10 +19,16 @@ if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/api/media', require('./routes/mediaRoutes'));
+
+
 
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
+app.use(['/api/superadmin', '/api/super-admin'], superAdminRoutes);
+app.use('/api/content', contentRoutes);
 app.use('/api', contentRoutes);
-app.use('/api/superadmin', superAdminRoutes);
 
 // ترحيل تلقائي لأي أدلة بصرية كانت محفوظة في xeriv_decks.json إلى MongoDB
 const migrateLegacyDecks = async () => {

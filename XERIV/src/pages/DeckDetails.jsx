@@ -19,7 +19,6 @@ import {
   Maximize2,
   X,
   Layers,
-  Cpu,
   Sparkles,
   AlertTriangle,
   Activity,
@@ -33,10 +32,11 @@ import {
   Target,
   HelpCircle,
   Eye,
-  Compass
+  Compass,
+  Image as ImageIcon
 } from 'lucide-react';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5001').replace(/\/api\/?$/, '');
 
 const normalizeInternalRoute = (url, prefix, fallback) => {
   if (!url || typeof url !== 'string') return fallback;
@@ -82,7 +82,24 @@ const isLikelyCodeAsset = (asset) => {
   const type = String(asset.assetType || '').toUpperCase();
   const lang = String(asset.language || '').toLowerCase();
   if (type === 'CODE') return true;
-  if (['javascript', 'js', 'ts', 'typescript', 'python', 'py', 'bash', 'sh', 'json', 'yaml', 'sql', 'html', 'css', 'dockerfile'].includes(lang)) {
+  if (
+    [
+      'javascript',
+      'js',
+      'ts',
+      'typescript',
+      'python',
+      'py',
+      'bash',
+      'sh',
+      'json',
+      'yaml',
+      'sql',
+      'html',
+      'css',
+      'dockerfile'
+    ].includes(lang)
+  ) {
     return true;
   }
   return false;
@@ -114,7 +131,10 @@ const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
       <div className="relative z-10 flex items-center justify-between border-b border-slate-800/90 pb-4">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-[11px] font-mono tracking-widest text-cyan-400 uppercase font-bold" dir="ltr">
+          <span
+            className="text-[11px] font-mono tracking-widest text-cyan-400 uppercase font-bold"
+            dir="ltr"
+          >
             XERIV // ACADEMY
           </span>
         </div>
@@ -145,7 +165,9 @@ const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
 
       <div className="relative z-10 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 font-mono">
         <span className="truncate max-w-[220px]">{title}</span>
-        <span className="text-cyan-400/80 font-bold" dir="ltr">XERIV.SYS</span>
+        <span className="text-cyan-400/80 font-bold" dir="ltr">
+          XERIV.SYS
+        </span>
       </div>
     </div>
   );
@@ -167,7 +189,7 @@ const DeckDetails = () => {
   const [copiedBrief, setCopiedBrief] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
   const [imgErrors, setImgErrors] = useState({});
-  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState('');
 
   // حالات التفاعل والتقدم الخاصة بالكورس التطبيقي
   const [completedModules, setCompletedModules] = useState([]);
@@ -176,6 +198,11 @@ const DeckDetails = () => {
   const [showZeroRoadmap, setShowZeroRoadmap] = useState(true);
 
   const autoEnrichedIdsRef = useRef(new Set());
+
+  const markImageError = useCallback((url) => {
+    if (!url) return;
+    setImgErrors((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  }, []);
 
   const course = useMemo(() => {
     if (!deck) return null;
@@ -297,7 +324,7 @@ const DeckDetails = () => {
     setDeck(null);
     setActiveIdx(0);
     setImgErrors({});
-    setLightboxOpen(false);
+    setLightboxSrc('');
     setEnrichError('');
     setRevealedQuizzes({});
 
@@ -311,8 +338,12 @@ const DeckDetails = () => {
           setDeck(loadedDeck);
 
           const hasEmbeddedCourse = Boolean(
-            (loadedDeck.course && Array.isArray(loadedDeck.course.modules) && loadedDeck.course.modules.length > 0) ||
-            (loadedDeck.blueprint && Array.isArray(loadedDeck.blueprint.modules) && loadedDeck.blueprint.modules.length > 0)
+            (loadedDeck.course &&
+              Array.isArray(loadedDeck.course.modules) &&
+              loadedDeck.course.modules.length > 0) ||
+              (loadedDeck.blueprint &&
+                Array.isArray(loadedDeck.blueprint.modules) &&
+                loadedDeck.blueprint.modules.length > 0)
           );
 
           if (!hasEmbeddedCourse) {
@@ -353,17 +384,19 @@ const DeckDetails = () => {
     return Math.max(imgCount, slideCount);
   }, [deck, hasCourse, courseModules]);
 
+  const safeActiveIdx = Math.min(activeIdx, Math.max(0, totalItems - 1));
+
   useEffect(() => {
     const onKeyDown = (e) => {
       if (!totalItems) return;
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
 
-      if (e.key === 'Escape' && lightboxOpen) {
-        setLightboxOpen(false);
+      if (e.key === 'Escape' && lightboxSrc) {
+        setLightboxSrc('');
         return;
       }
-      if (viewMode !== 'focus' && !lightboxOpen) return;
+      if (viewMode !== 'focus' && !lightboxSrc) return;
 
       if (e.key === 'ArrowLeft') {
         setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1));
@@ -373,7 +406,7 @@ const DeckDetails = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [totalItems, viewMode, lightboxOpen]);
+  }, [totalItems, viewMode, lightboxSrc]);
 
   const handleCopySnippet = (text, key) => {
     if (!text) return;
@@ -444,6 +477,10 @@ const DeckDetails = () => {
     deck.caption ||
     '';
 
+  const deckCoverImage =
+    deck.coverImage || course?.hero?.coverImage || '';
+  const hasValidCoverImage = Boolean(deckCoverImage) && !imgErrors[deckCoverImage];
+
   const triggerKeyword =
     deck.triggerKeyword || course?.hero?.keyword || course?.keyword || '';
 
@@ -473,7 +510,10 @@ const DeckDetails = () => {
         '',
         ...courseModules.map((m, i) => {
           const stepsText = (m.stepByStepExecution || [])
-            .map((st, k) => `  ${k + 1}. **${st.title}**: ${st.instruction} (النتيجة: ${st.expectedResult || ''})`)
+            .map(
+              (st, k) =>
+                `  ${k + 1}. **${st.title}**: ${st.instruction} (النتيجة: ${st.expectedResult || ''})`
+            )
             .join('\n');
           return [
             `## الوحدة ${i + 1}: ${m.title}`,
@@ -516,7 +556,9 @@ const DeckDetails = () => {
             );
           }
           if (dd?.blueprintCode) {
-            block.push(`**${dd.blueprintTitle || 'قالب التطبيق'}:**\n\`\`\`\n${dd.blueprintCode}\n\`\`\``);
+            block.push(
+              `**${dd.blueprintTitle || 'قالب التطبيق'}:**\n\`\`\`\n${dd.blueprintCode}\n\`\`\``
+            );
           }
           return block.join('\n');
         }),
@@ -535,18 +577,18 @@ const DeckDetails = () => {
   // مسار العرض 1: الكورس التطبيقي المتدرج (Zero-to-Hero Interactive Course)
   // =========================================================================
   if (hasCourse) {
-    const activeModule = courseModules[activeIdx] || courseModules[0];
+    const activeModule = courseModules[safeActiveIdx] || courseModules[0];
     const progressPercent = Math.round((completedModules.length / courseModules.length) * 100);
     const isAllCompleted = completedModules.length === courseModules.length;
-    const isCurrentModuleDone = completedModules.includes(activeIdx);
+    const isCurrentModuleDone = completedModules.includes(safeActiveIdx);
 
-    // محاولة ربط الشريحة البصرية المقابلة للوحدة إن وجدت
     const linkedSlideIdx = activeModule?.sourceSlideNumber
       ? Math.max(0, Number(activeModule.sourceSlideNumber) - 1)
-      : activeIdx;
-    const linkedSlide = deck.slides?.[linkedSlideIdx] || deck.slides?.[activeIdx] || null;
-    const linkedImage = deck.images?.[linkedSlideIdx] || deck.images?.[activeIdx] || null;
-    const hasLinkedImage = Boolean(linkedImage) && !imgErrors[linkedSlideIdx];
+      : safeActiveIdx;
+    const linkedSlide = deck.slides?.[linkedSlideIdx] || deck.slides?.[safeActiveIdx] || null;
+    const linkedImage =
+      deck.images?.[linkedSlideIdx] || deck.images?.[safeActiveIdx] || deckCoverImage || null;
+    const hasLinkedImage = Boolean(linkedImage) && !imgErrors[linkedImage];
 
     const assetIsCode = isLikelyCodeAsset(activeModule?.practicalAsset);
 
@@ -612,7 +654,7 @@ const DeckDetails = () => {
           {/* 2. بطاقة الترحيب وتحقيق الوعد (Hero & Promise Banner) */}
           <div className="bg-gradient-to-l from-slate-900/95 via-slate-900/75 to-[#060D19] border border-slate-800/90 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-              <div className="space-y-3.5 max-w-3xl">
+              <div className="space-y-3.5 max-w-3xl flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
                     <Sparkles size={12} /> {course.courseModeLabel || 'مسار تطبيقي من الصفر'}
@@ -654,30 +696,54 @@ const DeckDetails = () => {
                 )}
               </div>
 
-              {/* بطاقة التقدم والإشراف */}
-              <div className="shrink-0 bg-slate-950/95 border border-slate-800 rounded-2xl p-5 min-w-[250px] space-y-4">
-                <div className="space-y-1">
-                  <div className="text-[11px] text-slate-500 font-bold">إشراف وهندسة المسار</div>
-                  <div className="text-sm font-black text-white">
-                    {deck.authorName || 'م. غربي محمد الشريف'}
-                  </div>
-                  <div className="text-[11px] text-emerald-400">
-                    {course.hero?.estimatedTime || `${courseModules.length} وحدات تطبيقية`}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-800/80 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400 font-bold">تقدمك في الكورس</span>
-                    <span className="font-mono font-black text-emerald-400">
-                      {completedModules.length}/{courseModules.length} ({progressPercent}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-300"
-                      style={{ width: `${progressPercent}%` }}
+              {/* بطاقة الغلاف والتقدم والإشراف */}
+              <div className="shrink-0 flex flex-col sm:flex-row lg:flex-col gap-4 w-full lg:w-[290px]">
+                {hasValidCoverImage && (
+                  <div
+                    onClick={() => setLightboxSrc(deckCoverImage)}
+                    className="group relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 cursor-pointer shadow-lg aspect-video lg:aspect-[16/10]"
+                  >
+                    <img
+                      src={deckCoverImage}
+                      alt={deckTitle}
+                      onError={() => markImageError(deckCoverImage)}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end justify-between p-3">
+                      <span className="text-[10px] font-bold text-slate-200 flex items-center gap-1">
+                        <ImageIcon size={11} className="text-cyan-400" /> غلاف المسار
+                      </span>
+                      <span className="text-[10px] font-black text-cyan-300 bg-slate-950/80 px-2 py-0.5 rounded-md border border-slate-700/80 flex items-center gap-1">
+                        <Maximize2 size={10} /> تكبير
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex-1 bg-slate-950/95 border border-slate-800 rounded-2xl p-5 space-y-4">
+                  <div className="space-y-1">
+                    <div className="text-[11px] text-slate-500 font-bold">إشراف وهندسة المسار</div>
+                    <div className="text-sm font-black text-white">
+                      {deck.authorName || 'م. غربي محمد الشريف'}
+                    </div>
+                    <div className="text-[11px] text-emerald-400">
+                      {course.hero?.estimatedTime || `${courseModules.length} وحدات تطبيقية`}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-400 font-bold">تقدمك في الكورس</span>
+                      <span className="font-mono font-black text-emerald-400">
+                        {completedModules.length}/{courseModules.length} ({progressPercent}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-300"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -803,13 +869,13 @@ const DeckDetails = () => {
                       فهرس الوحدات التطبيقية
                     </span>
                     <span className="text-[11px] font-mono text-slate-400">
-                      {activeIdx + 1} / {courseModules.length}
+                      {safeActiveIdx + 1} / {courseModules.length}
                     </span>
                   </div>
 
                   <div className="space-y-2 max-h-[420px] overflow-y-auto pl-1 custom-scrollbar">
                     {courseModules.map((mod, idx) => {
-                      const isActive = idx === activeIdx;
+                      const isActive = idx === safeActiveIdx;
                       const isDone = completedModules.includes(idx);
                       return (
                         <button
@@ -859,7 +925,7 @@ const DeckDetails = () => {
                       <span>الشريحة المرجعية من المنشور</span>
                       {hasLinkedImage && (
                         <button
-                          onClick={() => setLightboxOpen(true)}
+                          onClick={() => setLightboxSrc(linkedImage)}
                           className="text-cyan-400 hover:underline flex items-center gap-1"
                         >
                           <Maximize2 size={12} /> تكبير
@@ -870,10 +936,9 @@ const DeckDetails = () => {
                       <img
                         src={linkedImage}
                         alt={activeModule.title}
-                        onError={() =>
-                          setImgErrors((prev) => ({ ...prev, [linkedSlideIdx]: true }))
-                        }
-                        className="w-full h-auto block"
+                        onError={() => markImageError(linkedImage)}
+                        onClick={() => setLightboxSrc(linkedImage)}
+                        className="w-full h-auto block cursor-zoom-in"
                       />
                     ) : (
                       <SynthesizedTacticalCard
@@ -895,7 +960,7 @@ const DeckDetails = () => {
                   <div className="space-y-3 border-b border-slate-800/80 pb-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
-                        الوحدة 0{activeModule.moduleNumber || activeIdx + 1} من {courseModules.length}
+                        الوحدة 0{activeModule.moduleNumber || safeActiveIdx + 1} من {courseModules.length}
                       </span>
                       <span className="text-xs font-mono text-slate-400">
                         {activeModule.duration || 'تطبيق عملي'}
@@ -981,12 +1046,12 @@ const DeckDetails = () => {
                                 onClick={() =>
                                   handleCopySnippet(
                                     activeModule.prerequisitesAndSetup.setupCommandOrAction,
-                                    `setup_${activeIdx}`
+                                    `setup_${safeActiveIdx}`
                                   )
                                 }
                                 className="text-cyan-400 hover:underline flex items-center gap-1"
                               >
-                                {copiedKey === `setup_${activeIdx}` ? (
+                                {copiedKey === `setup_${safeActiveIdx}` ? (
                                   <>
                                     <Check size={12} /> تم النسخ
                                   </>
@@ -1032,21 +1097,23 @@ const DeckDetails = () => {
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2 text-sm font-black text-emerald-400">
                             <Activity size={17} />
-                            <span>3. التنفيذ العملي خطوة بخطوة (اضغط على كل خطوة عند إنجازها)</span>
+                            <span>
+                              3. التنفيذ العملي خطوة بخطوة (اضغط على كل خطوة عند إنجازها)
+                            </span>
                           </div>
                           <span className="text-[11px] font-mono text-slate-400">
-                            {(completedSteps[activeIdx] || []).length} /{' '}
+                            {(completedSteps[safeActiveIdx] || []).length} /{' '}
                             {activeModule.stepByStepExecution.length}
                           </span>
                         </div>
 
                         <div className="space-y-2.5">
                           {activeModule.stepByStepExecution.map((st, sIdx) => {
-                            const stepDone = (completedSteps[activeIdx] || []).includes(sIdx);
+                            const stepDone = (completedSteps[safeActiveIdx] || []).includes(sIdx);
                             return (
                               <div
                                 key={st.stepNumber || sIdx}
-                                onClick={() => toggleStepComplete(activeIdx, sIdx)}
+                                onClick={() => toggleStepComplete(safeActiveIdx, sIdx)}
                                 className={`cursor-pointer p-4 rounded-2xl border transition-all flex items-start gap-3.5 ${
                                   stepDone
                                     ? 'bg-emerald-950/20 border-emerald-500/40'
@@ -1066,7 +1133,9 @@ const DeckDetails = () => {
                                 <div className="space-y-1.5 flex-1">
                                   <div
                                     className={`text-sm font-black ${
-                                      stepDone ? 'text-emerald-300 line-through opacity-80' : 'text-white'
+                                      stepDone
+                                        ? 'text-emerald-300 line-through opacity-80'
+                                        : 'text-white'
                                     }`}
                                   >
                                     {st.title}
@@ -1109,7 +1178,7 @@ const DeckDetails = () => {
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() =>
-                              handleDownloadAsset(activeModule.practicalAsset, activeIdx)
+                              handleDownloadAsset(activeModule.practicalAsset, safeActiveIdx)
                             }
                             className="text-xs font-bold text-slate-200 hover:text-white bg-slate-950 border border-slate-700 hover:border-purple-500/50 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
                           >
@@ -1119,12 +1188,12 @@ const DeckDetails = () => {
                             onClick={() =>
                               handleCopySnippet(
                                 activeModule.practicalAsset.content,
-                                `asset_${activeIdx}`
+                                `asset_${safeActiveIdx}`
                               )
                             }
                             className="text-xs font-black text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
                           >
-                            {copiedKey === `asset_${activeIdx}` ? (
+                            {copiedKey === `asset_${safeActiveIdx}` ? (
                               <>
                                 <Check size={13} /> تم النسخ!
                               </>
@@ -1168,7 +1237,9 @@ const DeckDetails = () => {
                     <div className="space-y-3">
                       <div className="flex items-center gap-2 text-sm font-black text-cyan-300">
                         <ShieldCheck size={17} />
-                        <span>5. {activeModule.verificationTest.title || 'اختبار التحقق الميداني'}</span>
+                        <span>
+                          5. {activeModule.verificationTest.title || 'اختبار التحقق الميداني'}
+                        </span>
                       </div>
 
                       <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-2xl p-5 space-y-4">
@@ -1180,7 +1251,9 @@ const DeckDetails = () => {
                             </p>
                           </div>
                           <div className="bg-slate-950/80 border border-slate-800 p-3.5 rounded-xl space-y-1">
-                            <div className="font-black text-emerald-400">المخرج الصحيح المتوقع:</div>
+                            <div className="font-black text-emerald-400">
+                              المخرج الصحيح المتوقع:
+                            </div>
                             <p className="text-slate-200 leading-relaxed">
                               {activeModule.verificationTest.expectedOutput}
                             </p>
@@ -1192,11 +1265,12 @@ const DeckDetails = () => {
                             <div className="flex items-start gap-2 text-xs sm:text-sm font-bold text-white">
                               <HelpCircle size={17} className="text-amber-400 shrink-0 mt-0.5" />
                               <span>
-                                سؤال تثبيت المعلومة: {activeModule.verificationTest.quickQuizQuestion}
+                                سؤال تثبيت المعلومة:{' '}
+                                {activeModule.verificationTest.quickQuizQuestion}
                               </span>
                             </div>
 
-                            {revealedQuizzes[activeIdx] ? (
+                            {revealedQuizzes[safeActiveIdx] ? (
                               <div className="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs sm:text-sm text-emerald-200">
                                 <strong>✅ الإجابة النموذجية: </strong>
                                 {activeModule.verificationTest.quickQuizAnswer}
@@ -1205,7 +1279,10 @@ const DeckDetails = () => {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setRevealedQuizzes((prev) => ({ ...prev, [activeIdx]: true }))
+                                  setRevealedQuizzes((prev) => ({
+                                    ...prev,
+                                    [safeActiveIdx]: true
+                                  }))
                                 }
                                 className="text-xs font-black text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
                               >
@@ -1246,14 +1323,14 @@ const DeckDetails = () => {
                   <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
                     <button
                       onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
-                      disabled={activeIdx === 0}
+                      disabled={safeActiveIdx === 0}
                       className="px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 hover:border-slate-600 disabled:opacity-30 flex items-center gap-1.5 transition-all"
                     >
                       <ChevronRight size={15} /> الوحدة السابقة
                     </button>
 
                     <button
-                      onClick={() => toggleModuleComplete(activeIdx)}
+                      onClick={() => toggleModuleComplete(safeActiveIdx)}
                       className={`px-6 py-3 rounded-xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all shadow-lg ${
                         isCurrentModuleDone
                           ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300'
@@ -1263,7 +1340,7 @@ const DeckDetails = () => {
                       <CheckCircle2 size={17} />
                       {isCurrentModuleDone
                         ? 'تم إتمام هذه الوحدة ✓ (اضغط للإلغاء)'
-                        : activeIdx < courseModules.length - 1
+                        : safeActiveIdx < courseModules.length - 1
                         ? 'أتممت التطبيق — انتقل للوحدة التالية ◄'
                         : 'إتمام الوحدة الأخيرة والتخرج من المسار 🏆'}
                     </button>
@@ -1289,7 +1366,8 @@ const DeckDetails = () => {
                           : 'الخطوة التالية بعد التطبيق العملي'}
                       </div>
                       <h3 className="text-lg font-black text-white">
-                        {course.finalGraduation?.headline || 'واصل البناء والتوسع داخل منظومة XERIV'}
+                        {course.finalGraduation?.headline ||
+                          'واصل البناء والتوسع داخل منظومة XERIV'}
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                         {course.finalGraduation?.summary ||
@@ -1321,19 +1399,19 @@ const DeckDetails = () => {
           )}
         </div>
 
-        {lightboxOpen && hasLinkedImage && (
+        {lightboxSrc && (
           <div
-            onClick={() => setLightboxOpen(false)}
+            onClick={() => setLightboxSrc('')}
             className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4"
           >
             <button
-              onClick={() => setLightboxOpen(false)}
+              onClick={() => setLightboxSrc('')}
               className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors"
             >
               <X size={20} />
             </button>
             <img
-              src={linkedImage}
+              src={lightboxSrc}
               alt={activeModule.title}
               onClick={(e) => e.stopPropagation()}
               className="max-h-[90vh] max-w-[85vw] rounded-2xl border border-slate-800 shadow-2xl select-none"
@@ -1347,10 +1425,11 @@ const DeckDetails = () => {
   // =========================================================================
   // مسار العرض 2: التوافق العكسي مع الأدلة البصرية السابقة (Legacy Decks)
   // =========================================================================
-  const currentSlide = deck.slides?.[activeIdx] || null;
+  const currentSlide = deck.slides?.[safeActiveIdx] || null;
   const deepDive = currentSlide?.deepDive || null;
-  const currentImage = deck.images?.[activeIdx] || null;
-  const hasValidImage = Boolean(currentImage) && !imgErrors[activeIdx];
+  const currentImage =
+    deck.images?.[safeActiveIdx] || (safeActiveIdx === 0 ? deckCoverImage : null) || null;
+  const hasValidImage = Boolean(currentImage) && !imgErrors[currentImage];
 
   return (
     <div
@@ -1430,6 +1509,11 @@ const DeckDetails = () => {
                   {deck.category}
                 </span>
               )}
+              {triggerKeyword && (
+                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                  💬 "{triggerKeyword}"
+                </span>
+              )}
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-black text-white leading-tight tracking-tight">
@@ -1443,18 +1527,40 @@ const DeckDetails = () => {
             )}
           </div>
 
-          <div className="shrink-0 bg-slate-950/90 border border-slate-800 rounded-2xl p-4 min-w-[210px] space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400 font-bold">نسبة الاستيعاب</span>
-              <span className="font-mono font-black text-cyan-400">
-                {Math.round(((activeIdx + 1) / totalItems) * 100)}%
-              </span>
-            </div>
-            <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+          <div className="shrink-0 flex flex-col sm:flex-row lg:flex-col gap-3 min-w-[230px]">
+            {hasValidCoverImage && (
               <div
-                className="h-full bg-gradient-to-l from-cyan-400 to-emerald-400 transition-all duration-300"
-                style={{ width: `${((activeIdx + 1) / totalItems) * 100}%` }}
-              />
+                onClick={() => setLightboxSrc(deckCoverImage)}
+                className="group relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 cursor-pointer shadow-lg aspect-video"
+              >
+                <img
+                  src={deckCoverImage}
+                  alt={deckTitle}
+                  onError={() => markImageError(deckCoverImage)}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end justify-between p-2.5">
+                  <span className="text-[10px] font-bold text-slate-200">غلاف الدليل</span>
+                  <span className="text-[10px] font-black text-cyan-300 flex items-center gap-1">
+                    <Maximize2 size={10} /> تكبير
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-400 font-bold">نسبة الاستيعاب</span>
+                <span className="font-mono font-black text-cyan-400">
+                  {safeActiveIdx + 1}/{totalItems} ({Math.round(((safeActiveIdx + 1) / totalItems) * 100)}%)
+                </span>
+              </div>
+              <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-l from-cyan-400 to-emerald-400 transition-all duration-300"
+                  style={{ width: `${((safeActiveIdx + 1) / totalItems) * 100}%` }}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -1465,86 +1571,263 @@ const DeckDetails = () => {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center space-y-4">
-            <div className="relative w-full max-w-[440px] rounded-3xl overflow-hidden border border-slate-800 shadow-2xl bg-[#05070A]">
-              {hasValidImage ? (
-                <img
-                  src={currentImage}
-                  alt={`Slide ${activeIdx + 1}`}
-                  onError={() => setImgErrors((prev) => ({ ...prev, [activeIdx]: true }))}
-                  className="w-full h-auto block select-none"
-                />
-              ) : (
-                <SynthesizedTacticalCard
-                  slide={currentSlide}
-                  index={activeIdx}
-                  total={totalItems}
-                  title={deckTitle}
-                  category={deck.category}
-                />
-              )}
+        {viewMode === 'grid' ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: totalItems }).map((_, idx) => {
+              const s = deck.slides?.[idx] || null;
+              const img = deck.images?.[idx] || null;
+              const validImg = Boolean(img) && !imgErrors[img];
+              return (
+                <div
+                  key={idx}
+                  onClick={() => {
+                    setActiveIdx(idx);
+                    setViewMode('focus');
+                  }}
+                  className={`cursor-pointer rounded-3xl overflow-hidden border transition-all flex flex-col justify-between shadow-xl hover:-translate-y-1 ${
+                    idx === safeActiveIdx
+                      ? 'bg-cyan-950/20 border-cyan-500/50'
+                      : 'bg-slate-900/75 border-slate-800 hover:border-cyan-500/40'
+                  }`}
+                >
+                  {validImg ? (
+                    <img
+                      src={img}
+                      alt={s?.title || `Slide ${idx + 1}`}
+                      onError={() => markImageError(img)}
+                      className="w-full h-auto block"
+                    />
+                  ) : (
+                    <SynthesizedTacticalCard
+                      slide={s}
+                      index={idx}
+                      total={totalItems}
+                      title={deckTitle}
+                      category={deck.category}
+                    />
+                  )}
 
-              <button
-                onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
-                disabled={activeIdx === 0}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
-              >
-                <ChevronRight size={20} />
-              </button>
-
-              <button
-                onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1))}
-                disabled={activeIdx === totalItems - 1}
-                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
-              >
-                <ChevronLeft size={20} />
-              </button>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7 space-y-6">
-            <div className="bg-slate-900/75 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6 shadow-xl">
-              {currentSlide && (
-                <>
-                  <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
-                    {(currentSlide.title || `المرحلة ${activeIdx + 1}`).replace(/\*/g, '')}
-                  </h2>
-                  <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 text-sm text-slate-300 leading-relaxed">
-                    {renderHighlightedText(currentSlide.text)}
+                  <div className="p-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <span className="font-black text-white truncate max-w-[200px]">
+                      {(s?.title || `المرحلة ${idx + 1}`).replace(/\*/g, '')}
+                    </span>
+                    <span className="text-cyan-400 font-bold shrink-0">عرض التفاصيل ◄</span>
                   </div>
-                  {deepDive?.deepExplanation && (
-                    <p className="text-sm text-slate-200 leading-loose bg-slate-950/60 border border-slate-800 p-4 rounded-2xl">
-                      {renderHighlightedText(deepDive.deepExplanation)}
-                    </p>
-                  )}
-                  {deepDive?.blueprintCode && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-black text-purple-300">
-                          {deepDive.blueprintTitle || 'قالب التطبيق'}
-                        </span>
-                        <button
-                          onClick={() => handleCopySnippet(deepDive.blueprintCode, `legacy_${activeIdx}`)}
-                          className="text-xs text-cyan-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg"
-                        >
-                          {copiedKey === `legacy_${activeIdx}` ? 'تم النسخ' : 'نسخ'}
-                        </button>
-                      </div>
-                      <pre
-                        dir="ltr"
-                        className="p-4 rounded-2xl bg-[#04070E] border border-slate-800 text-xs font-mono text-cyan-200 overflow-x-auto whitespace-pre-wrap"
-                      >
-                        {deepDive.blueprintCode}
-                      </pre>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center space-y-4">
+              <div className="relative w-full max-w-[440px] rounded-3xl overflow-hidden border border-slate-800 shadow-2xl bg-[#05070A]">
+                {hasValidImage ? (
+                  <>
+                    <img
+                      src={currentImage}
+                      alt={`Slide ${safeActiveIdx + 1}`}
+                      onError={() => markImageError(currentImage)}
+                      onClick={() => setLightboxSrc(currentImage)}
+                      className="w-full h-auto block select-none cursor-zoom-in"
+                    />
+                    <button
+                      onClick={() => setLightboxSrc(currentImage)}
+                      className="absolute top-3 left-3 px-2.5 py-1.5 rounded-xl bg-slate-950/85 border border-slate-700 text-[11px] font-bold text-cyan-300 flex items-center gap-1 hover:border-cyan-400 transition-colors"
+                    >
+                      <Maximize2 size={12} /> تكبير
+                    </button>
+                  </>
+                ) : (
+                  <SynthesizedTacticalCard
+                    slide={currentSlide}
+                    index={safeActiveIdx}
+                    total={totalItems}
+                    title={deckTitle}
+                    category={deck.category}
+                  />
+                )}
+
+                <button
+                  onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
+                  disabled={safeActiveIdx === 0}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
+                >
+                  <ChevronRight size={20} />
+                </button>
+
+                <button
+                  onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1))}
+                  disabled={safeActiveIdx === totalItems - 1}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
+                >
+                  <ChevronLeft size={20} />
+                </button>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 space-y-6">
+              <div className="bg-slate-900/75 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6 shadow-xl">
+                {currentSlide && (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-black text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 px-3 py-1 rounded-full">
+                        المرحلة {String(safeActiveIdx + 1).padStart(2, '0')} من{' '}
+                        {String(totalItems).padStart(2, '0')}
+                      </span>
                     </div>
-                  )}
-                </>
-              )}
+
+                    <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
+                      {(currentSlide.title || `المرحلة ${safeActiveIdx + 1}`).replace(/\*/g, '')}
+                    </h2>
+
+                    {currentSlide.text && (
+                      <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 text-sm text-slate-300 leading-relaxed">
+                        {renderHighlightedText(currentSlide.text)}
+                      </div>
+                    )}
+
+                    {deepDive?.deepExplanation && (
+                      <div className="space-y-2">
+                        <div className="text-xs font-black text-cyan-400 flex items-center gap-1.5">
+                          <Lightbulb size={15} /> التحليل الهندسي المعمّق
+                        </div>
+                        <p className="text-sm text-slate-200 leading-loose bg-slate-950/60 border border-slate-800 p-4 rounded-2xl">
+                          {renderHighlightedText(deepDive.deepExplanation)}
+                        </p>
+                      </div>
+                    )}
+
+                    {deepDive?.realWorldScenario && (
+                      <div className="p-4 rounded-2xl bg-indigo-950/30 border border-indigo-500/30 text-xs sm:text-sm text-indigo-200 leading-relaxed">
+                        <strong>💡 سيناريو تطبيقي واقعي: </strong>
+                        {renderHighlightedText(deepDive.realWorldScenario)}
+                      </div>
+                    )}
+
+                    {Array.isArray(deepDive?.actionableSteps) &&
+                      deepDive.actionableSteps.length > 0 && (
+                        <div className="space-y-2.5">
+                          <div className="text-xs font-black text-emerald-400 flex items-center gap-1.5">
+                            <Activity size={15} /> خطوات التنفيذ العملية
+                          </div>
+                          <ul className="space-y-2 bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+                            {deepDive.actionableSteps.map((st, k) => (
+                              <li
+                                key={k}
+                                className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200"
+                              >
+                                <span className="w-5 h-5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">
+                                  {k + 1}
+                                </span>
+                                <span>{renderHighlightedText(String(st))}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                    {deepDive?.blueprintCode && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-black text-purple-300">
+                            {deepDive.blueprintTitle || 'قالب التطبيق'}
+                          </span>
+                          <button
+                            onClick={() =>
+                              handleCopySnippet(deepDive.blueprintCode, `legacy_${safeActiveIdx}`)
+                            }
+                            className="text-xs text-cyan-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg flex items-center gap-1"
+                          >
+                            {copiedKey === `legacy_${safeActiveIdx}` ? (
+                              <>
+                                <Check size={12} /> تم النسخ
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={12} /> نسخ
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <pre
+                          dir="ltr"
+                          className="p-4 rounded-2xl bg-[#04070E] border border-slate-800 text-xs font-mono text-cyan-200 overflow-x-auto whitespace-pre-wrap"
+                        >
+                          {deepDive.blueprintCode}
+                        </pre>
+                      </div>
+                    )}
+
+                    {deepDive?.proPitfall && (
+                      <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 text-xs sm:text-sm text-amber-200 flex items-start gap-2.5">
+                        <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
+                        <span>{renderHighlightedText(deepDive.proPitfall)}</span>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-3">
+                  <button
+                    onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
+                    disabled={safeActiveIdx === 0}
+                    className="px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 hover:border-slate-600 disabled:opacity-30 flex items-center gap-1.5 transition-all"
+                  >
+                    <ChevronRight size={15} /> الشريحة السابقة
+                  </button>
+
+                  <button
+                    onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1))}
+                    disabled={safeActiveIdx === totalItems - 1}
+                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black disabled:opacity-30 flex items-center gap-1.5 transition-all"
+                  >
+                    الشريحة التالية <ChevronLeft size={15} />
+                  </button>
+                </div>
+              </div>
+
+              {/* روابط التوسع في منظومة XERIV */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <Link
+                  to={forgeTarget}
+                  className="bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 shadow-[0_0_25px_rgba(245,158,11,0.25)] transition-all"
+                >
+                  <GraduationCap size={19} />
+                  <span>متابعة التطوير في XERIV Forge</span>
+                </Link>
+
+                <Link
+                  to={pulseTarget}
+                  className="bg-slate-950 hover:bg-slate-900 border border-cyan-500/40 text-cyan-300 font-bold text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 transition-all"
+                >
+                  <BookOpen size={18} />
+                  <span>استكشاف مقالات XERIV Pulse</span>
+                </Link>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
+
+      {lightboxSrc && (
+        <div
+          onClick={() => setLightboxSrc('')}
+          className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4"
+        >
+          <button
+            onClick={() => setLightboxSrc('')}
+            className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors"
+          >
+            <X size={20} />
+          </button>
+          <img
+            src={lightboxSrc}
+            alt={deckTitle}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] max-w-[85vw] rounded-2xl border border-slate-800 shadow-2xl select-none"
+          />
+        </div>
+      )}
     </div>
   );
 };

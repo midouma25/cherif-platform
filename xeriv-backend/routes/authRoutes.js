@@ -6,15 +6,20 @@ const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 router.post('/register', async (req, res) => {
     try {
         const { fullName, email, password, companyName } = req.body;
+        const normalizedEmail = String(email || '').trim().toLowerCase();
 
-        if (!fullName || !email || !password) {
+        if (!fullName || !normalizedEmail || !password) {
             return res.status(400).json({ success: false, error: 'يرجى ملء جميع الحقول المطلوبة.' });
         }
 
-        const existingUser = await User.findOne({ email });
+        const existingUser = await User.findOne({
+            email: { $regex: new RegExp(`^${escapeRegex(normalizedEmail)}$`, 'i') }
+        });
         if (existingUser) {
             return res.status(400).json({ success: false, error: 'هذا البريد الإلكتروني مسجل مسبقاً.' });
         }
@@ -23,8 +28,8 @@ router.post('/register', async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, salt);
 
         const user = await User.create({
-            fullName,
-            email,
+            fullName: String(fullName).trim(),
+            email: normalizedEmail,
             password: hashedPassword,
             companyName: companyName || '',
             role: 'client',
@@ -49,9 +54,16 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body;
+        const normalizedEmail = String(email || '').trim().toLowerCase();
 
-        const user = await User.findOne({ email });
-        if (!user) {
+        if (!normalizedEmail || !password) {
+            return res.status(400).json({ success: false, error: 'يرجى إدخال البريد الإلكتروني وكلمة المرور.' });
+        }
+
+        const user = await User.findOne({
+            email: { $regex: new RegExp(`^${escapeRegex(normalizedEmail)}$`, 'i') }
+        });
+        if (!user || !user.password) {
             return res.status(401).json({ success: false, error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' });
         }
 

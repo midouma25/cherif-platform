@@ -13,7 +13,23 @@ import {
   Target
 } from 'lucide-react';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+const RAW_API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+const API_BASE = RAW_API_BASE.replace(/\/api\/?$/, '');
+
+const resolveMediaUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('localhost:5000') || trimmed.includes('127.0.0.1:5000')) return '';
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:')
+  ) {
+    return trimmed;
+  }
+  return `${API_BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
 
 const getSavedCourseProgress = (deckId, totalModules) => {
   if (!deckId || !totalModules) return 0;
@@ -28,8 +44,8 @@ const getSavedCourseProgress = (deckId, totalModules) => {
   }
 };
 
-const DeckCoverFallback = ({ title, category, slideTitle, isCourse, keyword }) => (
-  <div className="relative w-full h-full bg-gradient-to-br from-[#070D19] via-[#050912] to-[#020408] p-6 flex flex-col justify-between overflow-hidden select-none">
+const DeckCoverFallback = ({ title, slideTitle, isCourse }) => (
+  <div className="relative w-full h-full bg-gradient-to-br from-[#070D19] via-[#050912] to-[#020408] p-6 pt-14 pb-16 flex flex-col justify-center overflow-hidden select-none">
     <div
       className="absolute inset-0 opacity-20 pointer-events-none"
       style={{
@@ -38,22 +54,7 @@ const DeckCoverFallback = ({ title, category, slideTitle, isCourse, keyword }) =
         backgroundSize: '24px 24px'
       }}
     />
-    <div className="relative z-10 flex items-center justify-between border-b border-slate-800/80 pb-3">
-      <span className="text-[10px] font-mono tracking-widest text-emerald-400 font-bold" dir="ltr">
-        {isCourse ? 'XERIV // COURSE' : 'XERIV // DECK'}
-      </span>
-      {keyword ? (
-        <span className="text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
-          💬 "{keyword}"
-        </span>
-      ) : category ? (
-        <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full">
-          {category}
-        </span>
-      ) : null}
-    </div>
-
-    <div className="relative z-10 my-auto space-y-3">
+    <div className="relative z-10 space-y-3">
       <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-400">
         {isCourse ? <GraduationCap size={20} /> : <Crosshair size={18} />}
       </div>
@@ -62,11 +63,6 @@ const DeckCoverFallback = ({ title, category, slideTitle, isCourse, keyword }) =
       </h3>
       <div className="w-12 h-1 bg-gradient-to-l from-emerald-400 to-cyan-400 rounded-full" />
     </div>
-
-    <div className="relative z-10 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-500">
-      <span>{isCourse ? 'ZERO-TO-HERO TRACK' : 'TACTICAL BLUEPRINT'}</span>
-      <span className="text-cyan-400/80 font-bold" dir="ltr">XERIV.SYS</span>
-    </div>
   </div>
 );
 
@@ -74,7 +70,7 @@ const Decks = () => {
   const [decks, setDecks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [formatFilter, setFormatFilter] = useState('ALL'); // 'ALL' | 'COURSE' | 'DECK'
+  const [formatFilter, setFormatFilter] = useState('ALL');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [imgErrors, setImgErrors] = useState({});
 
@@ -141,7 +137,6 @@ const Decks = () => {
   return (
     <div className="min-h-screen bg-[#030712] pt-28 pb-20 px-6 lg:px-12" dir="rtl">
       <div className="max-w-7xl mx-auto space-y-10">
-        {/* Header */}
         <div className="border-b border-slate-800/80 pb-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="space-y-2">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
@@ -155,7 +150,6 @@ const Decks = () => {
             </p>
           </div>
 
-          {/* Search Input */}
           <div className="relative w-full lg:w-80">
             <Search size={16} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
@@ -168,7 +162,6 @@ const Decks = () => {
           </div>
         </div>
 
-        {/* شريط تصفية النوع والتصنيفات */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2 bg-slate-900/80 p-1.5 rounded-2xl border border-slate-800">
             {[
@@ -209,7 +202,6 @@ const Decks = () => {
           )}
         </div>
 
-        {/* Grid */}
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
             {[1, 2, 3].map((n) => (
@@ -231,7 +223,9 @@ const Decks = () => {
               const deckIdentifier = deck._id || deck.id || deck.slug;
               const courseObj =
                 deck.course || (Array.isArray(deck.blueprint?.modules) ? deck.blueprint : null);
-              const isCourse = Boolean(courseObj && Array.isArray(courseObj.modules) && courseObj.modules.length > 0);
+              const isCourse = Boolean(
+                courseObj && Array.isArray(courseObj.modules) && courseObj.modules.length > 0
+              );
               const modulesCount = isCourse ? courseObj.modules.length : 0;
 
               const displayTitle = (
@@ -259,7 +253,12 @@ const Decks = () => {
                 Array.isArray(deck.slides) ? deck.slides.length : 0
               );
 
-              const coverImg = deck.images?.[0];
+              const coverImg =
+                resolveMediaUrl(deck.coverImage) ||
+                resolveMediaUrl(courseObj?.hero?.coverImage) ||
+                (deck.images || []).map(resolveMediaUrl).find(Boolean) ||
+                '';
+
               const hasValidCover = Boolean(coverImg) && !imgErrors[deckIdentifier];
               const rawDate = deck.publishedAt || deck.createdAt;
               const formattedDate = rawDate
@@ -289,10 +288,8 @@ const Decks = () => {
                     ) : (
                       <DeckCoverFallback
                         title={displayTitle}
-                        category={deck.category}
                         slideTitle={isCourse ? courseObj.modules?.[0]?.title : deck.slides?.[0]?.title}
                         isCourse={isCourse}
-                        keyword={deck.triggerKeyword}
                       />
                     )}
 

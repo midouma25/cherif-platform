@@ -5,8 +5,18 @@ const User = require('../models/User');
 const Article = require('../models/Article');
 const System = require('../models/System');
 const AuditLog = require('../models/AuditLog');
-const Deck = require('../models/Deck');
 const { protect, superAdminOnly } = require('../middleware/authMiddleware');
+
+let Deck = null;
+try {
+    Deck = require('../models/Deck');
+} catch (_) {
+    try {
+        Deck = require('../models/VisualDeck');
+    } catch (__) {
+        Deck = null;
+    }
+}
 
 const router = express.Router();
 
@@ -31,7 +41,7 @@ const normalizeDeckForAdmin = (doc) => {
     };
 };
 
-// 1. نظرة شاملة + سجل المراقبة (تشمل المقالات، كراش كورسات Forge، والكورسات التطبيقية Decks)
+// 1. نظرة شاملة + سجل المراقبة
 router.get('/overview', async (req, res) => {
     try {
         let deckCollectionDocs = [];
@@ -47,7 +57,7 @@ router.get('/overview', async (req, res) => {
             User.find().select('-password').sort({ createdAt: -1 }),
             Article.find().sort({ isFeatured: -1, createdAt: -1 }).lean(),
             System.find().sort({ createdAt: -1 }),
-            AuditLog.find().sort({ createdAt: -1 }).limit(30)
+            AuditLog ? AuditLog.find().sort({ createdAt: -1 }).limit(30) : Promise.resolve([])
         ]);
 
         const articleDecks = allArticles.filter((a) => a.contentType === 'deck');
@@ -105,12 +115,14 @@ router.patch('/articles/:id/feature', async (req, res) => {
         await article.save();
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: nextState ? 'تثبيت محتوى في الصدارة' : 'إلغاء تثبيت محتوى',
-            target: article.articleTitle
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: nextState ? 'تثبيت محتوى في الصدارة' : 'إلغاء تثبيت محتوى',
+                target: article.articleTitle
+            });
+        }
 
         res.json({ success: true, isFeatured: article.isFeatured });
     } catch (error) {
@@ -147,12 +159,14 @@ router.patch('/decks/:id/feature', async (req, res) => {
         await targetDoc.save();
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: nextState ? 'تثبيت كورس تطبيقي في الصدارة' : 'إلغاء تثبيت كورس تطبيقي',
-            target: targetDoc.articleTitle || targetDoc.title
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: nextState ? 'تثبيت كورس تطبيقي في الصدارة' : 'إلغاء تثبيت كورس تطبيقي',
+                target: targetDoc.articleTitle || targetDoc.title
+            });
+        }
 
         res.json({ success: true, isFeatured: targetDoc.isFeatured });
     } catch (error) {
@@ -189,12 +203,14 @@ router.delete('/decks/:id', async (req, res) => {
         }
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: 'حذف كورس تطبيقي سيادياً',
-            target: deletedTitle
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: 'حذف كورس تطبيقي سيادياً',
+                target: deletedTitle
+            });
+        }
 
         res.json({ success: true });
     } catch (error) {
@@ -220,12 +236,14 @@ router.patch('/users/:id/role', async (req, res) => {
         ).select('-password');
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: `تغيير رتبة إلى ${role}`,
-            target: updated.email
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: `تغيير رتبة إلى ${role}`,
+                target: updated.email
+            });
+        }
 
         res.json({ success: true, user: updated });
     } catch (error) {
@@ -254,12 +272,14 @@ router.patch('/users/:id/manage', async (req, res) => {
         await targetUser.save();
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: 'تعديل سيادي لبيانات حساب',
-            target: targetUser.email
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: 'تعديل سيادي لبيانات حساب',
+                target: targetUser.email
+            });
+        }
 
         res.json({ success: true });
     } catch (error) {
@@ -281,12 +301,14 @@ router.patch('/users/:id/status', async (req, res) => {
         await user.save();
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: user.isActive ? 'إعادة تفعيل حساب' : 'تجميد حساب',
-            target: user.email
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: user.isActive ? 'إعادة تفعيل حساب' : 'تجميد حساب',
+                target: user.email
+            });
+        }
 
         res.json({ success: true, isActive: user.isActive });
     } catch (error) {
@@ -304,12 +326,14 @@ router.delete('/users/:id', async (req, res) => {
         await User.findByIdAndDelete(req.params.id);
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: 'حذف حساب نهائياً',
-            target: target?.email || req.params.id
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: 'حذف حساب نهائياً',
+                target: target?.email || req.params.id
+            });
+        }
 
         res.json({ success: true });
     } catch (error) {
@@ -334,12 +358,14 @@ router.post('/users/:id/licenses', async (req, res) => {
         await user.save();
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: `إصدار ترخيص (${systemName})`,
-            target: user.email
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: `إصدار ترخيص (${systemName})`,
+                target: user.email
+            });
+        }
 
         res.json({ success: true, licenseKey });
     } catch (error) {
@@ -357,12 +383,14 @@ router.delete('/users/:userId/licenses/:licenseId', async (req, res) => {
         await user.save();
 
         const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Super Admin',
-            actorRole: 'superadmin',
-            action: 'سحب ترخيص برمجي',
-            target: user.email
-        });
+        if (AuditLog) {
+            await AuditLog.create({
+                actorName: actor?.fullName || 'Super Admin',
+                actorRole: 'superadmin',
+                action: 'سحب ترخيص برمجي',
+                target: user.email
+            });
+        }
 
         res.json({ success: true });
     } catch (error) {

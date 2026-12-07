@@ -523,6 +523,12 @@ const formatDeckResponse = (doc) => {
     const resolvedCourse =
         obj.course || (obj.blueprint?.version === '2.0-course' ? obj.blueprint : null);
     const modules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
+    const safeImages = Array.isArray(obj.images) ? obj.images.filter(Boolean) : [];
+    const resolvedCoverImage =
+        obj.coverImage ||
+        resolvedCourse?.hero?.coverImage ||
+        safeImages[0] ||
+        '';
 
     return {
         ...obj,
@@ -549,13 +555,14 @@ const formatDeckResponse = (doc) => {
             resolvedCourse?.hero?.keyword ||
             resolvedCourse?.keyword ||
             'XERIV',
+        coverImage: resolvedCoverImage,
         course: resolvedCourse,
         courseMode:
             obj.courseMode || resolvedCourse?.courseMode || obj.archetype || 'build_track',
         strategyType: obj.strategyType || resolvedCourse?.strategyType || 'custom',
         targetOutcome: obj.targetOutcome || resolvedCourse?.hero?.targetOutcome || '',
         modulesCount: obj.modulesCount || modules.length,
-        images: Array.isArray(obj.images) ? obj.images : [],
+        images: safeImages,
         slides: Array.isArray(obj.slides) ? obj.slides : [],
         publishedAt: obj.publishedAt || obj.createdAt
     };
@@ -713,6 +720,7 @@ router.post('/decks', async (req, res) => {
             tags,
             slides,
             images,
+            coverImage,
             course,
             courseMode,
             strategyType,
@@ -746,6 +754,16 @@ router.post('/decks', async (req, res) => {
         }
 
         const safeImages = Array.isArray(images) ? images.filter(Boolean) : [];
+        const resolvedCoverImage =
+            (coverImage ? String(coverImage).trim() : '') ||
+            resolvedCourse?.hero?.coverImage ||
+            safeImages[0] ||
+            '';
+
+        if (resolvedCourse && resolvedCourse.hero && !resolvedCourse.hero.coverImage && resolvedCoverImage) {
+            resolvedCourse.hero.coverImage = resolvedCoverImage;
+        }
+
         let safeSlides = Array.isArray(slides) ? slides : [];
         const courseModules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
 
@@ -794,7 +812,7 @@ router.post('/decks', async (req, res) => {
             });
         }
 
-        if (safeImages.length === 0 && safeSlides.length === 0 && !resolvedCourse && !blueprint) {
+        if (safeImages.length === 0 && safeSlides.length === 0 && !resolvedCourse && !blueprint && !resolvedCoverImage) {
             return res.status(400).json({
                 success: false,
                 error: 'بيانات الكورس ناقصة: يجب توفير وحدات الكورس (course) أو الشرائح (slides).'
@@ -907,6 +925,7 @@ router.post('/decks', async (req, res) => {
             caption: caption || '',
             slides: safeSlides,
             images: safeImages,
+            coverImage: resolvedCoverImage,
 
             course: resolvedCourse,
             courseMode: resolvedCourseMode,
@@ -1022,11 +1041,15 @@ router.put('/decks/:id', protect, adminOrSuper, async (req, res) => {
             caption,
             slides,
             images,
+            coverImage,
             course,
             courseMode,
             strategyType,
             targetOutcome,
             blueprint,
+            forgeCourseUrl,
+            pulseArticleUrl,
+            campaignDraft,
             authorId,
             authorEmail,
             authorName: customAuthorName
@@ -1072,6 +1095,24 @@ router.put('/decks/:id', protect, adminOrSuper, async (req, res) => {
             targetOutcome !== undefined
                 ? targetOutcome
                 : resolvedCourse?.hero?.targetOutcome || doc.targetOutcome || '';
+
+        const safeImages = Array.isArray(images)
+            ? images.filter(Boolean)
+            : Array.isArray(doc.images)
+            ? doc.images.filter(Boolean)
+            : [];
+
+        const resolvedCoverImage =
+            coverImage !== undefined
+                ? String(coverImage || '').trim()
+                : resolvedCourse?.hero?.coverImage ||
+                  doc.coverImage ||
+                  safeImages[0] ||
+                  '';
+
+        if (resolvedCourse && resolvedCourse.hero && !resolvedCourse.hero.coverImage && resolvedCoverImage) {
+            resolvedCourse.hero.coverImage = resolvedCoverImage;
+        }
 
         let safeSlides = Array.isArray(slides) ? slides : Array.isArray(doc.slides) ? doc.slides : [];
         if (courseModules.length > 0) {
@@ -1120,7 +1161,8 @@ router.put('/decks/:id', protect, adminOrSuper, async (req, res) => {
             triggerKeyword: resolvedKeyword,
             caption: caption !== undefined ? caption : doc.caption || '',
             slides: safeSlides,
-            images: Array.isArray(images) ? images.filter(Boolean) : doc.images || [],
+            images: safeImages,
+            coverImage: resolvedCoverImage,
             course: resolvedCourse,
             courseMode: resolvedCourseMode,
             strategyType: resolvedStrategyType,
@@ -1131,6 +1173,10 @@ router.put('/decks/:id', protect, adminOrSuper, async (req, res) => {
             isEnriched: courseModules.length > 0 ? true : doc.isEnriched,
             updatedAt: new Date()
         };
+
+        if (forgeCourseUrl !== undefined) updatePayload.forgeCourseUrl = forgeCourseUrl;
+        if (pulseArticleUrl !== undefined) updatePayload.pulseArticleUrl = pulseArticleUrl;
+        if (campaignDraft !== undefined) updatePayload.campaignDraft = campaignDraft;
 
         if (req.user.role === 'superadmin' && (authorId !== undefined || authorEmail !== undefined)) {
             const resolvedAuth = await resolveAuthorAttribution({
