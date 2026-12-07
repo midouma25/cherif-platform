@@ -38,6 +38,21 @@ import {
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5001').replace(/\/api\/?$/, '');
 
+const resolveMediaUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.includes('localhost:5000') || trimmed.includes('127.0.0.1:5000')) return '';
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:')
+  ) {
+    return trimmed;
+  }
+  return `${API_BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
+
 const normalizeInternalRoute = (url, prefix, fallback) => {
   if (!url || typeof url !== 'string') return fallback;
   const trimmed = url.trim();
@@ -477,8 +492,9 @@ const DeckDetails = () => {
     deck.caption ||
     '';
 
-  const deckCoverImage =
-    deck.coverImage || course?.hero?.coverImage || '';
+  const deckCoverImage = resolveMediaUrl(
+    deck.coverImage || course?.hero?.coverImage || ''
+  );
   const hasValidCoverImage = Boolean(deckCoverImage) && !imgErrors[deckCoverImage];
 
   const triggerKeyword =
@@ -586,8 +602,9 @@ const DeckDetails = () => {
       ? Math.max(0, Number(activeModule.sourceSlideNumber) - 1)
       : safeActiveIdx;
     const linkedSlide = deck.slides?.[linkedSlideIdx] || deck.slides?.[safeActiveIdx] || null;
-    const linkedImage =
-      deck.images?.[linkedSlideIdx] || deck.images?.[safeActiveIdx] || deckCoverImage || null;
+    const linkedImage = resolveMediaUrl(
+      deck.images?.[linkedSlideIdx] || deck.images?.[safeActiveIdx] || deckCoverImage || ''
+    );
     const hasLinkedImage = Boolean(linkedImage) && !imgErrors[linkedImage];
 
     const assetIsCode = isLikelyCodeAsset(activeModule?.practicalAsset);
@@ -1411,7 +1428,7 @@ const DeckDetails = () => {
               <X size={20} />
             </button>
             <img
-              src={lightboxSrc}
+              src={resolveMediaUrl(lightboxSrc)}
               alt={activeModule.title}
               onClick={(e) => e.stopPropagation()}
               className="max-h-[90vh] max-w-[85vw] rounded-2xl border border-slate-800 shadow-2xl select-none"
@@ -1427,8 +1444,9 @@ const DeckDetails = () => {
   // =========================================================================
   const currentSlide = deck.slides?.[safeActiveIdx] || null;
   const deepDive = currentSlide?.deepDive || null;
-  const currentImage =
-    deck.images?.[safeActiveIdx] || (safeActiveIdx === 0 ? deckCoverImage : null) || null;
+  const currentImage = resolveMediaUrl(
+    deck.images?.[safeActiveIdx] || (safeActiveIdx === 0 ? deckCoverImage : null) || ''
+  );
   const hasValidImage = Boolean(currentImage) && !imgErrors[currentImage];
 
   return (
@@ -1575,7 +1593,7 @@ const DeckDetails = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {Array.from({ length: totalItems }).map((_, idx) => {
               const s = deck.slides?.[idx] || null;
-              const img = deck.images?.[idx] || null;
+              const img = resolveMediaUrl(deck.images?.[idx] || '');
               const validImg = Boolean(img) && !imgErrors[img];
               return (
                 <div
@@ -1821,7 +1839,7 @@ const DeckDetails = () => {
             <X size={20} />
           </button>
           <img
-            src={lightboxSrc}
+            src={resolveMediaUrl(lightboxSrc)}
             alt={deckTitle}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90vh] max-w-[85vw] rounded-2xl border border-slate-800 shadow-2xl select-none"

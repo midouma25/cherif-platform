@@ -19,6 +19,58 @@ import {
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+const API_BASE = API_URL.replace(/\/api\/?$/, '');
+
+const resolveMediaUrl = (url) => {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (trimmed.includes('localhost:5000') || trimmed.includes('127.0.0.1:5000')) return '';
+    if (
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:')
+    ) {
+        return trimmed;
+    }
+    return `${API_BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
+
+const CoverThumbnail = ({
+    src,
+    alt,
+    fallbackIcon: FallbackIcon,
+    accentClass = 'text-cyan-400 border-slate-800'
+}) => {
+    const [failed, setFailed] = useState(false);
+    const resolved = resolveMediaUrl(src);
+
+    useEffect(() => {
+        setFailed(false);
+    }, [resolved]);
+
+    if (resolved && !failed) {
+        return (
+            <div className="w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl overflow-hidden border border-slate-700/80 bg-[#060913] shrink-0">
+                <img
+                    src={resolved}
+                    alt={alt || 'غلاف المحتوى'}
+                    onError={() => setFailed(true)}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                />
+            </div>
+        );
+    }
+
+    return (
+        <div
+            className={`w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl bg-[#060913] border flex items-center justify-center shrink-0 ${accentClass}`}
+        >
+            <FallbackIcon className="w-6 h-6 opacity-70" />
+        </div>
+    );
+};
 
 const isCrashCourseItem = (item) =>
     item?.contentType === 'crash_course' ||
@@ -477,18 +529,26 @@ export default function AdminDashboard() {
                                     key={course._id}
                                     className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
                                 >
-                                    <div className="space-y-1.5">
-                                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-bold">
-                                            {course.studioType === 'roadmap_steps'
-                                                ? 'خارطة تنفيذ'
-                                                : 'نظام SaaS'}
-                                        </span>
-                                        <h3 className="text-lg font-black text-white">
-                                            {course.articleTitle}
-                                        </h3>
-                                        <p className="text-xs text-slate-400 line-clamp-2">
-                                            {course.articleExcerpt}
-                                        </p>
+                                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                                        <CoverThumbnail
+                                            src={course.coverImage}
+                                            alt={course.articleTitle}
+                                            fallbackIcon={Compass}
+                                            accentClass="text-emerald-400 border-emerald-500/20"
+                                        />
+                                        <div className="space-y-1.5 min-w-0 flex-1">
+                                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-bold">
+                                                {course.studioType === 'roadmap_steps'
+                                                    ? 'خارطة تنفيذ'
+                                                    : 'نظام SaaS'}
+                                            </span>
+                                            <h3 className="text-lg font-black text-white">
+                                                {course.articleTitle}
+                                            </h3>
+                                            <p className="text-xs text-slate-400 line-clamp-2">
+                                                {course.articleExcerpt}
+                                            </p>
+                                        </div>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         <Link
@@ -553,30 +613,42 @@ export default function AdminDashboard() {
                                     key={deck._id}
                                     className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
                                 >
-                                    <div className="space-y-1.5">
-                                        <div className="flex items-center gap-2">
-                                            <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 text-[11px] font-bold">
-                                                {deck.modulesCount ||
-                                                    deck.course?.modules?.length ||
-                                                    deck.slides?.length ||
-                                                    0}{' '}
-                                                وحدات
-                                            </span>
-                                            {deck.triggerKeyword && (
-                                                <span
-                                                    dir="ltr"
-                                                    className="text-xs font-mono text-cyan-400"
-                                                >
-                                                    #{deck.triggerKeyword}
+                                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                                        <CoverThumbnail
+                                            src={
+                                                deck.coverImage ||
+                                                deck.course?.hero?.coverImage ||
+                                                deck.images?.[0]
+                                            }
+                                            alt={deck.articleTitle || deck.title}
+                                            fallbackIcon={Layers}
+                                            accentClass="text-purple-400 border-purple-500/20"
+                                        />
+                                        <div className="space-y-1.5 min-w-0 flex-1">
+                                            <div className="flex items-center gap-2">
+                                                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 text-[11px] font-bold">
+                                                    {deck.modulesCount ||
+                                                        deck.course?.modules?.length ||
+                                                        deck.slides?.length ||
+                                                        0}{' '}
+                                                    وحدات
                                                 </span>
-                                            )}
+                                                {deck.triggerKeyword && (
+                                                    <span
+                                                        dir="ltr"
+                                                        className="text-xs font-mono text-cyan-400"
+                                                    >
+                                                        #{deck.triggerKeyword}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <h3 className="text-lg font-black text-white">
+                                                {deck.articleTitle || deck.title}
+                                            </h3>
+                                            <p className="text-xs text-slate-400 line-clamp-2">
+                                                {deck.articleExcerpt || deck.excerpt}
+                                            </p>
                                         </div>
-                                        <h3 className="text-lg font-black text-white">
-                                            {deck.articleTitle || deck.title}
-                                        </h3>
-                                        <p className="text-xs text-slate-400 line-clamp-2">
-                                            {deck.articleExcerpt || deck.excerpt}
-                                        </p>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                                         <Link
@@ -646,16 +718,24 @@ export default function AdminDashboard() {
                                     key={art._id}
                                     className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
                                 >
-                                    <div className="space-y-1.5">
-                                        <span className="text-xs font-bold text-cyan-400">
-                                            {art.category}
-                                        </span>
-                                        <h3 className="text-lg font-black text-white">
-                                            {art.articleTitle}
-                                        </h3>
-                                        <p className="text-xs text-slate-400 line-clamp-2">
-                                            {art.articleExcerpt}
-                                        </p>
+                                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                                        <CoverThumbnail
+                                            src={art.coverImage}
+                                            alt={art.articleTitle}
+                                            fallbackIcon={BookOpen}
+                                            accentClass="text-cyan-400 border-cyan-500/20"
+                                        />
+                                        <div className="space-y-1.5 min-w-0 flex-1">
+                                            <span className="text-xs font-bold text-cyan-400">
+                                                {art.category}
+                                            </span>
+                                            <h3 className="text-lg font-black text-white">
+                                                {art.articleTitle}
+                                            </h3>
+                                            <p className="text-xs text-slate-400 line-clamp-2">
+                                                {art.articleExcerpt}
+                                            </p>
+                                        </div>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         <Link

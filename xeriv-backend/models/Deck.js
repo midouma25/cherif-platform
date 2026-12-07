@@ -12,6 +12,7 @@ const deckSchema = new mongoose.Schema(
     caption: { type: String, default: '' },
     category: { type: String, default: 'كورسات وأدلة XERIV التطبيقية' },
     tags: [{ type: String }],
+    coverImage: { type: String, default: '', trim: true },
     images: { type: [String], default: [] },
     slides: { type: [mongoose.Schema.Types.Mixed], default: [] },
 

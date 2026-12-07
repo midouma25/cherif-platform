@@ -27,6 +27,58 @@ import {
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+const API_BASE = API_URL.replace(/\/api\/?$/, '');
+
+const resolveMediaUrl = (url) => {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (trimmed.includes('localhost:5000') || trimmed.includes('127.0.0.1:5000')) return '';
+    if (
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:')
+    ) {
+        return trimmed;
+    }
+    return `${API_BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
+
+const CoverThumbnail = ({
+    src,
+    alt,
+    fallbackIcon: FallbackIcon,
+    accentClass = 'text-cyan-400 border-slate-800'
+}) => {
+    const [failed, setFailed] = useState(false);
+    const resolved = resolveMediaUrl(src);
+
+    useEffect(() => {
+        setFailed(false);
+    }, [resolved]);
+
+    if (resolved && !failed) {
+        return (
+            <div className="w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl overflow-hidden border border-slate-700/80 bg-[#060913] shrink-0">
+                <img
+                    src={resolved}
+                    alt={alt || 'غلاف المحتوى'}
+                    onError={() => setFailed(true)}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                />
+            </div>
+        );
+    }
+
+    return (
+        <div
+            className={`w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl bg-[#060913] border flex items-center justify-center shrink-0 ${accentClass}`}
+        >
+            <FallbackIcon className="w-6 h-6 opacity-70" />
+        </div>
+    );
+};
 
 const isCrashCourseItem = (item) =>
     item?.contentType === 'crash_course' ||
@@ -802,70 +854,78 @@ export default function SuperAdminDashboard() {
                                         key={course._id}
                                         className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800/90 hover:border-emerald-500/40 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                                     >
-                                        <div className="space-y-2 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                {course.isFeatured && (
-                                                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black">
-                                                        مثبت في الصدارة
+                                        <div className="flex items-start gap-4 flex-1 min-w-0">
+                                            <CoverThumbnail
+                                                src={course.coverImage}
+                                                alt={course.articleTitle}
+                                                fallbackIcon={Compass}
+                                                accentClass="text-emerald-400 border-emerald-500/20"
+                                            />
+                                            <div className="space-y-2 flex-1 min-w-0">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    {course.isFeatured && (
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black">
+                                                            مثبت في الصدارة
+                                                        </span>
+                                                    )}
+                                                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-bold">
+                                                        {course.studioType === 'roadmap_steps'
+                                                            ? 'خارطة تنفيذ'
+                                                            : 'نظام SaaS متكامل'}
                                                     </span>
-                                                )}
-                                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-bold">
-                                                    {course.studioType === 'roadmap_steps'
-                                                        ? 'خارطة تنفيذ'
-                                                        : 'نظام SaaS متكامل'}
-                                                </span>
-                                                <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px]">
-                                                    {phasesCount} مراحل تنفيذية
-                                                </span>
-                                                <span
-                                                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                                                        course.status === 'draft'
-                                                            ? 'bg-rose-500/15 text-rose-300'
-                                                            : 'bg-cyan-500/10 text-cyan-300'
-                                                    }`}
-                                                >
-                                                    {course.status === 'draft' ? 'مسودة' : 'منشور'}
-                                                </span>
-                                            </div>
+                                                    <span className="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px]">
+                                                        {phasesCount} مراحل تنفيذية
+                                                    </span>
+                                                    <span
+                                                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                                            course.status === 'draft'
+                                                                ? 'bg-rose-500/15 text-rose-300'
+                                                                : 'bg-cyan-500/10 text-cyan-300'
+                                                        }`}
+                                                    >
+                                                        {course.status === 'draft' ? 'مسودة' : 'منشور'}
+                                                    </span>
+                                                </div>
 
-                                            <h3 className="text-lg font-black text-white">
-                                                {course.articleTitle}
-                                            </h3>
+                                                <h3 className="text-lg font-black text-white">
+                                                    {course.articleTitle}
+                                                </h3>
 
-                                            <p className="text-xs text-slate-400 line-clamp-2">
-                                                {course.articleExcerpt}
-                                            </p>
+                                                <p className="text-xs text-slate-400 line-clamp-2">
+                                                    {course.articleExcerpt}
+                                                </p>
 
-                                            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-400">
-                                                <span className="flex items-center gap-1 text-slate-300">
-                                                    <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-                                                    <span>المؤلف:</span>
-                                                </span>
-                                                <select
-                                                    value={
-                                                        typeof course.author === 'object'
-                                                            ? course.author?._id || 'autofactory'
-                                                            : course.author || 'autofactory'
-                                                    }
-                                                    disabled={busyId === course._id}
-                                                    onChange={(e) =>
-                                                        handleReassignAuthor(
-                                                            course,
-                                                            e.target.value,
-                                                            false
-                                                        )
-                                                    }
-                                                    className="px-2.5 py-1 rounded-lg bg-[#060913] border border-slate-700 text-xs text-slate-200"
-                                                >
-                                                    <option value="autofactory">
-                                                        XERIV AutoFactory
-                                                    </option>
-                                                    {users.map((u) => (
-                                                        <option key={u._id} value={u._id}>
-                                                            {u.fullName}
+                                                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-400">
+                                                    <span className="flex items-center gap-1 text-slate-300">
+                                                        <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                                        <span>المؤلف:</span>
+                                                    </span>
+                                                    <select
+                                                        value={
+                                                            typeof course.author === 'object'
+                                                                ? course.author?._id || 'autofactory'
+                                                                : course.author || 'autofactory'
+                                                        }
+                                                        disabled={busyId === course._id}
+                                                        onChange={(e) =>
+                                                            handleReassignAuthor(
+                                                                course,
+                                                                e.target.value,
+                                                                false
+                                                            )
+                                                        }
+                                                        className="px-2.5 py-1 rounded-lg bg-[#060913] border border-slate-700 text-xs text-slate-200"
+                                                    >
+                                                        <option value="autofactory">
+                                                            XERIV AutoFactory
                                                         </option>
-                                                    ))}
-                                                </select>
+                                                        {users.map((u) => (
+                                                            <option key={u._id} value={u._id}>
+                                                                {u.fullName}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
                                             </div>
                                         </div>
 
@@ -961,73 +1021,85 @@ export default function SuperAdminDashboard() {
                                         key={deck._id}
                                         className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800/90 hover:border-purple-500/40 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                                     >
-                                        <div className="space-y-2 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                {deck.isFeatured && (
-                                                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black">
-                                                        مثبت في الصدارة
+                                        <div className="flex items-start gap-4 flex-1 min-w-0">
+                                            <CoverThumbnail
+                                                src={
+                                                    deck.coverImage ||
+                                                    deck.course?.hero?.coverImage ||
+                                                    deck.images?.[0]
+                                                }
+                                                alt={deck.articleTitle || deck.title}
+                                                fallbackIcon={Layers}
+                                                accentClass="text-purple-400 border-purple-500/20"
+                                            />
+                                            <div className="space-y-2 flex-1 min-w-0">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    {deck.isFeatured && (
+                                                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black">
+                                                            مثبت في الصدارة
+                                                        </span>
+                                                    )}
+                                                    <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 text-[11px] font-bold">
+                                                        {modulesCount} وحدات تطبيقية
                                                     </span>
-                                                )}
-                                                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 text-[11px] font-bold">
-                                                    {modulesCount} وحدات تطبيقية
-                                                </span>
-                                                {deck.triggerKeyword && (
+                                                    {deck.triggerKeyword && (
+                                                        <span
+                                                            dir="ltr"
+                                                            className="px-2.5 py-0.5 rounded-full bg-slate-800 text-cyan-300 font-mono text-[11px]"
+                                                        >
+                                                            #{deck.triggerKeyword}
+                                                        </span>
+                                                    )}
                                                     <span
-                                                        dir="ltr"
-                                                        className="px-2.5 py-0.5 rounded-full bg-slate-800 text-cyan-300 font-mono text-[11px]"
+                                                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                                            deck.status === 'draft'
+                                                                ? 'bg-rose-500/15 text-rose-300'
+                                                                : 'bg-emerald-500/10 text-emerald-300'
+                                                        }`}
                                                     >
-                                                        #{deck.triggerKeyword}
+                                                        {deck.status === 'draft' ? 'مسودة' : 'منشور'}
                                                     </span>
-                                                )}
-                                                <span
-                                                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                                                        deck.status === 'draft'
-                                                            ? 'bg-rose-500/15 text-rose-300'
-                                                            : 'bg-emerald-500/10 text-emerald-300'
-                                                    }`}
-                                                >
-                                                    {deck.status === 'draft' ? 'مسودة' : 'منشور'}
-                                                </span>
-                                            </div>
+                                                </div>
 
-                                            <h3 className="text-lg font-black text-white">
-                                                {deck.articleTitle || deck.title}
-                                            </h3>
+                                                <h3 className="text-lg font-black text-white">
+                                                    {deck.articleTitle || deck.title}
+                                                </h3>
 
-                                            <p className="text-xs text-slate-400 line-clamp-2">
-                                                {deck.articleExcerpt || deck.excerpt}
-                                            </p>
+                                                <p className="text-xs text-slate-400 line-clamp-2">
+                                                    {deck.articleExcerpt || deck.excerpt}
+                                                </p>
 
-                                            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-400">
-                                                <span className="flex items-center gap-1 text-slate-300">
-                                                    <UserCheck className="w-3.5 h-3.5 text-purple-400" />
-                                                    <span>المؤلف:</span>
-                                                </span>
-                                                <select
-                                                    value={
-                                                        typeof deck.author === 'object'
-                                                            ? deck.author?._id || 'autofactory'
-                                                            : deck.author || 'autofactory'
-                                                    }
-                                                    disabled={busyId === deck._id}
-                                                    onChange={(e) =>
-                                                        handleReassignAuthor(
-                                                            deck,
-                                                            e.target.value,
-                                                            true
-                                                        )
-                                                    }
-                                                    className="px-2.5 py-1 rounded-lg bg-[#060913] border border-slate-700 text-xs text-slate-200"
-                                                >
-                                                    <option value="autofactory">
-                                                        XERIV AutoFactory
-                                                    </option>
-                                                    {users.map((u) => (
-                                                        <option key={u._id} value={u._id}>
-                                                            {u.fullName}
+                                                <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-400">
+                                                    <span className="flex items-center gap-1 text-slate-300">
+                                                        <UserCheck className="w-3.5 h-3.5 text-purple-400" />
+                                                        <span>المؤلف:</span>
+                                                    </span>
+                                                    <select
+                                                        value={
+                                                            typeof deck.author === 'object'
+                                                                ? deck.author?._id || 'autofactory'
+                                                                : deck.author || 'autofactory'
+                                                        }
+                                                        disabled={busyId === deck._id}
+                                                        onChange={(e) =>
+                                                            handleReassignAuthor(
+                                                                deck,
+                                                                e.target.value,
+                                                                true
+                                                            )
+                                                        }
+                                                        className="px-2.5 py-1 rounded-lg bg-[#060913] border border-slate-700 text-xs text-slate-200"
+                                                    >
+                                                        <option value="autofactory">
+                                                            XERIV AutoFactory
                                                         </option>
-                                                    ))}
-                                                </select>
+                                                        {users.map((u) => (
+                                                            <option key={u._id} value={u._id}>
+                                                                {u.fullName}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
                                             </div>
                                         </div>
 
@@ -1123,56 +1195,64 @@ export default function SuperAdminDashboard() {
                                     key={art._id}
                                     className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800/90 hover:border-cyan-500/40 transition flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                                 >
-                                    <div className="space-y-2 flex-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            {art.isFeatured && (
-                                                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black">
-                                                    مثبت في الصدارة
+                                    <div className="flex items-start gap-4 flex-1 min-w-0">
+                                        <CoverThumbnail
+                                            src={art.coverImage}
+                                            alt={art.articleTitle}
+                                            fallbackIcon={BookOpen}
+                                            accentClass="text-cyan-400 border-cyan-500/20"
+                                        />
+                                        <div className="space-y-2 flex-1 min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {art.isFeatured && (
+                                                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-black">
+                                                        مثبت في الصدارة
+                                                    </span>
+                                                )}
+                                                <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[11px] font-bold">
+                                                    {art.category}
                                                 </span>
-                                            )}
-                                            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-[11px] font-bold">
-                                                {art.category}
-                                            </span>
-                                            <span className="text-[11px] text-slate-500">
-                                                {art.readingTime || 5} دقائق قراءة
-                                            </span>
-                                        </div>
+                                                <span className="text-[11px] text-slate-500">
+                                                    {art.readingTime || 5} دقائق قراءة
+                                                </span>
+                                            </div>
 
-                                        <h3 className="text-lg font-black text-white">
-                                            {art.articleTitle}
-                                        </h3>
+                                            <h3 className="text-lg font-black text-white">
+                                                {art.articleTitle}
+                                            </h3>
 
-                                        <p className="text-xs text-slate-400 line-clamp-2">
-                                            {art.articleExcerpt}
-                                        </p>
+                                            <p className="text-xs text-slate-400 line-clamp-2">
+                                                {art.articleExcerpt}
+                                            </p>
 
-                                        <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-400">
-                                            <span className="text-slate-300">المؤلف:</span>
-                                            <select
-                                                value={
-                                                    typeof art.author === 'object'
-                                                        ? art.author?._id || 'autofactory'
-                                                        : art.author || 'autofactory'
-                                                }
-                                                disabled={busyId === art._id}
-                                                onChange={(e) =>
-                                                    handleReassignAuthor(
-                                                        art,
-                                                        e.target.value,
-                                                        false
-                                                    )
-                                                }
-                                                className="px-2.5 py-1 rounded-lg bg-[#060913] border border-slate-700 text-xs text-slate-200"
-                                            >
-                                                <option value="autofactory">
-                                                    XERIV AutoFactory
-                                                </option>
-                                                {users.map((u) => (
-                                                    <option key={u._id} value={u._id}>
-                                                        {u.fullName}
+                                            <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-400">
+                                                <span className="text-slate-300">المؤلف:</span>
+                                                <select
+                                                    value={
+                                                        typeof art.author === 'object'
+                                                            ? art.author?._id || 'autofactory'
+                                                            : art.author || 'autofactory'
+                                                    }
+                                                    disabled={busyId === art._id}
+                                                    onChange={(e) =>
+                                                        handleReassignAuthor(
+                                                            art,
+                                                            e.target.value,
+                                                            false
+                                                        )
+                                                    }
+                                                    className="px-2.5 py-1 rounded-lg bg-[#060913] border border-slate-700 text-xs text-slate-200"
+                                                >
+                                                    <option value="autofactory">
+                                                        XERIV AutoFactory
                                                     </option>
-                                                ))}
-                                            </select>
+                                                    {users.map((u) => (
+                                                        <option key={u._id} value={u._id}>
+                                                            {u.fullName}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
                                         </div>
                                     </div>
 
