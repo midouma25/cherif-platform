@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-dom';
 import {
     ArrowRight,
@@ -13,7 +13,6 @@ import {
     CheckCircle2,
     AlertCircle,
     FileCode,
-    Eye,
     UserCheck,
     ChevronDown,
     ChevronUp,
@@ -26,10 +25,29 @@ import {
     Copy,
     Check,
     RefreshCw,
-    ExternalLink
+    ExternalLink,
+    Loader2,
+    X,
+    Star,
+    Link2
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+const API_BASE = API_URL.replace(/\/api\/?$/, '');
+
+const resolveMediaUrl = (url) => {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:')
+    ) {
+        return trimmed;
+    }
+    return `${API_BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
 
 const createEmptySection = () => ({
     heading: '',
@@ -84,6 +102,9 @@ export default function AdminStudio() {
     const location = useLocation();
     const [searchParams] = useSearchParams();
 
+    const coverFileInputRef = useRef(null);
+    const slidesFileInputRef = useRef(null);
+
     const editId = searchParams.get('edit') || searchParams.get('id') || '';
     const requestedType =
         searchParams.get('type') ||
@@ -97,6 +118,8 @@ export default function AdminStudio() {
     const [loadingInitial, setLoadingInitial] = useState(Boolean(editId));
     const [saving, setSaving] = useState(false);
     const [enriching, setEnriching] = useState(false);
+    const [uploadingCover, setUploadingCover] = useState(false);
+    const [uploadingSlides, setUploadingSlides] = useState(false);
     const [feedback, setFeedback] = useState({ type: '', message: '', viewUrl: '' });
 
     // نوع المحتوى النشط: 'article' | 'crash_course' | 'deck'
@@ -113,13 +136,15 @@ export default function AdminStudio() {
         return 'article';
     });
 
-    // الحقول المشتركة
+    // الحقول المشتركة لجميع المسارات
     const [title, setTitle] = useState('');
     const [excerpt, setExcerpt] = useState('');
     const [category, setCategory] = useState('هندسة النظم التقنية');
     const [tags, setTags] = useState('');
     const [status, setStatus] = useState('published');
     const [selectedAuthorId, setSelectedAuthorId] = useState('');
+    const [coverImage, setCoverImage] = useState('');
+    const [coverUrlInput, setCoverUrlInput] = useState('');
 
     // حقول المقال وكراش كورس Forge
     const [sections, setSections] = useState([createEmptySection()]);
@@ -155,6 +180,102 @@ export default function AdminStudio() {
     });
 
     const isSuperAdmin = currentUser?.role === 'superadmin';
+
+    // ==========================================
+    // دالة رفع الملفات إلى السيرفر (/api/media/upload)
+    // ==========================================
+    const uploadFilesToServer = async (fileList) => {
+        const files = Array.from(fileList || []).filter(Boolean);
+        if (files.length === 0) return [];
+
+        const formData = new FormData();
+        files.forEach((file) => {
+            formData.append('files', file);
+        });
+
+        const res = await fetch(`${API_URL}/media/upload`, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${getToken()}`
+            },
+            body: formData
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            throw new Error(data.error || 'فشل رفع الصور إلى الخادم.');
+        }
+
+        if (Array.isArray(data.urls)) return data.urls;
+        if (typeof data.url === 'string') return [data.url];
+        return [];
+    };
+
+    const handleCoverFileChange = async (e) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+
+        setUploadingCover(true);
+        setFeedback({ type: '', message: '', viewUrl: '' });
+        try {
+            const uploadedUrls = await uploadFilesToServer([files[0]]);
+            if (uploadedUrls.length > 0) {
+                setCoverImage(uploadedUrls[0]);
+                setFeedback({
+                    type: 'success',
+                    message: 'تم رفع صورة الغلاف بنجاح. لا تنسَ الضغط على زر الحفظ لتثبيتها.'
+                });
+            }
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err.message || 'تعذر رفع صورة الغلاف.'
+            });
+        } finally {
+            setUploadingCover(false);
+            if (coverFileInputRef.current) {
+                coverFileInputRef.current.value = '';
+            }
+        }
+    };
+
+    const handleApplyCoverUrl = () => {
+        const trimmed = coverUrlInput.trim();
+        if (!trimmed) return;
+        setCoverImage(trimmed);
+        setCoverUrlInput('');
+    };
+
+    const handleSlideFilesChange = async (e) => {
+        const files = e.target.files;
+        if (!files || files.length === 0) return;
+
+        setUploadingSlides(true);
+        setFeedback({ type: '', message: '', viewUrl: '' });
+        try {
+            const uploadedUrls = await uploadFilesToServer(files);
+            if (uploadedUrls.length > 0) {
+                setDeckImages((prev) => [...prev, ...uploadedUrls]);
+                if (!coverImage) {
+                    setCoverImage(uploadedUrls[0]);
+                }
+                setFeedback({
+                    type: 'success',
+                    message: `تم رفع (${uploadedUrls.length}) شرائح بصرية بنجاح.`
+                });
+            }
+        } catch (err) {
+            setFeedback({
+                type: 'error',
+                message: err.message || 'تعذر رفع الشرائح البصرية.'
+            });
+        } finally {
+            setUploadingSlides(false);
+            if (slidesFileInputRef.current) {
+                slidesFileInputRef.current.value = '';
+            }
+        }
+    };
 
     // 1. التحقق من هوية المستخدم وجلب قائمة المؤلفين
     useEffect(() => {
@@ -210,6 +331,8 @@ export default function AdminStudio() {
         );
         setTags(Array.isArray(doc.tags) ? doc.tags.join(', ') : doc.tags || '');
         setStatus(doc.status || 'published');
+        setCoverImage(doc.coverImage || doc.courseBlueprint?.hero?.coverImage || '');
+
         if (doc.author) {
             setSelectedAuthorId(typeof doc.author === 'object' ? doc.author._id : doc.author);
         } else if (doc.authorId) {
@@ -301,6 +424,8 @@ export default function AdminStudio() {
         setCategory(doc.category || 'كورسات وأدلة XERIV التطبيقية');
         setTags(Array.isArray(doc.tags) ? doc.tags.join(', ') : doc.tags || '');
         setStatus(doc.status || 'published');
+        setCoverImage(doc.coverImage || resolvedCourse?.hero?.coverImage || '');
+
         if (doc.author) {
             setSelectedAuthorId(typeof doc.author === 'object' ? doc.author._id : doc.author);
         } else if (doc.authorId) {
@@ -358,7 +483,6 @@ export default function AdminStudio() {
                 }))
             );
         } else if (Array.isArray(doc.slides) && doc.slides.length > 0) {
-            // تحويل الشرائح القديمة إلى وحدات قابلة للتعديل الكامل
             setModules(
                 doc.slides.map((s, idx) => ({
                     moduleNumber: s.slideNumber || idx + 1,
@@ -431,7 +555,6 @@ export default function AdminStudio() {
                     return;
                 }
 
-                // محاولة أخيرة من مسار الكورسات التطبيقية
                 const deckRes = await fetch(`${API_URL}/content/decks/${editId}`);
                 const deckData = await deckRes.json();
                 if (deckData.success && deckData.data) {
@@ -632,6 +755,9 @@ export default function AdminStudio() {
         const trimmed = newImageUrl.trim();
         if (!trimmed) return;
         setDeckImages((prev) => [...prev, trimmed]);
+        if (!coverImage) {
+            setCoverImage(trimmed);
+        }
         setNewImageUrl('');
     };
 
@@ -643,6 +769,7 @@ export default function AdminStudio() {
     // بناء الحمولات (Payloads) والحفظ
     // ==========================================
     const buildDeckPayload = () => {
+        const cleanCover = coverImage.trim();
         const normalizedModules = modules.map((m, idx) => ({
             moduleNumber: idx + 1,
             sourceSlideNumber: idx + 1,
@@ -678,7 +805,8 @@ export default function AdminStudio() {
                 title: title.trim(),
                 subtitle: excerpt.trim(),
                 keyword: triggerKeyword.trim() || 'XERIV',
-                targetOutcome: deckTargetOutcome.trim()
+                targetOutcome: deckTargetOutcome.trim(),
+                coverImage: cleanCover
             },
             modules: normalizedModules
         };
@@ -712,6 +840,7 @@ export default function AdminStudio() {
                 .map((t) => t.trim())
                 .filter(Boolean),
             status,
+            coverImage: cleanCover,
             triggerKeyword: triggerKeyword.trim() || 'XERIV',
             courseMode,
             strategyType,
@@ -731,6 +860,7 @@ export default function AdminStudio() {
     };
 
     const buildArticleOrForgePayload = () => {
+        const cleanCover = coverImage.trim();
         const cleanSections = sections
             .filter((s) => s.heading.trim() || s.body.trim() || s.codeSnippet.trim())
             .map((s) => ({
@@ -749,6 +879,7 @@ export default function AdminStudio() {
                 .map((t) => t.trim())
                 .filter(Boolean),
             status,
+            coverImage: cleanCover,
             sections: cleanSections,
             contentType: contentMode === 'crash_course' ? 'crash_course' : 'article',
             studioType:
@@ -768,7 +899,8 @@ export default function AdminStudio() {
                 hero: {
                     title: title.trim(),
                     subtitle: excerpt.trim(),
-                    targetOutcome: forgeTargetOutcome.trim()
+                    targetOutcome: forgeTargetOutcome.trim(),
+                    coverImage: cleanCover
                 },
                 phases: phases
                     .filter((p) => p.title.trim() || p.description.trim())
@@ -942,6 +1074,7 @@ export default function AdminStudio() {
     };
 
     const dashboardBackPath = isSuperAdmin ? '/super-admin' : '/admin';
+    const previewCoverUrl = resolveMediaUrl(coverImage);
 
     if (loadingInitial) {
         return (
@@ -975,7 +1108,7 @@ export default function AdminStudio() {
                         <div>
                             <div className="flex items-center gap-2">
                                 <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                                    XERIV STUDIO v2.5
+                                    XERIV STUDIO v2.6
                                 </span>
                                 {editId && (
                                     <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
@@ -1029,7 +1162,7 @@ export default function AdminStudio() {
                         <button
                             type="button"
                             onClick={handleSave}
-                            disabled={saving}
+                            disabled={saving || uploadingCover || uploadingSlides}
                             className="px-5 py-2.5 rounded-xl bg-gradient-to-l from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-black text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition disabled:opacity-50"
                         >
                             <Save className="w-4 h-4" />
@@ -1146,7 +1279,7 @@ export default function AdminStudio() {
                     </div>
                 )}
 
-                {/* البطاقة الأساسية: الهوية والبيانات الوصفية */}
+                {/* البطاقة الأساسية: الهوية والبيانات الوصفية + صورة الغلاف لجميع المسارات */}
                 <section className="bg-[#0B1120] border border-slate-800/90 rounded-3xl p-6 sm:p-8 space-y-6">
                     <div className="flex items-center justify-between border-b border-slate-800/80 pb-4">
                         <div className="flex items-center gap-2.5">
@@ -1191,6 +1324,151 @@ export default function AdminStudio() {
                                 placeholder="وصف مركز يوضح القيمة الهندسية والنتيجة العملية التي سيحصل عليها القارئ أو المتدرب..."
                                 className="w-full px-4 py-3 rounded-xl bg-[#060913] border border-slate-800 text-slate-200 text-sm focus:outline-none focus:border-cyan-500"
                             />
+                        </div>
+
+                        {/* قسم رفع صورة الغلاف لجميع المسارات (Pulse / Forge / Decks) */}
+                        <div className="lg:col-span-2 p-5 rounded-2xl bg-[#060913] border border-slate-800/90 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <label className="flex items-center gap-2 text-xs font-black text-cyan-300">
+                                    <ImageIcon className="w-4 h-4 text-cyan-400" />
+                                    <span>
+                                        صورة الغلاف الرئيسية ({contentMode === 'deck'
+                                            ? 'غلاف الكورس / الدليل'
+                                            : contentMode === 'crash_course'
+                                            ? 'غلاف كراش كورس Forge'
+                                            : 'غلاف المقال في Pulse'})
+                                    </span>
+                                </label>
+                                {coverImage && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setCoverImage('')}
+                                        className="text-xs font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                        <span>إزالة الغلاف</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            <input
+                                ref={coverFileInputRef}
+                                type="file"
+                                accept="image/*"
+                                onChange={handleCoverFileChange}
+                                className="hidden"
+                            />
+
+                            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                                {/* معاينة صورة الغلاف */}
+                                <div className="md:col-span-5">
+                                    {previewCoverUrl ? (
+                                        <div className="relative group aspect-video rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
+                                            <img
+                                                src={previewCoverUrl}
+                                                alt="Cover Preview"
+                                                className="w-full h-full object-cover"
+                                            />
+                                            <div className="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => coverFileInputRef.current?.click()}
+                                                    className="px-3 py-1.5 rounded-xl bg-cyan-500 text-slate-950 text-xs font-black"
+                                                >
+                                                    تغيير الصورة
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCoverImage('')}
+                                                    className="px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-black"
+                                                >
+                                                    حذف
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div
+                                            onClick={() => coverFileInputRef.current?.click()}
+                                            className="aspect-video rounded-2xl border-2 border-dashed border-slate-800 hover:border-cyan-500/50 bg-[#0B1120]/60 flex flex-col items-center justify-center gap-2 cursor-pointer transition p-4 text-center"
+                                        >
+                                            {uploadingCover ? (
+                                                <>
+                                                    <Loader2 className="w-7 h-7 text-cyan-400 animate-spin" />
+                                                    <span className="text-xs font-bold text-cyan-300">
+                                                        جاري رفع صورة الغلاف...
+                                                    </span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Upload className="w-7 h-7 text-slate-500" />
+                                                    <span className="text-xs font-bold text-slate-300">
+                                                        اضغط لرفع صورة غلاف من جهازك
+                                                    </span>
+                                                    <span className="text-[11px] text-slate-500">
+                                                        PNG, JPG, WEBP (حتى 15MB)
+                                                    </span>
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* أزرار الرفع وإدخال الرابط البديل */}
+                                <div className="md:col-span-7 space-y-3">
+                                    <div className="flex flex-wrap items-center gap-2.5">
+                                        <button
+                                            type="button"
+                                            disabled={uploadingCover}
+                                            onClick={() => coverFileInputRef.current?.click()}
+                                            className="px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-xs font-black flex items-center gap-2 transition disabled:opacity-50"
+                                        >
+                                            {uploadingCover ? (
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                            ) : (
+                                                <Upload className="w-4 h-4" />
+                                            )}
+                                            <span>
+                                                {uploadingCover
+                                                    ? 'جاري الرفع...'
+                                                    : 'رفع صورة غلاف من الجهاز'}
+                                            </span>
+                                        </button>
+                                    </div>
+
+                                    <div className="space-y-1.5">
+                                        <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                                            <Link2 className="w-3 h-3" />
+                                            <span>أو ألصق رابط صورة غلاف مباشر (URL):</span>
+                                        </span>
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="url"
+                                                dir="ltr"
+                                                value={coverUrlInput}
+                                                onChange={(e) => setCoverUrlInput(e.target.value)}
+                                                placeholder="https://example.com/cover.webp"
+                                                className="flex-1 px-3.5 py-2 rounded-xl bg-[#0B1120] border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleApplyCoverUrl}
+                                                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition"
+                                            >
+                                                تعيين الرابط
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {coverImage && (
+                                        <p
+                                            dir="ltr"
+                                            className="text-[11px] font-mono text-emerald-400/90 truncate bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800/80"
+                                        >
+                                            {coverImage}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
                         </div>
 
                         <div>
@@ -2005,19 +2283,51 @@ export default function AdminStudio() {
                             })}
                         </div>
 
-                        {/* الشرائح البصرية المرافقة (اختياري) */}
-                        <div className="pt-4 border-t border-slate-800 space-y-3">
-                            <label className="flex items-center gap-2 text-xs font-bold text-slate-400">
-                                <ImageIcon className="w-4 h-4 text-purple-400" />
-                                <span>روابط الصور / الشرائح البصرية المرافقة (اختياري)</span>
-                            </label>
+                        {/* الشرائح البصرية المرافقة: رفع مباشر من الجهاز + روابط */}
+                        <div className="pt-4 border-t border-slate-800 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <label className="flex items-center gap-2 text-xs font-black text-purple-300">
+                                    <ImageIcon className="w-4 h-4 text-purple-400" />
+                                    <span>
+                                        الشرائح البصرية المرافقة ({deckImages.length} شريحة)
+                                    </span>
+                                </label>
+
+                                <input
+                                    ref={slidesFileInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    onChange={handleSlideFilesChange}
+                                    className="hidden"
+                                />
+
+                                <button
+                                    type="button"
+                                    disabled={uploadingSlides}
+                                    onClick={() => slidesFileInputRef.current?.click()}
+                                    className="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-black flex items-center gap-2 transition disabled:opacity-50"
+                                >
+                                    {uploadingSlides ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                        <Upload className="w-4 h-4" />
+                                    )}
+                                    <span>
+                                        {uploadingSlides
+                                            ? 'جاري رفع الشرائح...'
+                                            : 'رفع صور الشرائح من الجهاز (متعدد)'}
+                                    </span>
+                                </button>
+                            </div>
+
                             <div className="flex gap-2">
                                 <input
                                     type="url"
                                     dir="ltr"
                                     value={newImageUrl}
                                     onChange={(e) => setNewImageUrl(e.target.value)}
-                                    placeholder="https://..."
+                                    placeholder="أو أضف رابط شريحة مباشر: https://..."
                                     className="flex-1 px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-xs text-slate-200"
                                 />
                                 <button
@@ -2025,30 +2335,59 @@ export default function AdminStudio() {
                                     onClick={addDeckImage}
                                     className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white"
                                 >
-                                    إضافة صورة
+                                    إضافة رابط
                                 </button>
                             </div>
+
                             {deckImages.length > 0 && (
-                                <div className="flex flex-wrap gap-3 pt-2">
-                                    {deckImages.map((imgUrl, iIdx) => (
-                                        <div
-                                            key={iIdx}
-                                            className="relative group w-24 h-24 rounded-xl overflow-hidden border border-slate-700"
-                                        >
-                                            <img
-                                                src={imgUrl}
-                                                alt={`slide-${iIdx + 1}`}
-                                                className="w-full h-full object-cover"
-                                            />
-                                            <button
-                                                type="button"
-                                                onClick={() => removeDeckImage(iIdx)}
-                                                className="absolute top-1 right-1 p-1 rounded-lg bg-rose-600 text-white opacity-0 group-hover:opacity-100 transition"
+                                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3.5 pt-2">
+                                    {deckImages.map((imgUrl, iIdx) => {
+                                        const isCover = coverImage === imgUrl;
+                                        return (
+                                            <div
+                                                key={iIdx}
+                                                className={`relative group aspect-[4/5] rounded-2xl overflow-hidden border bg-slate-950 ${
+                                                    isCover
+                                                        ? 'border-amber-400 ring-2 ring-amber-400/30'
+                                                        : 'border-slate-700'
+                                                }`}
                                             >
-                                                <Trash2 className="w-3 h-3" />
-                                            </button>
-                                        </div>
-                                    ))}
+                                                <img
+                                                    src={resolveMediaUrl(imgUrl)}
+                                                    alt={`slide-${iIdx + 1}`}
+                                                    className="w-full h-full object-cover"
+                                                />
+                                                <span className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-950/85 text-[10px] font-mono font-bold text-slate-200">
+                                                    #{iIdx + 1}
+                                                </span>
+                                                {isCover && (
+                                                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-black">
+                                                        الغلاف
+                                                    </span>
+                                                )}
+
+                                                <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent opacity-0 group-hover:opacity-100 transition flex items-center justify-between gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setCoverImage(imgUrl)}
+                                                        className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[10px] font-black flex items-center gap-1 transition"
+                                                        title="تعيين كغلاف رئيسي"
+                                                    >
+                                                        <Star className="w-3 h-3" />
+                                                        <span>غلاف</span>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeDeckImage(iIdx)}
+                                                        className="p-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-500 transition"
+                                                        title="حذف الشريحة"
+                                                    >
+                                                        <Trash2 className="w-3 h-3" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             )}
                         </div>

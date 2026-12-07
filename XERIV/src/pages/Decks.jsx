@@ -253,13 +253,17 @@ const Decks = () => {
                 Array.isArray(deck.slides) ? deck.slides.length : 0
               );
 
-              const coverImg =
-                resolveMediaUrl(deck.coverImage) ||
-                resolveMediaUrl(courseObj?.hero?.coverImage) ||
-                (deck.images || []).map(resolveMediaUrl).find(Boolean) ||
-                '';
+              const candidateCovers = [
+                deck.coverImage,
+                courseObj?.hero?.coverImage,
+                ...(Array.isArray(deck.images) ? deck.images : [])
+              ]
+                .map(resolveMediaUrl)
+                .filter(Boolean);
 
-              const hasValidCover = Boolean(coverImg) && !imgErrors[deckIdentifier];
+              const coverImg = candidateCovers.find((url) => !imgErrors[url]) || '';
+              const hasValidCover = Boolean(coverImg);
+
               const rawDate = deck.publishedAt || deck.createdAt;
               const formattedDate = rawDate
                 ? new Date(rawDate).toLocaleDateString('ar-DZ')
@@ -281,7 +285,7 @@ const Decks = () => {
                         src={coverImg}
                         alt={displayTitle}
                         onError={() =>
-                          setImgErrors((prev) => ({ ...prev, [deckIdentifier]: true }))
+                          setImgErrors((prev) => ({ ...prev, [coverImg]: true }))
                         }
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
