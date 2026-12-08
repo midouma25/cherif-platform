@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import axios from 'axios';
 import {
   ChevronRight,
   ChevronLeft,
@@ -37,6 +36,17 @@ import {
 } from 'lucide-react';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5001').replace(/\/api\/?$/, '');
+
+const getAuthHeaders = () => {
+  const token =
+    typeof window !== 'undefined'
+      ? localStorage.getItem('token') || localStorage.getItem('xeriv_token') || ''
+      : '';
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
+  };
+};
 
 const resolveMediaUrl = (url) => {
   if (!url || typeof url !== 'string') return '';
@@ -307,20 +317,36 @@ const DeckDetails = () => {
     setEnriching(true);
     setEnrichError('');
     try {
-      const res = await axios.post(
-        `${API_BASE}/api/decks/${encodeURIComponent(targetId)}/enrich`,
-        { force }
-      );
-      if (res.data?.success && res.data?.data) {
-        setDeck(res.data.data);
+      const encodedId = encodeURIComponent(targetId);
+      let res = await fetch(`${API_BASE}/api/content/decks/${encodedId}/enrich`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ force })
+      });
+
+      if (res.status === 404) {
+        res = await fetch(`${API_BASE}/api/decks/${encodedId}/enrich`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ force })
+        });
       }
-    } catch (err) {
-      const status = err.response?.status;
-      if (status === 404) {
-        setEnrichError('مسار التعميق غير مفعّل بعد على السيرفر — أعد تشغيل الباك-إند على المنفذ 5001.');
-      } else {
-        setEnrichError('تعذر توليد التحليل العميق حالياً؛ يتم عرض الملخص الأساسي.');
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          setEnrichError('مسار التعميق غير مفعّل بعد على السيرفر — أعد تشغيل الباك-إند على المنفذ 5001.');
+        } else {
+          setEnrichError('تعذر توليد التحليل العميق حالياً؛ يتم عرض الملخص الأساسي.');
+        }
+        return;
       }
+
+      const data = await res.json();
+      if (data?.success && data?.data) {
+        setDeck(data.data);
+      }
+    } catch {
+      setEnrichError('تعذر توليد التحليل العميق حالياً؛ يتم عرض الملخص الأساسي.');
     } finally {
       setEnriching(false);
     }
@@ -343,13 +369,22 @@ const DeckDetails = () => {
     setEnrichError('');
     setRevealedQuizzes({});
 
-    axios
-      .get(`${API_BASE}/api/decks/${encodeURIComponent(deckParam)}`, {
-        signal: controller.signal
-      })
-      .then((res) => {
-        if (res.data?.success && res.data?.data) {
-          const loadedDeck = res.data.data;
+    const loadDeckData = async () => {
+      try {
+        const encodedParam = encodeURIComponent(deckParam);
+        let res = await fetch(`${API_BASE}/api/content/decks/${encodedParam}`, {
+          signal: controller.signal
+        });
+
+        if (res.status === 404) {
+          res = await fetch(`${API_BASE}/api/decks/${encodedParam}`, {
+            signal: controller.signal
+          });
+        }
+
+        const data = await res.json();
+        if (res.ok && data?.success && data?.data) {
+          const loadedDeck = data.data;
           setDeck(loadedDeck);
 
           const hasEmbeddedCourse = Boolean(
@@ -376,17 +411,18 @@ const DeckDetails = () => {
         } else {
           setNotFound(true);
         }
-      })
-      .catch((err) => {
-        if (axios.isCancel(err)) return;
-        console.error('❌ خطأ في تحميل الكورس أو الدليل:', err.response?.data || err.message);
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        console.error('❌ خطأ في تحميل الكورس أو الدليل:', err?.message || err);
         setNotFound(true);
-      })
-      .finally(() => {
+      } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
         }
-      });
+      }
+    };
+
+    loadDeckData();
 
     return () => controller.abort();
   }, [deckParam, triggerDeepEnrichment]);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute, AdminRoute, SuperAdminRoute } from './components/RouteGuards';
 import MainLayout from './layouts/MainLayout';
@@ -15,10 +15,7 @@ import AdminStudio from './pages/AdminStudio';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 import Decks from './pages/Decks';
 import DeckDetails from './pages/DeckDetails';
-
-
-
-
+import Vault from './pages/Vault';
 
 const App = () => {
   return (
@@ -37,8 +34,9 @@ const App = () => {
               <Route path="/forge" element={<Forge />} />
               <Route path="/forge/:id" element={<CrashCourseDetails />} />
               <Route path="/decks" element={<Decks />} />
-              <Route path="/decks/:slug" element={<DeckDetails />} />  
+              <Route path="/decks/:slug" element={<DeckDetails />} />
               <Route path="/auth" element={<Auth />} />
+              <Route path="/vault" element={<Vault />} />
               <Route
                 path="/dashboard"
                 element={
@@ -47,6 +45,7 @@ const App = () => {
                   </ProtectedRoute>
                 }
               />
+              <Route path="/admin" element={<Navigate to="/studio" replace />} />
               <Route
                 path="/studio"
                 element={

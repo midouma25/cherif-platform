@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+
 const Dashboard = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [latestArticles, setLatestArticles] = useState([]);
@@ -15,7 +17,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    axios.get('http://localhost:5001/api/articles/latest')
+    axios.get(`${API_URL}/articles/latest`)
       .then((res) => {
         if (res.data.success) setLatestArticles(res.data.data.slice(0, 3));
       })
@@ -46,8 +48,11 @@ const Dashboard = () => {
             <Hexagon size={24} className="text-cyan-400 group-hover:text-cyan-300 transition-colors" strokeWidth={1.5} />
             <span className="text-xl font-black text-white tracking-[0.2em] font-mono mt-1">XERIV</span>
           </Link>
-          {user?.role === 'admin' && (
-            <Link to="/admin" className="text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-lg flex items-center gap-1">
+          {(user?.role === 'admin' || user?.role === 'super-admin' || user?.role === 'superadmin') && (
+            <Link
+              to={user?.role === 'super-admin' || user?.role === 'superadmin' ? '/super-admin' : '/studio'}
+              className="text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-lg flex items-center gap-1"
+            >
               <ShieldAlert size={12} /> الإدارة
             </Link>
           )}

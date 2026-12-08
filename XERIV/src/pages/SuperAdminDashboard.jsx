@@ -608,7 +608,7 @@ export default function SuperAdminDashboard() {
     return (
         <div dir="rtl" className="min-h-screen bg-[#060913] text-slate-100 pb-24">
             {/* الرأس السيادي */}
-            <header className="bg-[#080D1B] border-b border-slate-800/90 pt-8 pb-6 px-4 sm:px-8">
+            <header className="bg-[#080D1B] border-b border-slate-800/90 pt-28 pb-6 px-4 sm:px-8">
                 <div className="max-w-7xl mx-auto space-y-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-center gap-3.5">

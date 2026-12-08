@@ -6,6 +6,7 @@ import {
   Activity,
   GraduationCap,
   GalleryHorizontalEnd,
+  Award,
   User,
   ChevronLeft,
   Crown,
@@ -28,11 +29,17 @@ const Navbar = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // إخفاء شريط التنقل العام داخل الاستوديو لمنع تداخله مع شريط أدوات التحرير
+  if (location.pathname.startsWith('/studio')) {
+    return null;
+  }
+
 const navLinks = [
   { path: '/systems', name: 'Systems', icon: <Layers size={16} /> },
   { path: '/decks', name: 'Decks', icon: <GalleryHorizontalEnd size={16} /> },
   { path: '/pulse', name: 'Pulse', icon: <Activity size={16} /> },
   { path: '/forge', name: 'Forge', icon: <GraduationCap size={16} /> },
+  { path: '/vault', name: 'Vault', icon: <Award size={16} /> },
 ];
 
   const handleLogout = () => {

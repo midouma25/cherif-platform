@@ -993,7 +993,7 @@ export default function AdminStudio() {
                     message: editId
                         ? `تم تحديث ${isForge ? 'كراش كورس Forge' : 'المقال التقني'} بنجاح!`
                         : `تم نشر ${isForge ? 'كراش كورس Forge' : 'المقال في Pulse'} بنجاح!`,
-                    viewUrl: isForge ? `/forge/${savedId}` : `/pulse/${savedId}`
+                    viewUrl: isForge ? `/forge/${savedId}` : `/article/${savedId}`
                 });
             }
         } catch (err) {

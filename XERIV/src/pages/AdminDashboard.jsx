@@ -131,7 +131,7 @@ export default function AdminDashboard() {
     const loadDashboardData = async () => {
         const token = getToken();
         if (!token) {
-            navigate('/login');
+            navigate('/auth');
             return;
         }
 
@@ -140,7 +140,10 @@ export default function AdminDashboard() {
                 headers: { Authorization: `Bearer ${token}` }
             });
             const meData = await meRes.json();
-            if (!meData.success || !['admin', 'superadmin'].includes(meData.user?.role)) {
+            if (
+                !meData.success ||
+                !['admin', 'super-admin', 'superadmin'].includes(meData.user?.role)
+            ) {
                 navigate('/');
                 return;
             }
@@ -326,10 +329,13 @@ export default function AdminDashboard() {
         );
     }
 
+    const isSuperAdmin =
+        currentUser?.role === 'super-admin' || currentUser?.role === 'superadmin';
+
     return (
         <div dir="rtl" className="min-h-screen bg-[#060913] text-slate-100 pb-24">
             {/* الرأس */}
-            <header className="bg-[#080D1B] border-b border-slate-800/90 pt-8 pb-6 px-4 sm:px-8">
+            <header className="bg-[#080D1B] border-b border-slate-800/90 pt-28 pb-6 px-4 sm:px-8">
                 <div className="max-w-7xl mx-auto space-y-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-center gap-3.5">
@@ -341,7 +347,7 @@ export default function AdminDashboard() {
                                     <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-black">
                                         ENGINEER & ADMIN WORKSPACE
                                     </span>
-                                    {currentUser?.role === 'superadmin' && (
+                                    {isSuperAdmin && (
                                         <Link
                                             to="/super-admin"
                                             className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1"
@@ -739,7 +745,7 @@ export default function AdminDashboard() {
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         <Link
-                                            to={`/pulse/${art._id}`}
+                                            to={`/article/${art._id}`}
                                             className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
                                         >
                                             <ExternalLink className="w-3.5 h-3.5" />
@@ -885,7 +891,7 @@ export default function AdminDashboard() {
 
             {/* نافذة النظام البرمجي */}
             {showSystemModal && (
-                <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-4">
                     <form
                         onSubmit={handleSaveSystem}
                         className="bg-[#0B1120] border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-4"
@@ -963,7 +969,7 @@ export default function AdminDashboard() {
 
             {/* نافذة إصدار ترخيص */}
             {licenseTargetUser && (
-                <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-4">
                     <form
                         onSubmit={handleIssueClientLicense}
                         className="bg-[#0B1120] border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-4"
