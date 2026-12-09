@@ -19,6 +19,7 @@ import {
   Compass,
   Sparkles
 } from 'lucide-react';
+import XerivDynamicSlot from '../components/XerivDynamicSlot';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
@@ -49,6 +50,89 @@ const fallbackPulseHighlights = [
   }
 ];
 
+const ECOSYSTEM_WINGS = [
+  {
+    to: '/systems',
+    code: 'Xeriv Systems',
+    status: 'Live',
+    title: 'أنظمة وحلول الأعمال (B2B)',
+    desc: 'ترسانة برمجيات مؤسسية مصممة لتسريع نمو الشركات وأتمتة العمليات المالية والتشغيلية بالكامل.',
+    tags: ['ERP & POS', 'Algo Bots', 'Vision AI'],
+    icon: Cpu,
+    accent: 'cyan',
+    glowClass: 'bg-cyan-500/10 group-hover:bg-cyan-500/20',
+    borderHover: 'hover:border-cyan-500/50 hover:shadow-[0_0_45px_rgba(6,182,212,0.14)]',
+    iconBox: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400',
+    btnHover: 'group-hover:bg-cyan-400 group-hover:text-slate-950 group-hover:border-cyan-300',
+    codeText: 'text-cyan-400',
+    tagStyle: 'text-cyan-300/85 bg-cyan-950/40 border-cyan-900/50'
+  },
+  {
+    to: '/pulse',
+    code: 'Xeriv Pulse',
+    status: 'Live',
+    title: 'المرصد والمقالات التقنية',
+    desc: 'نبض وادي السيليكون في شاشتك. أبحاث معمّقة، تفكيك معماري للأنظمة الحديثة، وأدوات الذكاء الاصطناعي.',
+    tags: ['Deep Dives', 'AI Research', 'Benchmarks'],
+    icon: Activity,
+    accent: 'indigo',
+    glowClass: 'bg-indigo-500/10 group-hover:bg-indigo-500/20',
+    borderHover: 'hover:border-indigo-500/50 hover:shadow-[0_0_45px_rgba(99,102,241,0.14)]',
+    iconBox: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400',
+    btnHover: 'group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400',
+    codeText: 'text-indigo-400',
+    tagStyle: 'text-indigo-300/85 bg-indigo-950/40 border-indigo-900/50'
+  },
+  {
+    to: '/forge',
+    code: 'Xeriv Forge',
+    status: 'Live',
+    title: 'أكاديمية المهندسين (Crash Courses)',
+    desc: 'مصنع العقول. كراش كورسات هندسية وتجارية بالأكواد الجاهزة ومصفوفات التنفيذ لبناء أنظمة SaaS متكاملة.',
+    tags: ['SaaS Blueprints', 'Roadmaps', 'Production Code'],
+    icon: BookOpen,
+    accent: 'amber',
+    glowClass: 'bg-amber-500/10 group-hover:bg-amber-500/20',
+    borderHover: 'hover:border-amber-500/50 hover:shadow-[0_0_45px_rgba(245,158,11,0.14)]',
+    iconBox: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
+    btnHover: 'group-hover:bg-amber-400 group-hover:text-slate-950 group-hover:border-amber-300',
+    codeText: 'text-amber-400',
+    tagStyle: 'text-amber-300/85 bg-amber-950/40 border-amber-900/50'
+  },
+  {
+    to: '/decks',
+    code: 'Xeriv Decks',
+    status: 'Live',
+    title: 'الكورسات التطبيقية التفاعلية',
+    desc: 'مسارات تطبيقية مقسّمة إلى وحدات عملية مركّزة، مدعومة بشروحات ذكية وأمثلة قابلة للتنفيذ الفوري.',
+    tags: ['Modular Units', 'Zero-to-Hero', 'Interactive'],
+    icon: Layers,
+    accent: 'purple',
+    glowClass: 'bg-purple-500/10 group-hover:bg-purple-500/20',
+    borderHover: 'hover:border-purple-500/50 hover:shadow-[0_0_45px_rgba(168,85,247,0.14)]',
+    iconBox: 'bg-purple-500/10 border-purple-500/30 text-purple-400',
+    btnHover: 'group-hover:bg-purple-500 group-hover:text-white group-hover:border-purple-400',
+    codeText: 'text-purple-400',
+    tagStyle: 'text-purple-300/85 bg-purple-950/40 border-purple-900/50'
+  },
+  {
+    to: '/vault',
+    code: 'Xeriv Vault',
+    status: 'Live',
+    title: 'خزنة الاعتمادات والشهادات المهنية',
+    desc: 'اعتمادات هندسية مبنية على تسليم أنظمة إنتاجية حقيقية وتحقق رقمي موثق يثبت كفاءتك التقنية.',
+    tags: ['Verified Credentials', 'Production Audits'],
+    icon: Award,
+    accent: 'emerald',
+    glowClass: 'bg-emerald-500/10 group-hover:bg-emerald-500/20',
+    borderHover: 'hover:border-emerald-500/50 hover:shadow-[0_0_45px_rgba(16,185,129,0.14)]',
+    iconBox: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
+    btnHover: 'group-hover:bg-emerald-400 group-hover:text-slate-950 group-hover:border-emerald-300',
+    codeText: 'text-emerald-400',
+    tagStyle: 'text-emerald-300/85 bg-emerald-950/40 border-emerald-900/50'
+  }
+];
+
 const LandingPage = () => {
   const [latestArticles, setLatestArticles] = useState([]);
   const [loadingPulse, setLoadingPulse] = useState(true);
@@ -70,44 +154,59 @@ const LandingPage = () => {
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#030712] text-slate-300">
+    <div className="flex flex-col min-h-screen bg-[#030712] text-slate-300 selection:bg-cyan-500/30 selection:text-cyan-200" dir="rtl">
       {/* ========================================= */}
       {/* 1. الحاوية السينمائية (The Cinematic Hero) */}
       {/* ========================================= */}
-      <section className="relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-10">
-        {/* فيديو الخلفية التكنولوجي */}
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
-        >
-          <source
-            src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
-            type="video/mp4"
-          />
-        </video>
+      <section className="relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-12">
+        {/* منفذ الخلفية الديناميكي المربوط بـ AutoFactory + Cloudinary */}
+        <XerivDynamicSlot
+          slotId="landing_hero"
+          variant="background"
+          className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen pointer-events-none"
+          fallback={
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
+            >
+              <source
+                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
+                type="video/mp4"
+              />
+            </video>
+          }
+        />
 
-        {/* طبقات التدرج اللوني */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/55 to-[#030712] pointer-events-none"></div>
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-cyan-900/20 via-transparent to-transparent pointer-events-none"></div>
+        {/* شبكة معمارية خلفية وطبقات التدرج */}
+        <div
+          className="absolute inset-0 opacity-[0.14] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(34,211,238,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.16) 1px, transparent 1px)',
+            backgroundSize: '48px 48px'
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 to-[#030712] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-500/15 via-transparent to-transparent pointer-events-none" />
 
         {/* المحتوى المركزي */}
         <div className="relative z-10 text-center px-6 max-w-5xl mx-auto my-auto flex flex-col items-center animate-fade-in-up py-12">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-400 text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-md shadow-[0_0_25px_rgba(34,211,238,0.12)]">
-            <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse"></span>
-            Xeriv Ecosystem 1.0 — Sovereign Engineering
+          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-950/80 border border-cyan-500/30 text-cyan-300 text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-xl shadow-[0_0_30px_rgba(34,211,238,0.15)]">
+            <span className="w-2 h-2 bg-cyan-400 rounded-full animate-ping" />
+            <span>XERIV ECOSYSTEM 1.0 // SOVEREIGN ENGINEERING</span>
           </div>
 
-          <h1 className="heading-xeriv text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.18] mb-6 tracking-tight">
+          <h1 className="heading-xeriv text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.15] mb-6 tracking-tight">
             نهندس أنظمة الأعمال، <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500">
+            <span className="text-transparent bg-clip-text bg-gradient-to-l from-cyan-300 via-blue-400 to-indigo-400">
               ونبني عقول المستقبل.
             </span>
           </h1>
 
-          <p className="text-base sm:text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
+          <p className="text-base sm:text-lg md:text-xl text-slate-300/90 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
             لسنا مجرد وكالة برمجيات؛ نحن بنية تحتية متكاملة تجمع بين أنظمة المؤسسات فائقة الأداء (B2B)، ومختبرات الذكاء الاصطناعي، والأكاديمية التطبيقية للمهندسين.
           </p>
 
@@ -116,23 +215,25 @@ const LandingPage = () => {
               onClick={() =>
                 document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' })
               }
-              className="bg-cyan-600 hover:bg-cyan-500 text-white px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all shadow-[0_0_30px_rgba(8,145,178,0.4)] hover:scale-[1.02]"
+              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all shadow-[0_0_35px_rgba(34,211,238,0.35)] hover:scale-[1.02] cursor-pointer"
             >
-              استكشف الأجنحة الستة <ChevronDown size={18} />
+              <span>استكشف الأجنحة الستة</span>
+              <ChevronDown size={18} />
             </button>
 
             <Link
               to="/systems"
-              className="bg-[#0b1120]/90 hover:bg-slate-900 text-slate-200 border border-slate-700/80 hover:border-cyan-500/40 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all backdrop-blur-md"
+              className="bg-slate-950/85 hover:bg-slate-900 text-slate-100 border border-white/15 hover:border-cyan-400/50 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all backdrop-blur-xl"
             >
-              حلول الشركات (B2B) <ArrowUpLeft size={18} className="text-cyan-400" />
+              <span>حلول الشركات (B2B)</span>
+              <ArrowUpLeft size={18} className="text-cyan-400" />
             </Link>
           </div>
         </div>
 
-        {/* شريط المؤشرات والقياس الحي (Telemetry Strip) */}
+        {/* شريط القياس الحي (Telemetry Strip) */}
         <div className="relative z-10 max-w-6xl w-full mx-auto px-6 mt-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#0b1120]/80 backdrop-blur-xl border border-slate-800/90 rounded-3xl p-5 sm:p-6 shadow-2xl">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#070D19]/85 backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.7)]">
             <div className="border-l border-slate-800/80 pl-4">
               <p className="text-[11px] font-mono text-cyan-400 uppercase tracking-wider">Execution Latency</p>
               <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">&lt; 0.1s</p>
@@ -165,12 +266,12 @@ const LandingPage = () => {
       {/* ========================================= */}
       <section
         id="ecosystem"
-        className="relative bg-[#030712] py-24 px-6 z-20 border-t border-slate-800/60"
+        className="relative bg-[#030712] py-24 px-6 z-20 border-t border-white/[0.06]"
       >
         <div className="max-w-7xl mx-auto space-y-14">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-slate-800/70 pb-8">
             <div className="space-y-3">
-              <span className="text-xs font-black text-cyan-500 tracking-[0.2em] uppercase font-mono">
+              <span className="text-xs font-black text-cyan-400 tracking-[0.2em] uppercase font-mono">
                 01 // THE INFRASTRUCTURE
               </span>
               <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white">
@@ -183,203 +284,63 @@ const LandingPage = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* 1. Systems */}
-            <Link
-              to="/systems"
-              className="group relative bg-[#0b1120] border border-slate-800 hover:border-cyan-500/50 rounded-3xl p-8 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(8,145,178,0.15)] flex flex-col justify-between min-h-[340px]"
-            >
-              <div className="absolute top-0 right-0 w-56 h-56 bg-cyan-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-cyan-500/20 transition-all"></div>
+            {ECOSYSTEM_WINGS.map((wing) => {
+              const Icon = wing.icon;
+              return (
+                <Link
+                  key={wing.to}
+                  to={wing.to}
+                  className={`group relative bg-[#080E1C] border border-white/[0.07] ${wing.borderHover} rounded-3xl p-8 overflow-hidden transition-all duration-300 flex flex-col justify-between min-h-[340px]`}
+                >
+                  <div
+                    className={`absolute -top-12 -left-12 w-56 h-56 rounded-full blur-[80px] pointer-events-none transition-all ${wing.glowClass}`}
+                  />
 
-              <div className="relative z-10 flex justify-between items-start">
-                <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                  <Cpu size={28} strokeWidth={1.5} />
-                </div>
-                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-cyan-500 group-hover:text-slate-900 group-hover:border-cyan-400 transition-all">
-                  <ArrowUpLeft size={20} />
-                </div>
-              </div>
+                  <div className="relative z-10 flex justify-between items-start">
+                    <div
+                      className={`w-14 h-14 rounded-2xl border flex items-center justify-center ${wing.iconBox}`}
+                    >
+                      <Icon size={28} strokeWidth={1.5} />
+                    </div>
+                    <div
+                      className={`flex items-center justify-center w-10 h-10 rounded-full bg-slate-950 border border-slate-800 text-slate-400 transition-all ${wing.btnHover}`}
+                    >
+                      <ArrowUpLeft size={20} />
+                    </div>
+                  </div>
 
-              <div className="relative z-10 space-y-3 mt-8">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-cyan-400 tracking-widest uppercase font-mono">
-                    Xeriv Systems
-                  </span>
-                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">
-                    Live
-                  </span>
-                </div>
-                <h3 className="heading-xeriv text-xl font-black text-white">
-                  أنظمة وحلول الأعمال (B2B)
-                </h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  ترسانة برمجيات مؤسسية مصممة لتسريع نمو الشركات وأتمتة العمليات المالية والتشغيلية بالكامل.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-800/70">
-                  <span className="text-[10px] font-mono text-cyan-300/80 bg-cyan-950/40 px-2.5 py-1 rounded-md border border-cyan-900/50">ERP & POS</span>
-                  <span className="text-[10px] font-mono text-cyan-300/80 bg-cyan-950/40 px-2.5 py-1 rounded-md border border-cyan-900/50">Algo Bots</span>
-                  <span className="text-[10px] font-mono text-cyan-300/80 bg-cyan-950/40 px-2.5 py-1 rounded-md border border-cyan-900/50">Vision AI</span>
-                </div>
-              </div>
-            </Link>
-
-            {/* 2. Pulse */}
-            <Link
-              to="/pulse"
-              className="group relative bg-[#0b1120] border border-slate-800 hover:border-indigo-500/50 rounded-3xl p-8 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(99,102,241,0.15)] flex flex-col justify-between min-h-[340px]"
-            >
-              <div className="absolute top-0 left-0 w-56 h-56 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
-
-              <div className="relative z-10 flex justify-between items-start">
-                <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-                  <Activity size={28} strokeWidth={1.5} />
-                </div>
-                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
-                  <ArrowUpLeft size={20} />
-                </div>
-              </div>
-
-              <div className="relative z-10 space-y-3 mt-8">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-indigo-400 tracking-widest uppercase font-mono">
-                    Xeriv Pulse
-                  </span>
-                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">
-                    Live
-                  </span>
-                </div>
-                <h3 className="heading-xeriv text-xl font-black text-white">
-                  المرصد والمقالات التقنية
-                </h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  نبض وادي السيليكون في شاشتك. أبحاث معمّقة، تفكيك معماري للأنظمة الحديثة، وأدوات الذكاء الاصطناعي.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-800/70">
-                  <span className="text-[10px] font-mono text-indigo-300/80 bg-indigo-950/40 px-2.5 py-1 rounded-md border border-indigo-900/50">Deep Dives</span>
-                  <span className="text-[10px] font-mono text-indigo-300/80 bg-indigo-950/40 px-2.5 py-1 rounded-md border border-indigo-900/50">AI Research</span>
-                  <span className="text-[10px] font-mono text-indigo-300/80 bg-indigo-950/40 px-2.5 py-1 rounded-md border border-indigo-900/50">Benchmarks</span>
-                </div>
-              </div>
-            </Link>
-
-            {/* 3. Forge */}
-            <Link
-              to="/forge"
-              className="group relative bg-[#0b1120] border border-slate-800 hover:border-amber-500/50 rounded-3xl p-8 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(245,158,11,0.15)] flex flex-col justify-between min-h-[340px]"
-            >
-              <div className="absolute top-0 right-0 w-56 h-56 bg-amber-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-amber-500/20 transition-all"></div>
-
-              <div className="relative z-10 flex justify-between items-start">
-                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-                  <BookOpen size={28} strokeWidth={1.5} />
-                </div>
-                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-amber-500 group-hover:text-slate-950 group-hover:border-amber-400 transition-all">
-                  <ArrowUpLeft size={20} />
-                </div>
-              </div>
-
-              <div className="relative z-10 space-y-3 mt-8">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-amber-400 tracking-widest uppercase font-mono">
-                    Xeriv Forge
-                  </span>
-                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">
-                    Live
-                  </span>
-                </div>
-                <h3 className="heading-xeriv text-xl font-black text-white">
-                  أكاديمية المهندسين (Crash Courses)
-                </h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  مصنع العقول. كراش كورسات هندسية وتجارية بالأكواد الجاهزة ومصفوفات التنفيذ لبناء أنظمة SaaS متكاملة.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-800/70">
-                  <span className="text-[10px] font-mono text-amber-300/80 bg-amber-950/40 px-2.5 py-1 rounded-md border border-amber-900/50">SaaS Blueprints</span>
-                  <span className="text-[10px] font-mono text-amber-300/80 bg-amber-950/40 px-2.5 py-1 rounded-md border border-amber-900/50">Roadmaps</span>
-                  <span className="text-[10px] font-mono text-amber-300/80 bg-amber-950/40 px-2.5 py-1 rounded-md border border-amber-900/50">Production Code</span>
-                </div>
-              </div>
-            </Link>
-
-            {/* 4. Decks */}
-            <Link
-              to="/decks"
-              className="group relative bg-[#0b1120] border border-slate-800 hover:border-purple-500/50 rounded-3xl p-8 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(168,85,247,0.15)] flex flex-col justify-between min-h-[340px]"
-            >
-              <div className="absolute top-0 left-0 w-56 h-56 bg-purple-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-purple-500/20 transition-all"></div>
-
-              <div className="relative z-10 flex justify-between items-start">
-                <div className="w-14 h-14 rounded-2xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
-                  <Layers size={28} strokeWidth={1.5} />
-                </div>
-                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-purple-500 group-hover:text-white group-hover:border-purple-400 transition-all">
-                  <ArrowUpLeft size={20} />
-                </div>
-              </div>
-
-              <div className="relative z-10 space-y-3 mt-8">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-purple-400 tracking-widest uppercase font-mono">
-                    Xeriv Decks
-                  </span>
-                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">
-                    Live
-                  </span>
-                </div>
-                <h3 className="heading-xeriv text-xl font-black text-white">
-                  الكورسات التطبيقية التفاعلية
-                </h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  مسارات تطبيقية مقسّمة إلى وحدات عملية مركّزة، مدعومة بشروحات ذكية وأمثلة قابلة للتنفيذ الفوري.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-800/70">
-                  <span className="text-[10px] font-mono text-purple-300/80 bg-purple-950/40 px-2.5 py-1 rounded-md border border-purple-900/50">Modular Units</span>
-                  <span className="text-[10px] font-mono text-purple-300/80 bg-purple-950/40 px-2.5 py-1 rounded-md border border-purple-900/50">Interactive</span>
-                </div>
-              </div>
-            </Link>
-
-            {/* 5. Vault */}
-            <Link
-              to="/vault"
-              className="group relative bg-[#0b1120] border border-slate-800 hover:border-emerald-500/50 rounded-3xl p-8 overflow-hidden transition-all hover:shadow-[0_0_40px_rgba(16,185,129,0.15)] flex flex-col justify-between min-h-[340px]"
-            >
-              <div className="absolute top-0 right-0 w-56 h-56 bg-emerald-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-emerald-500/20 transition-all"></div>
-
-              <div className="relative z-10 flex justify-between items-start">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                  <Award size={28} strokeWidth={1.5} />
-                </div>
-                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-slate-900 border border-slate-700 text-slate-400 group-hover:bg-emerald-500 group-hover:text-slate-950 group-hover:border-emerald-400 transition-all">
-                  <ArrowUpLeft size={20} />
-                </div>
-              </div>
-
-              <div className="relative z-10 space-y-3 mt-8">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black text-emerald-400 tracking-widest uppercase font-mono">
-                    Xeriv Vault
-                  </span>
-                  <span className="bg-emerald-500/20 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">
-                    Live
-                  </span>
-                </div>
-                <h3 className="heading-xeriv text-xl font-black text-white">
-                  خزنة الموارد والقوالب الهندسية
-                </h3>
-                <p className="text-sm text-slate-400 leading-relaxed">
-                  مكتبة منتقاة من المخططات المعمارية، القوالب الجاهزة، والأدوات الإنتاجية المصممة لتسريع بناء مشاريعك.
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-800/70">
-                  <span className="text-[10px] font-mono text-emerald-300/80 bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-900/50">Templates</span>
-                  <span className="text-[10px] font-mono text-emerald-300/80 bg-emerald-950/40 px-2.5 py-1 rounded-md border border-emerald-900/50">Prompts & Kits</span>
-                </div>
-              </div>
-            </Link>
+                  <div className="relative z-10 space-y-3 mt-8">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-xs font-black tracking-widest uppercase font-mono ${wing.codeText}`}
+                      >
+                        {wing.code}
+                      </span>
+                      <span className="bg-emerald-500/15 text-emerald-400 text-[10px] font-black px-2 py-0.5 rounded uppercase border border-emerald-500/30">
+                        {wing.status}
+                      </span>
+                    </div>
+                    <h3 className="heading-xeriv text-xl font-black text-white">{wing.title}</h3>
+                    <p className="text-sm text-slate-400 leading-relaxed">{wing.desc}</p>
+                    <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-800/70">
+                      {wing.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className={`text-[10px] font-mono px-2.5 py-1 rounded-md border ${wing.tagStyle}`}
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
 
             {/* 6. Prime (قريباً) */}
-            <div className="relative bg-[#050914] border border-slate-800/60 rounded-3xl p-8 flex flex-col justify-between min-h-[340px] opacity-75">
+            <div className="relative bg-[#050914] border border-slate-800/60 rounded-3xl p-8 flex flex-col justify-between min-h-[340px] opacity-80">
               <div className="relative z-10 flex justify-between items-start">
-                <div className="w-14 h-14 rounded-2xl bg-slate-800/50 border border-slate-700 flex items-center justify-center text-slate-400">
+                <div className="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400">
                   <ShieldCheck size={28} strokeWidth={1.5} />
                 </div>
                 <span className="bg-amber-500/10 text-amber-400 text-[10px] font-black px-3 py-1 rounded-full uppercase border border-amber-500/20">
@@ -403,8 +364,12 @@ const LandingPage = () => {
                   امتحانات تحديد المستوى الهندسي، وشارات رقمية موثقة تثبت كفاءتك التقنية للشركات العالمية.
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-3 border-t border-slate-800/50">
-                  <span className="text-[10px] font-mono text-slate-500 bg-slate-900 px-2.5 py-1 rounded-md">Verified Badges</span>
-                  <span className="text-[10px] font-mono text-slate-500 bg-slate-900 px-2.5 py-1 rounded-md">Skill Audits</span>
+                  <span className="text-[10px] font-mono text-slate-500 bg-slate-900 px-2.5 py-1 rounded-md">
+                    Verified Badges
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-500 bg-slate-900 px-2.5 py-1 rounded-md">
+                    Skill Audits
+                  </span>
                 </div>
               </div>
             </div>
@@ -415,8 +380,8 @@ const LandingPage = () => {
       {/* ========================================= */}
       {/* 3. الفلسفة الهندسية والمعمارية (Architecture) */}
       {/* ========================================= */}
-      <section className="relative py-24 px-6 bg-[#050a16] border-t border-slate-800/60 overflow-hidden">
-        <div className="absolute top-1/2 left-0 -translate-y-1/2 w-[450px] h-[450px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none"></div>
+      <section className="relative py-24 px-6 bg-[#050A16] border-t border-white/[0.06] overflow-hidden">
+        <div className="absolute top-1/2 left-0 -translate-y-1/2 w-[450px] h-[450px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none" />
 
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
           {/* العمود الأيمن: الركائز الهندسية */}
@@ -434,7 +399,7 @@ const LandingPage = () => {
             </div>
 
             <div className="space-y-4">
-              <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl flex items-start gap-4">
+              <div className="bg-[#080E1C] border border-white/[0.07] p-5 rounded-2xl flex items-start gap-4">
                 <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shrink-0">
                   <Server size={22} />
                 </div>
@@ -446,7 +411,7 @@ const LandingPage = () => {
                 </div>
               </div>
 
-              <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl flex items-start gap-4">
+              <div className="bg-[#080E1C] border border-white/[0.07] p-5 rounded-2xl flex items-start gap-4">
                 <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 shrink-0">
                   <Sparkles size={22} />
                 </div>
@@ -458,7 +423,7 @@ const LandingPage = () => {
                 </div>
               </div>
 
-              <div className="bg-[#0b1120] border border-slate-800 p-5 rounded-2xl flex items-start gap-4">
+              <div className="bg-[#080E1C] border border-white/[0.07] p-5 rounded-2xl flex items-start gap-4">
                 <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 shrink-0">
                   <Code2 size={22} />
                 </div>
@@ -474,12 +439,14 @@ const LandingPage = () => {
 
           {/* العمود الأيسر: بطاقة محاكاة نواة النظام */}
           <div className="lg:col-span-6">
-            <div className="bg-[#080d1a] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-[0_0_50px_rgba(0,0,0,0.6)] relative overflow-hidden">
+            <div className="bg-[#070B16] border border-white/[0.08] rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.75)] relative overflow-hidden">
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
+
               <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
                 <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-rose-500/80"></span>
-                  <span className="w-3 h-3 rounded-full bg-amber-500/80"></span>
-                  <span className="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                  <span className="w-3 h-3 rounded-full bg-rose-500/80" />
+                  <span className="w-3 h-3 rounded-full bg-amber-500/80" />
+                  <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
                 </div>
                 <span className="text-xs font-mono text-slate-500" dir="ltr">
                   xeriv-core // system-topology.json
@@ -487,7 +454,7 @@ const LandingPage = () => {
               </div>
 
               <div className="space-y-4 font-mono text-xs" dir="ltr">
-                <div className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
+                <div className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
                   <div className="flex items-center justify-between text-cyan-400">
                     <span className="font-bold flex items-center gap-2">
                       <Terminal size={14} /> LAYER 01: ENTERPRISE KERNEL
@@ -499,7 +466,7 @@ const LandingPage = () => {
                   </p>
                 </div>
 
-                <div className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
+                <div className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
                   <div className="flex items-center justify-between text-indigo-400">
                     <span className="font-bold flex items-center gap-2">
                       <Zap size={14} /> LAYER 02: INTELLIGENCE & PULSE
@@ -507,11 +474,11 @@ const LandingPage = () => {
                     <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">SYNCED</span>
                   </div>
                   <p className="text-slate-400">
-                    AI Content Enrichment • Technical Radar • Algorithmic Market Signals
+                    AI Content Enrichment • Cloudinary CDN • SSE Hot-Swap Media
                   </p>
                 </div>
 
-                <div className="bg-[#0b1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
+                <div className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
                   <div className="flex items-center justify-between text-amber-400">
                     <span className="font-bold flex items-center gap-2">
                       <Compass size={14} /> LAYER 03: BUILDER ACCELERATOR
@@ -541,7 +508,7 @@ const LandingPage = () => {
       {/* ========================================= */}
       {/* 4. أحدث نبضات المرصد (Live Pulse Feed)    */}
       {/* ========================================= */}
-      <section className="relative py-24 px-6 bg-[#030712] border-t border-slate-800/60">
+      <section className="relative py-24 px-6 bg-[#030712] border-t border-white/[0.06]">
         <div className="max-w-7xl mx-auto space-y-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
@@ -554,7 +521,7 @@ const LandingPage = () => {
             </div>
             <Link
               to="/pulse"
-              className="inline-flex items-center gap-2 text-sm font-black text-indigo-400 hover:text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-5 py-2.5 rounded-xl w-fit transition-all"
+              className="inline-flex items-center gap-2 text-sm font-black text-indigo-300 hover:text-white bg-indigo-500/10 border border-indigo-500/25 px-5 py-2.5 rounded-xl w-fit transition-all"
             >
               تصفح جميع المقالات <ArrowUpLeft size={16} />
             </Link>
@@ -565,8 +532,8 @@ const LandingPage = () => {
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-64 rounded-3xl bg-[#0b1120] border border-slate-800 animate-pulse p-6"
-                ></div>
+                  className="h-64 rounded-3xl bg-[#080E1C] border border-slate-800 animate-pulse p-6"
+                />
               ))}
             </div>
           ) : (
@@ -575,7 +542,7 @@ const LandingPage = () => {
                 <Link
                   key={art._id}
                   to={art.isFallback ? '/pulse' : `/article/${art._id}`}
-                  className="group bg-[#0b1120] border border-slate-800 hover:border-indigo-500/50 rounded-3xl p-7 flex flex-col justify-between transition-all hover:shadow-[0_0_30px_rgba(99,102,241,0.12)]"
+                  className="group bg-[#080E1C] border border-white/[0.07] hover:border-indigo-500/50 rounded-3xl p-7 flex flex-col justify-between transition-all hover:shadow-[0_0_35px_rgba(99,102,241,0.14)]"
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between text-xs">
@@ -614,7 +581,7 @@ const LandingPage = () => {
       {/* ========================================= */}
       {/* 5. مسار التطور داخل المنظومة (Roadmap)     */}
       {/* ========================================= */}
-      <section className="relative py-24 px-6 bg-[#050a16] border-t border-slate-800/60">
+      <section className="relative py-24 px-6 bg-[#050A16] border-t border-white/[0.06]">
         <div className="max-w-7xl mx-auto space-y-14">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <span className="text-xs font-black text-amber-400 tracking-[0.2em] uppercase font-mono">
@@ -629,7 +596,7 @@ const LandingPage = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-8 relative">
+            <div className="bg-[#080E1C] border border-white/[0.07] rounded-3xl p-8 relative">
               <span className="text-5xl font-black font-mono text-slate-800/90 absolute top-6 left-6">
                 01
               </span>
@@ -644,7 +611,7 @@ const LandingPage = () => {
               </p>
             </div>
 
-            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-8 relative">
+            <div className="bg-[#080E1C] border border-white/[0.07] rounded-3xl p-8 relative">
               <span className="text-5xl font-black font-mono text-slate-800/90 absolute top-6 left-6">
                 02
               </span>
@@ -655,11 +622,11 @@ const LandingPage = () => {
                 ابنِ وطوّر مهاراتك التطبيقية
               </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                ادخل إلى <strong className="text-slate-200">Forge</strong> و <strong className="text-slate-200">Decks</strong> واستخدم موارد <strong className="text-slate-200">Vault</strong> لبناء مشاريعك بسرعة مضاعفة واكتساب نقاط الخبرة (EXP).
+                ادخل إلى <strong className="text-slate-200">Forge</strong> و <strong className="text-slate-200">Decks</strong> ووثّق مسارك في <strong className="text-slate-200">Vault</strong> لبناء مشاريعك بسرعة مضاعفة.
               </p>
             </div>
 
-            <div className="bg-[#0b1120] border border-slate-800 rounded-3xl p-8 relative">
+            <div className="bg-[#080E1C] border border-white/[0.07] rounded-3xl p-8 relative">
               <span className="text-5xl font-black font-mono text-slate-800/90 absolute top-6 left-6">
                 03
               </span>
@@ -680,10 +647,10 @@ const LandingPage = () => {
       {/* ========================================= */}
       {/* 6. دعوة الانضمام النهائية (Final CTA)      */}
       {/* ========================================= */}
-      <section className="relative py-24 px-6 bg-[#030712] border-t border-slate-800/60">
-        <div className="max-w-6xl mx-auto bg-gradient-to-br from-[#0b1120] via-[#0d172a] to-[#081224] border border-cyan-500/30 rounded-3xl p-10 md:p-16 relative overflow-hidden shadow-[0_0_60px_rgba(8,145,178,0.15)]">
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent"></div>
-          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-cyan-500/10 rounded-full blur-[100px] pointer-events-none"></div>
+      <section className="relative py-24 px-6 bg-[#030712] border-t border-white/[0.06]">
+        <div className="max-w-6xl mx-auto bg-gradient-to-br from-[#080E1C] via-[#0D172A] to-[#071122] border border-cyan-500/30 rounded-3xl p-10 md:p-16 relative overflow-hidden shadow-[0_0_70px_rgba(6,182,212,0.14)]">
+          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
+          <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-cyan-500/10 rounded-full blur-[100px] pointer-events-none" />
 
           <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-10">
             <div className="space-y-4 text-center lg:text-right max-w-2xl">
@@ -701,13 +668,13 @@ const LandingPage = () => {
             <div className="flex flex-col sm:flex-row items-center gap-4 shrink-0 w-full lg:w-auto justify-center">
               <Link
                 to="/auth"
-                className="w-full sm:w-auto bg-cyan-600 hover:bg-cyan-500 text-white font-black px-8 py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all shadow-[0_0_25px_rgba(8,145,178,0.4)] hover:scale-[1.02]"
+                className="w-full sm:w-auto bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-8 py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all shadow-[0_0_30px_rgba(34,211,238,0.35)] hover:scale-[1.02]"
               >
                 ابدأ مجاناً الآن <ArrowUpLeft size={18} />
               </Link>
               <Link
                 to="/forge"
-                className="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 font-black px-8 py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all"
+                className="w-full sm:w-auto bg-slate-950 hover:bg-slate-900 text-slate-200 border border-slate-700 font-black px-8 py-4 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all"
               >
                 استكشف الأكاديمية
               </Link>
