@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { BarChart, Server, MonitorSmartphone, Calendar, CheckCircle, Hexagon, Terminal, Loader2 } from 'lucide-react';
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+
 const defaultProducts = [
   {
     _id: 'default-1',
@@ -40,7 +42,7 @@ const Systems = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    axios.get('http://localhost:5001/api/systems')
+    axios.get(`${API_URL}/systems`)
       .then((res) => {
         if (res.data.success && res.data.data.length > 0) {
           setProducts([...res.data.data, ...defaultProducts]);
@@ -54,6 +56,14 @@ const Systems = () => {
     if (type === 'bot') return <BarChart className="text-blue-400" size={28} strokeWidth={1.5} />;
     if (type === 'ai') return <Server className="text-indigo-400" size={28} strokeWidth={1.5} />;
     return <MonitorSmartphone className="text-cyan-400" size={28} strokeWidth={1.5} />;
+  };
+
+  const normalizeTech = (tech) => {
+    if (Array.isArray(tech)) return tech;
+    if (typeof tech === 'string') {
+      return tech.split(',').map((item) => item.trim()).filter(Boolean);
+    }
+    return [];
   };
 
   return (
@@ -124,7 +134,7 @@ const Systems = () => {
                   </div>
                   
                   <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800/60">
-                    {(product.tech || []).map((t, index) => (
+                    {normalizeTech(product.tech).map((t, index) => (
                       <span key={index} className="text-[10px] font-mono text-cyan-200/70 bg-cyan-950/30 px-2.5 py-1 rounded-md border border-cyan-900/50">
                         {t}
                       </span>

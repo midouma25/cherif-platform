@@ -91,3 +91,9 @@ mongoose
         console.error('❌ MongoDB Connection Error:', err);
         process.exit(1);
     });
+
+
+
+
+app.use('/dynamic_media', express.static(path.join(__dirname, 'public', 'dynamic_media')));
+app.use('/api/xeriv-media', require('./routes/xerivMediaRoutes'));
