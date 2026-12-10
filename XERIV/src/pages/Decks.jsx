@@ -4,17 +4,54 @@ import axios from 'axios';
 import {
   GalleryHorizontalEnd,
   ArrowLeft,
+  ArrowUpLeft,
   Layers,
   Search,
   Crosshair,
   GraduationCap,
   CheckCircle2,
-  Target
+  Target,
+  Play,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  Compass
 } from 'lucide-react';
-import XerivPageHero from '../components/XerivPageHero';
+import XerivDynamicSlot from '../components/XerivDynamicSlot';
 
 const RAW_API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001';
 const API_BASE = RAW_API_BASE.replace(/\/api\/?$/, '');
+
+const FALLBACK_KEYNOTE_SLIDES = [
+  {
+    step: '01 / FOUNDATION',
+    tag: 'ZERO-TO-HERO',
+    title: 'تفكيك المشكلة وضبط بيئة العمل الإنتاجية',
+    summary: 'تجهيز الهيكل النظيف للمشروع، المتغيرات البيئية، وقواعد البيانات بدون تعقيد نظري زائد.',
+    metric: '15 دقيقة للإعداد الكامل'
+  },
+  {
+    step: '02 / ARCHITECTURE',
+    tag: 'BLUEPRINT',
+    title: 'هندسة التدفق والمنطق الأساسي للنظام',
+    summary: 'بناء الطبقات البرمجية وربط واجهات الـ API مع معالجة الحالات الحدية والأخطاء.',
+    metric: 'كود معياري قابل للتوسع'
+  },
+  {
+    step: '03 / EXECUTION',
+    tag: 'HANDS-ON LAB',
+    title: 'التطبيق العملي واختبار السيناريوهات الحقيقية',
+    summary: 'تنفيذ الوحدات خطوة بخطوة مع قوالب جاهزة للنسخ والتحقق الميداني من النتائج.',
+    metric: '100% تطبيق عملي'
+  },
+  {
+    step: '04 / DEPLOYMENT',
+    tag: 'PRODUCTION',
+    title: 'النشر النهائي وتحقيق النتيجة الموعودة',
+    summary: 'إطلاق المشروع في بيئة الإنتاج مع قائمة فحص الجودة والأداء النهائية.',
+    metric: 'جاهز للاستخدام الفعلي'
+  }
+];
 
 const resolveMediaUrl = (url) => {
   if (!url || typeof url !== 'string') return '';
@@ -90,6 +127,7 @@ const Decks = () => {
   const [formatFilter, setFormatFilter] = useState('ALL');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [imgErrors, setImgErrors] = useState({});
+  const [activeCardIdx, setActiveCardIdx] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -108,6 +146,83 @@ const Decks = () => {
       isMounted = false;
     };
   }, []);
+
+  // حساب ملخص تقدم المتعلم عبر جميع الكورسات المحفوظة محلياً
+  const learnerStats = useMemo(() => {
+    let startedCount = 0;
+    let totalPct = 0;
+    let resumeDeck = null;
+
+    decks.forEach((deck) => {
+      const deckId = deck._id || deck.id || deck.slug;
+      const courseObj =
+        deck.course || (Array.isArray(deck.blueprint?.modules) ? deck.blueprint : null);
+      const modulesCount = Array.isArray(courseObj?.modules) ? courseObj.modules.length : 0;
+      if (modulesCount > 0) {
+        const pct = getSavedCourseProgress(deckId, modulesCount);
+        if (pct > 0) {
+          startedCount += 1;
+          totalPct += pct;
+          if (!resumeDeck && pct < 100) {
+            resumeDeck = {
+              id: deckId,
+              title: (
+                courseObj?.hero?.title ||
+                deck.title ||
+                deck.articleTitle ||
+                'مسار تطبيقي'
+              ).replace(/\*/g, ''),
+              pct
+            };
+          }
+        }
+      }
+    });
+
+    return {
+      startedCount,
+      avgProgress: startedCount > 0 ? Math.round(totalPct / startedCount) : 0,
+      resumeDeck
+    };
+  }, [decks]);
+
+  // بطاقات المعاينة ثلاثية الأبعاد في الـ Hero (تُغذّى من الكورسات الحقيقية إن وُجدت)
+  const keynoteSlides = useMemo(() => {
+    const coursesWithModules = decks.filter((d) => {
+      const c = d.course || d.blueprint;
+      return Array.isArray(c?.modules) && c.modules.length > 0;
+    });
+
+    if (coursesWithModules.length > 0) {
+      return coursesWithModules.slice(0, 4).map((deck, idx) => {
+        const c = deck.course || deck.blueprint;
+        const deckId = deck._id || deck.id || deck.slug;
+        const title = (
+          c?.hero?.title ||
+          deck.title ||
+          deck.articleTitle ||
+          'مسار تطبيقي'
+        ).replace(/\*/g, '');
+        const summary = (
+          c?.hero?.subtitle ||
+          deck.excerpt ||
+          deck.articleExcerpt ||
+          'مسار عملي متدرج من الصفر للإطلاق الفعلي.'
+        ).replace(/\*/g, '');
+
+        return {
+          id: deckId,
+          step: `TRACK 0${idx + 1} // ${c.modules.length} MODULES`,
+          tag: deck.category || 'ZERO-TO-HERO',
+          title,
+          summary,
+          metric: c?.hero?.targetOutcome || 'تطبيق عملي خطوة بخطوة'
+        };
+      });
+    }
+
+    return FALLBACK_KEYNOTE_SLIDES;
+  }, [decks]);
 
   const categories = useMemo(() => {
     const set = new Set();
@@ -151,64 +266,223 @@ const Decks = () => {
     });
   }, [decks, searchQuery, formatFilter, selectedCategory]);
 
+  const safeCardIdx = activeCardIdx % keynoteSlides.length;
+
   return (
     <div className="min-h-screen bg-[#030712] text-slate-300 relative overflow-hidden" dir="rtl">
-      {/* ========================================= */}
-      {/* 1. الواجهة السينمائية لصفحة Decks         */}
-      {/* ========================================= */}
-      <XerivPageHero
-        slotId="decks_hero"
-        accent="emerald"
-        badge="XERIV PRACTICAL ACADEMY & DECKS"
-        titleLine1="الكورسات التطبيقية،"
-        titleLine2="وأدلة التنفيذ الميداني."
-        description="مسارات تطبيقية تبدأ معك من الصفر المطلق بالأكواد، القوالب، واختبارات التحقق الميداني — صُممت لتنفيذ الوعود المنشورة حرفياً."
-        primaryAction={{
-          label: 'استكشف المسارات والأدلة',
-          onClick: () =>
-            document.getElementById('decks-catalog')?.scrollIntoView({ behavior: 'smooth' }),
-          icon: 'down'
-        }}
-        secondaryAction={{
-          label: 'مختبر المشاريع (Forge)',
-          to: '/forge'
-        }}
-        telemetry={[
-          {
-            label: 'Interactive Tracks',
-            value: String(decks.length).padStart(2, '0'),
-            sublabel: 'كورس تطبيقي ودليل بصري متاح',
-            accent: 'emerald'
-          },
-          {
-            label: 'Learning Curve',
-            value: '0 → 1',
-            sublabel: 'تدرج عملي من الصفر إلى الإطلاق',
-            accent: 'cyan'
-          },
-          {
-            label: 'Progress Sync',
-            value: 'LOCAL',
-            sublabel: 'حفظ تلقائي لتقدمك في كل وحدة',
-            accent: 'indigo'
-          },
-          {
-            label: 'Field Validation',
-            value: '100%',
-            sublabel: 'قوالب وأكواد مختبرة عملياً',
-            accent: 'amber'
+      {/* ===================================================================== */}
+      {/* 1. استوديو الكورسات التطبيقية (Keynote Stack + Live Learner HUD)       */}
+      {/* ===================================================================== */}
+      <section className="relative w-full min-h-[90vh] flex items-center overflow-hidden pt-28 pb-16 border-b border-white/[0.07]">
+        {/* الفيديو الخلفي الحي المربوط بـ AutoFactory */}
+        <XerivDynamicSlot
+          slotId="decks_hero"
+          variant="background"
+          className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen pointer-events-none"
+          fallback={
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-screen pointer-events-none"
+            >
+              <source
+                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
+                type="video/mp4"
+              />
+            </video>
           }
-        ]}
-      />
+        />
 
-      {/* ========================================= */}
-      {/* 2. فهرس الكورسات والأدلة                  */}
-      {/* ========================================= */}
+        {/* شبكة زمردية دقيقة وأقنعة قراءة */}
+        <div
+          className="absolute inset-0 opacity-[0.13] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(16,185,129,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(16,185,129,0.18) 1px, transparent 1px)',
+            backgroundSize: '42px 42px'
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/95 via-[#030712]/78 to-[#030712]/88 pointer-events-none" />
+
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          {/* العمود الأيمن (6 أعمدة): خطاب الأكاديمية التطبيقية + شريط التقدم الشخصي */}
+          <div className="lg:col-span-6 space-y-6 text-right">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-mono font-black tracking-wider uppercase backdrop-blur-xl">
+              <GalleryHorizontalEnd size={14} className="text-emerald-400" />
+              <span>XERIV DECKS // ZERO-TO-HERO PLAYBOOKS</span>
+            </div>
+
+            <h1 className="heading-xeriv text-4xl sm:text-5xl md:text-6xl font-black text-white leading-[1.14] tracking-tight">
+              الكورسات التطبيقية، <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-l from-emerald-300 via-teal-300 to-cyan-400">
+                وأدلة التنفيذ الميداني.
+              </span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-slate-300/90 leading-relaxed font-medium">
+              مسارات تعليمية مقسّمة إلى شرائح ووحدات مركّزة تبدأ معك من الصفر المطلق بالأكواد والقوالب الجاهزة — صُممت لتنفيذ النتيجة الموعودة خطوة بخطوة.
+            </p>
+
+            {/* بطاقة التقدم الشخصي الحية (تتفاعل تلقائياً مع localStorage) */}
+            <div className="bg-[#070D19]/90 backdrop-blur-2xl border border-emerald-500/25 rounded-2xl p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-black text-emerald-300 flex items-center gap-1.5">
+                  <Sparkles size={14} /> حالة تقدمك الشخصي في الأكاديمية
+                </span>
+                <span className="font-mono text-[11px] text-slate-400">
+                  {learnerStats.startedCount > 0
+                    ? `${learnerStats.startedCount} مسارات نشطة • متوسط ${learnerStats.avgProgress}%`
+                    : `${decks.length} مسار ودليل جاهز للبدء`}
+                </span>
+              </div>
+
+              {learnerStats.resumeDeck ? (
+                <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-800/80">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-400">استكمال من حيث توقفت:</p>
+                    <p className="text-xs font-black text-white truncate">
+                      {learnerStats.resumeDeck.title} ({learnerStats.resumeDeck.pct}%)
+                    </p>
+                  </div>
+                  <Link
+                    to={`/decks/${learnerStats.resumeDeck.id}`}
+                    className="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 shrink-0 transition-all"
+                  >
+                    <Play size={13} />
+                    <span>استكمل الآن</span>
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormatFilter('COURSE');
+                      document
+                        .getElementById('decks-catalog')
+                        ?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <GraduationCap size={15} />
+                    <span>ابدأ أول كورس Zero-to-Hero</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormatFilter('DECK');
+                      document
+                        .getElementById('decks-catalog')
+                        ?.scrollIntoView({ behavior: 'smooth' });
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-white/10 text-slate-200 font-bold text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <Layers size={14} className="text-cyan-400" />
+                    <span>تصفح الأدلة البصرية</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* العمود الأيسر (6 أعمدة): رزمة الشرائح ثلاثية الأبعاد التفاعلية (3D Stacked Deck) */}
+          <div className="lg:col-span-6">
+            <div className="relative pt-6 pb-2">
+              {/* البطاقات الخلفية المتراصة لإعطاء عمق 3D */}
+              <div className="mx-auto w-[88%] h-12 rounded-t-3xl bg-emerald-500/10 border border-emerald-500/20 -mb-8 transition-all" />
+              <div className="mx-auto w-[94%] h-12 rounded-t-3xl bg-[#0A1324] border border-emerald-500/25 -mb-8 transition-all" />
+
+              {/* البطاقة الأمامية النشطة */}
+              <div className="relative z-10 bg-[#080E1C]/95 backdrop-blur-2xl border border-emerald-500/35 rounded-3xl p-6 sm:p-8 shadow-[0_25px_75px_rgba(0,0,0,0.85)] space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-800/90 pb-3.5">
+                  <span className="text-[11px] font-mono font-black text-emerald-400" dir="ltr">
+                    {keynoteSlides[safeCardIdx].step}
+                  </span>
+                  <span className="text-[10px] font-mono font-black text-cyan-300 bg-cyan-950/50 border border-cyan-500/30 px-2.5 py-1 rounded-lg">
+                    {keynoteSlides[safeCardIdx].tag}
+                  </span>
+                </div>
+
+                <div className="space-y-3 min-h-[145px] flex flex-col justify-center">
+                  <h2 className="heading-xeriv text-xl sm:text-2xl font-black text-white leading-snug">
+                    {keynoteSlides[safeCardIdx].title}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                    {keynoteSlides[safeCardIdx].summary}
+                  </p>
+                </div>
+
+                <div className="bg-emerald-950/30 border border-emerald-500/25 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
+                    <Target size={15} className="text-emerald-400 shrink-0" />
+                    <span className="line-clamp-1">{keynoteSlides[safeCardIdx].metric}</span>
+                  </span>
+                  {keynoteSlides[safeCardIdx].id && (
+                    <Link
+                      to={`/decks/${keynoteSlides[safeCardIdx].id}`}
+                      className="text-[11px] font-black text-white bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 px-3 py-1 rounded-lg shrink-0 transition-colors"
+                    >
+                      افتح المسار ←
+                    </Link>
+                  )}
+                </div>
+
+                {/* أزرار التنقل بين شرائح الرزمة */}
+                <div className="pt-2 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    {keynoteSlides.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActiveCardIdx(idx)}
+                        aria-label={`Slide ${idx + 1}`}
+                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                          safeCardIdx === idx
+                            ? 'w-7 bg-emerald-400'
+                            : 'w-2 bg-slate-700 hover:bg-slate-500'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveCardIdx(
+                          (prev) => (prev - 1 + keynoteSlides.length) % keynoteSlides.length
+                        )
+                      }
+                      className="w-9 h-9 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-400/50 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <ChevronRight size={17} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveCardIdx((prev) => (prev + 1) % keynoteSlides.length)
+                      }
+                      className="w-9 h-9 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-400/50 text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft size={17} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 2. فهرس الكورسات والأدلة البصرية                                     */}
+      {/* ===================================================================== */}
       <div
         id="decks-catalog"
-        className="max-w-7xl mx-auto px-6 lg:px-12 py-20 space-y-10 relative z-10 border-t border-white/[0.06]"
+        className="max-w-7xl mx-auto px-6 lg:px-12 py-20 space-y-10 relative z-10"
       >
-        {/* أزرار التصفية + مربع البحث */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2 bg-[#080E1C] p-1.5 rounded-2xl border border-white/[0.08]">
             {[
@@ -263,7 +537,6 @@ const Decks = () => {
           </div>
         )}
 
-        {/* شبكة البطاقات */}
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
             {[1, 2, 3].map((n) => (
@@ -428,6 +701,28 @@ const Decks = () => {
             })}
           </div>
         )}
+
+        {/* شريط الانتقال إلى مختبر Forge */}
+        <div className="rounded-3xl bg-gradient-to-l from-emerald-950/35 via-[#080E1C] to-[#050A14] border border-emerald-500/25 p-7 sm:p-9 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="space-y-1.5 text-center md:text-right">
+            <span className="text-xs font-mono font-black text-emerald-400 uppercase tracking-wider flex items-center justify-center md:justify-start gap-1.5">
+              <Compass size={14} /> NEXT ENGINEERING STEP
+            </span>
+            <h3 className="heading-xeriv text-xl sm:text-2xl font-black text-white">
+              مستعد لبناء مشروع SaaS متكامل للإنتاج؟
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-400">
+              انتقل إلى مختبر XERIV Forge للحصول على المخططات الهندسية الكاملة ومصفوفات الإطلاق.
+            </p>
+          </div>
+          <Link
+            to="/forge"
+            className="px-7 py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs sm:text-sm inline-flex items-center gap-2 shrink-0 transition-all shadow-[0_0_25px_rgba(52,211,153,0.25)]"
+          >
+            <span>افتح مختبر Forge</span>
+            <ArrowUpLeft size={16} />
+          </Link>
+        </div>
       </div>
     </div>
   );

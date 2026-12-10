@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Award,
   ArrowUpLeft,
+  ChevronDown,
   Terminal,
   Zap,
   Server,
@@ -18,7 +19,7 @@ import {
   Compass,
   Sparkles
 } from 'lucide-react';
-import XerivPageHero from '../components/XerivPageHero';
+import XerivDynamicSlot from '../components/XerivDynamicSlot';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
@@ -61,7 +62,6 @@ const ECOSYSTEM_WINGS = [
     desc: 'ترسانة برمجيات مؤسسية مصممة لتسريع نمو الشركات وأتمتة العمليات المالية والتشغيلية بالكامل.',
     tags: ['ERP & POS', 'Algo Bots', 'Vision AI'],
     icon: Cpu,
-    accent: 'cyan',
     glowClass: 'bg-cyan-500/10 group-hover:bg-cyan-500/20',
     borderHover: 'hover:border-cyan-500/50 hover:shadow-[0_0_45px_rgba(6,182,212,0.14)]',
     iconBox: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400',
@@ -77,7 +77,6 @@ const ECOSYSTEM_WINGS = [
     desc: 'نبض وادي السيليكون في شاشتك. أبحاث معمّقة، تفكيك معماري للأنظمة الحديثة، وأدوات الذكاء الاصطناعي.',
     tags: ['Deep Dives', 'AI Research', 'Benchmarks'],
     icon: Activity,
-    accent: 'indigo',
     glowClass: 'bg-indigo-500/10 group-hover:bg-indigo-500/20',
     borderHover: 'hover:border-indigo-500/50 hover:shadow-[0_0_45px_rgba(99,102,241,0.14)]',
     iconBox: 'bg-indigo-500/10 border-indigo-500/30 text-indigo-400',
@@ -93,7 +92,6 @@ const ECOSYSTEM_WINGS = [
     desc: 'مصنع العقول. كراش كورسات هندسية وتجارية بالأكواد الجاهزة ومصفوفات التنفيذ لبناء أنظمة SaaS متكاملة.',
     tags: ['SaaS Blueprints', 'Roadmaps', 'Production Code'],
     icon: BookOpen,
-    accent: 'amber',
     glowClass: 'bg-amber-500/10 group-hover:bg-amber-500/20',
     borderHover: 'hover:border-amber-500/50 hover:shadow-[0_0_45px_rgba(245,158,11,0.14)]',
     iconBox: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
@@ -109,7 +107,6 @@ const ECOSYSTEM_WINGS = [
     desc: 'مسارات تطبيقية مقسّمة إلى وحدات عملية مركّزة، مدعومة بشروحات ذكية وأمثلة قابلة للتنفيذ الفوري.',
     tags: ['Modular Units', 'Zero-to-Hero', 'Interactive'],
     icon: Layers,
-    accent: 'purple',
     glowClass: 'bg-purple-500/10 group-hover:bg-purple-500/20',
     borderHover: 'hover:border-purple-500/50 hover:shadow-[0_0_45px_rgba(168,85,247,0.14)]',
     iconBox: 'bg-purple-500/10 border-purple-500/30 text-purple-400',
@@ -125,7 +122,6 @@ const ECOSYSTEM_WINGS = [
     desc: 'اعتمادات هندسية مبنية على تسليم أنظمة إنتاجية حقيقية وتحقق رقمي موثق يثبت كفاءتك التقنية.',
     tags: ['Verified Credentials', 'Production Audits'],
     icon: Award,
-    accent: 'emerald',
     glowClass: 'bg-emerald-500/10 group-hover:bg-emerald-500/20',
     borderHover: 'hover:border-emerald-500/50 hover:shadow-[0_0_45px_rgba(16,185,129,0.14)]',
     iconBox: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
@@ -161,52 +157,115 @@ const LandingPage = () => {
       dir="rtl"
     >
       {/* ========================================= */}
-      {/* 1. الحاوية السينمائية (The Cinematic Hero) */}
+      {/* 1. الحاوية السينمائية (The Sovereign Gate)  */}
       {/* ========================================= */}
-      <XerivPageHero
-        slotId="landing_hero"
-        accent="cyan"
-        badge="XERIV ECOSYSTEM 1.0 // SOVEREIGN ENGINEERING"
-        titleLine1="نهندس أنظمة الأعمال،"
-        titleLine2="ونبني عقول المستقبل."
-        description="لسنا مجرد وكالة برمجيات؛ نحن بنية تحتية متكاملة تجمع بين أنظمة المؤسسات فائقة الأداء (B2B)، ومختبرات الذكاء الاصطناعي، والأكاديمية التطبيقية للمهندسين."
-        primaryAction={{
-          label: 'استكشف الأجنحة الستة',
-          onClick: () =>
-            document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' }),
-          icon: 'down'
-        }}
-        secondaryAction={{
-          label: 'حلول الشركات (B2B)',
-          to: '/systems'
-        }}
-        telemetry={[
-          {
-            label: 'Execution Latency',
-            value: '< 0.1s',
-            sublabel: 'استجابة الأنظمة المحلية والسحابية',
-            accent: 'cyan'
-          },
-          {
-            label: 'Ecosystem Wings',
-            value: '06',
-            sublabel: 'أجنحة هندسية ومعرفية مترابطة',
-            accent: 'indigo'
-          },
-          {
-            label: 'Architecture',
-            value: '99.9%',
-            sublabel: 'جاهزية للعمل بلا إنترنت (Offline-First)',
-            accent: 'emerald'
-          },
-          {
-            label: 'AI Enrichment',
-            value: '24/7',
-            sublabel: 'رصد تقني وتحديث مستمر للمناهج',
-            accent: 'amber'
+      <section className="relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-12">
+        <XerivDynamicSlot
+          slotId="landing_hero"
+          variant="background"
+          className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen pointer-events-none"
+          fallback={
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
+            >
+              <source
+                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
+                type="video/mp4"
+              />
+            </video>
           }
-        ]}
-      />
+        />
+
+        <div
+          className="absolute inset-0 opacity-[0.14] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(34,211,238,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.16) 1px, transparent 1px)',
+            backgroundSize: '48px 48px'
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 to-[#030712] pointer-events-none" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-500/15 via-transparent to-transparent pointer-events-none" />
+
+        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto my-auto flex flex-col items-center animate-fade-in-up py-12">
+          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-950/80 border border-cyan-500/30 text-cyan-300 text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-xl shadow-[0_0_30px_rgba(34,211,238,0.15)]">
+            <span className="w-2 h-2 bg-cyan-400 rounded-full animate-ping" />
+            <span>XERIV ECOSYSTEM 1.0 // SOVEREIGN ENGINEERING</span>
+          </div>
+
+          <h1 className="heading-xeriv text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.15] mb-6 tracking-tight">
+            نهندس أنظمة الأعمال، <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-l from-cyan-300 via-blue-400 to-indigo-400">
+              ونبني عقول المستقبل.
+            </span>
+          </h1>
+
+          <p className="text-base sm:text-lg md:text-xl text-slate-300/90 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
+            لسنا مجرد وكالة برمجيات؛ نحن بنية تحتية متكاملة تجمع بين أنظمة المؤسسات فائقة الأداء (B2B)، ومختبرات الذكاء الاصطناعي، والأكاديمية التطبيقية للمهندسين.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <button
+              onClick={() =>
+                document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' })
+              }
+              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all shadow-[0_0_35px_rgba(34,211,238,0.35)] hover:scale-[1.02] cursor-pointer"
+            >
+              <span>استكشف الأجنحة الستة</span>
+              <ChevronDown size={18} />
+            </button>
+
+            <Link
+              to="/systems"
+              className="bg-slate-950/85 hover:bg-slate-900 text-slate-100 border border-white/15 hover:border-cyan-400/50 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all backdrop-blur-xl"
+            >
+              <span>حلول الشركات (B2B)</span>
+              <ArrowUpLeft size={18} className="text-cyan-400" />
+            </Link>
+          </div>
+        </div>
+
+        {/* شريط القياس الحي (Telemetry Strip) */}
+        <div className="relative z-10 max-w-6xl w-full mx-auto px-6 mt-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#070D19]/85 backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.7)]">
+            <div className="border-l border-slate-800/80 pl-4">
+              <p className="text-[11px] font-mono text-cyan-400 uppercase tracking-wider">
+                Execution Latency
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">&lt; 0.1s</p>
+              <p className="text-xs text-slate-400 mt-0.5">استجابة الأنظمة المحلية والسحابية</p>
+            </div>
+
+            <div className="md:border-l border-slate-800/80 md:pl-4">
+              <p className="text-[11px] font-mono text-indigo-400 uppercase tracking-wider">
+                Ecosystem Wings
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">06</p>
+              <p className="text-xs text-slate-400 mt-0.5">أجنحة هندسية ومعرفية مترابطة</p>
+            </div>
+
+            <div className="border-l border-slate-800/80 pl-4">
+              <p className="text-[11px] font-mono text-emerald-400 uppercase tracking-wider">
+                Architecture
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">99.9%</p>
+              <p className="text-xs text-slate-400 mt-0.5">جاهزية للعمل بلا إنترنت (Offline-First)</p>
+            </div>
+
+            <div>
+              <p className="text-[11px] font-mono text-amber-400 uppercase tracking-wider">
+                AI Enrichment
+              </p>
+              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">24/7</p>
+              <p className="text-xs text-slate-400 mt-0.5">رصد تقني وتحديث مستمر للمناهج</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* ========================================= */}
       {/* 2. شبكة النظام البيئي (Ecosystem Grid) */}
@@ -331,7 +390,6 @@ const LandingPage = () => {
         <div className="absolute top-1/2 left-0 -translate-y-1/2 w-[450px] h-[450px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none" />
 
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
-          {/* العمود الأيمن: الركائز الهندسية */}
           <div className="lg:col-span-6 space-y-8">
             <div className="space-y-3">
               <span className="text-xs font-black text-cyan-400 tracking-[0.2em] uppercase font-mono">
@@ -375,7 +433,9 @@ const LandingPage = () => {
                   <Code2 size={22} />
                 </div>
                 <div>
-                  <h3 className="font-black text-white text-base mb-1">من المعرفة النظرية إلى الإنتاج الفعلي</h3>
+                  <h3 className="font-black text-white text-base mb-1">
+                    من المعرفة النظرية إلى الإنتاج الفعلي
+                  </h3>
                   <p className="text-xs text-slate-400 leading-relaxed">
                     كل كورس في Forge أو Deck يرتبط مباشرة ببنية مشاريع حقيقية قابلة للنشر والتسويق كمنتجات SaaS مستقلة.
                   </p>
@@ -384,7 +444,6 @@ const LandingPage = () => {
             </div>
           </div>
 
-          {/* العمود الأيسر: بطاقة محاكاة نواة النظام */}
           <div className="lg:col-span-6">
             <div className="bg-[#070B16] border border-white/[0.08] rounded-3xl p-6 sm:p-8 shadow-[0_25px_70px_rgba(0,0,0,0.75)] relative overflow-hidden">
               <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />

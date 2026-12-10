@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Award,
   ShieldCheck,
   Lock,
   Sparkles,
@@ -11,12 +10,13 @@ import {
   Cpu,
   Layers,
   Workflow,
-  Clock,
   Bell,
   ArrowUpLeft,
-  Fingerprint,
   Code2,
-  Check
+  KeyRound,
+  Fingerprint,
+  ChevronDown,
+  SearchCheck
 } from 'lucide-react';
 import XerivDynamicSlot from '../components/XerivDynamicSlot';
 
@@ -62,12 +62,25 @@ const STANDARDS = [
     detail: 'كل شهادة تتطلب بناء مشروع إنتاجي حقيقي واجتياز مراجعة معمارية صارمة.'
   },
   {
-    title: 'تحقق رقمي موثق',
-    detail: 'معرّف تحقق فريد لكل شهادة يثبت المهارات الهندسية الفعلية أمام الشركات والعملاء.'
+    title: 'تحقق رقمي موثق SHA-256',
+    detail: 'معرّف تحقق فريد وبصمة تشفيرية لكل شهادة تثبت المهارات الهندسية الفعلية أمام الشركات.'
   },
   {
     title: 'تحديث مستمر للمعايير',
     detail: 'مناهج مصممة وفق أحدث تقنيات الإنتاج وليس المحتوى النظري التقليدي.'
+  }
+];
+
+const SAMPLE_CREDENTIALS = [
+  {
+    id: 'XRV-AI-01-2026-0042',
+    track: 'Autonomous AI Systems Architect',
+    status: 'SPECIMEN // VALIDATED'
+  },
+  {
+    id: 'XRV-SAAS-02-2026-0108',
+    track: 'Full-Stack Production SaaS Architect',
+    status: 'SPECIMEN // VALIDATED'
   }
 ];
 
@@ -95,65 +108,37 @@ const ACCENT_STYLES = {
   }
 };
 
-const VaultShowcaseFallback = () => (
-  <div className="relative w-full aspect-video rounded-3xl overflow-hidden border border-amber-500/30 bg-gradient-to-br from-[#0B101D] via-[#060A14] to-[#02050B] p-6 flex flex-col justify-between select-none shadow-[0_25px_70px_rgba(0,0,0,0.75)]">
-    <div
-      className="absolute inset-0 opacity-20 pointer-events-none"
-      style={{
-        backgroundImage:
-          'linear-gradient(to right, rgba(245,158,11,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.16) 1px, transparent 1px)',
-        backgroundSize: '28px 28px'
-      }}
-    />
-    <div className="absolute -top-16 -right-16 w-64 h-64 bg-amber-500/15 rounded-full blur-[80px] pointer-events-none" />
-    <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-cyan-500/15 rounded-full blur-[80px] pointer-events-none" />
-
-    <div className="relative z-10 flex items-center justify-between" dir="ltr">
-      <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/85 border border-amber-500/35 text-[10px] font-mono font-bold text-amber-300">
-        <Fingerprint size={13} className="text-cyan-400" />
-        CRYPTOGRAPHIC CREDENTIAL // V1.0
-      </span>
-      <span className="text-[10px] font-mono text-slate-400 bg-slate-950/75 px-2.5 py-1 rounded-lg border border-white/10">
-        SLOT: VAULT_SHOWCASE
-      </span>
-    </div>
-
-    {/* بطاقة شهادة رقمية مصغرة */}
-    <div className="relative z-10 my-auto mx-auto w-full max-w-sm rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-amber-400/25 p-4 shadow-2xl">
-      <div className="flex items-center justify-between border-b border-white/[0.07] pb-3 mb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center">
-            <Award size={18} />
-          </div>
-          <div>
-            <p className="text-[11px] font-black text-white">XERIV VERIFIED ARCHITECT</p>
-            <p className="text-[10px] font-mono text-cyan-400" dir="ltr">
-              ID: XRV-9942-PROD
-            </p>
-          </div>
-        </div>
-        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-md">
-          <Check size={11} /> VERIFIED
-        </span>
-      </div>
-      <p className="text-[11px] text-slate-400 leading-relaxed">
-        مساحة العرض السينمائي للشارات والشهادات ثلاثية الأبعاد — جاهزة للربط من AutoFactory.
-      </p>
-    </div>
-
-    <div
-      className="relative z-10 flex items-center justify-between text-[10px] font-mono text-slate-500 border-t border-white/[0.06] pt-3"
-      dir="ltr"
-    >
-      <span>HASH: SHA256_SIGNED</span>
-      <span className="text-amber-400">● IN_ENGINEERING</span>
-    </div>
-  </div>
-);
+const computeSha256Hex = async (text) => {
+  if (typeof window !== 'undefined' && window.crypto?.subtle) {
+    const encoded = new TextEncoder().encode(text);
+    const buffer = await window.crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(buffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  return 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+};
 
 const Vault = () => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [credentialInput, setCredentialInput] = useState(SAMPLE_CREDENTIALS[0].id);
+  const [sha256Digest, setSha256Digest] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const clean = credentialInput.trim() || 'XRV-VAULT-ROOT';
+    computeSha256Hex(`XERIV_VAULT::${clean}`).then((hex) => {
+      if (active) setSha256Digest(hex);
+    });
+    return () => {
+      active = false;
+    };
+  }, [credentialInput]);
+
+  const matchedSample = SAMPLE_CREDENTIALS.find(
+    (item) => item.id.toLowerCase() === credentialInput.trim().toLowerCase()
+  );
 
   const handleNotifySubmit = (e) => {
     e.preventDefault();
@@ -163,86 +148,216 @@ const Vault = () => {
   };
 
   return (
-    <div
-      className="min-h-screen bg-[#030712] text-slate-100 pt-28 pb-24 px-6 relative overflow-hidden"
-      dir="rtl"
-    >
-      {/* إضاءات محيطية */}
-      <div className="pointer-events-none absolute top-10 left-1/2 -translate-x-1/2 w-[900px] h-[380px] bg-amber-500/10 blur-[150px] rounded-full" />
-      <div className="pointer-events-none absolute top-64 right-10 w-[440px] h-[440px] bg-cyan-500/10 blur-[140px] rounded-full" />
+    <div className="min-h-screen bg-[#030712] text-slate-100 relative overflow-hidden" dir="rtl">
+      {/* ===================================================================== */}
+      {/* 1. خزنة الاعتمادات الرقمية (Cryptographic Sanctum + Live SHA-256)     */}
+      {/* ===================================================================== */}
+      <section className="relative w-full min-h-[90vh] flex items-center overflow-hidden pt-28 pb-16 border-b border-white/[0.07]">
+        {/* الفيديو الخلفي الحي لخزنة Vault */}
+        <XerivDynamicSlot
+          slotId="vault_hero"
+          variant="background"
+          className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen pointer-events-none"
+          fallback={
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-screen pointer-events-none"
+            >
+              <source
+                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
+                type="video/mp4"
+              />
+            </video>
+          }
+        />
 
-      <div className="max-w-7xl mx-auto space-y-16 relative z-10">
-        {/* 1. القسم الافتتاحي المزدوج + مسرح العرض البصري */}
-        <section className="relative rounded-3xl bg-gradient-to-b from-[#0A1120] via-[#070D19] to-[#040812] border border-amber-500/25 p-7 sm:p-10 lg:p-12 shadow-[0_25px_70px_rgba(0,0,0,0.75)] overflow-hidden space-y-10">
-          <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
-          <div
-            className="absolute inset-0 opacity-15 pointer-events-none"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, rgba(245,158,11,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(245,158,11,0.14) 1px, transparent 1px)',
-              backgroundSize: '36px 36px'
-            }}
-          />
+        {/* شبكة ذهبية دقيقة وأقنعة قراءة */}
+        <div
+          className="absolute inset-0 opacity-[0.12] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(245,158,11,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(245,158,11,0.16) 1px, transparent 1px)',
+            backgroundSize: '46px 46px'
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/95 via-[#030712]/80 to-[#030712]/88 pointer-events-none" />
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            {/* العمود النصي */}
-            <div className="lg:col-span-7 space-y-5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span
-                  dir="ltr"
-                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-black bg-amber-500/10 border border-amber-500/35 text-amber-300 tracking-widest"
-                >
-                  <Award size={14} /> XERIV // VAULT
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                  <Clock size={13} className="animate-pulse" /> قيد الهندسة والإعداد المكثف — قريباً
-                </span>
-              </div>
-
-              <h1 className="heading-xeriv text-3xl sm:text-5xl font-black text-white leading-tight tracking-tight">
-                الشهادات المهنية الخارقة
-                <span className="block text-transparent bg-clip-text bg-gradient-to-l from-amber-300 via-yellow-200 to-cyan-300 mt-2">
-                  اعتمادات هندسية تُبنى بالإتقان لا بالاستعجال
-                </span>
-              </h1>
-
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-                نعمل حالياً على هندسة منظومة اعتمادات مهنية استثنائية في{' '}
-                <span className="text-amber-300 font-bold">XERIV Vault</span>. لأن كل شهادة هنا
-                ستكون بمثابة برهان عملي على القدرة على بناء أنظمة حقيقية من الصفر للإنتاج، فإن
-                إعداد معاييرها ومشاريعها التطبيقية يأخذ وقته الكامل ليخرج بأعلى جودة ممكنة.
-              </p>
+        <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          {/* العمود الأيمن (7 أعمدة): ميثاق الاعتماد الهندسي */}
+          <div className="lg:col-span-7 space-y-6 text-right">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-mono font-black tracking-widest uppercase backdrop-blur-xl">
+              <ShieldCheck size={15} className="text-amber-400" />
+              <span>XERIV VAULT // CRYPTOGRAPHIC CREDENTIALS</span>
             </div>
 
-            {/* مسرح العرض السينمائي للشهادات */}
-            <div className="lg:col-span-5">
-<XerivDynamicSlot
-  slotId="vault_hero"
-  variant="showcase"
-  className="w-full aspect-video"
-  fallback={<VaultShowcaseFallback />}
-/>
-            </div>
-          </div>
+            <h1 className="heading-xeriv text-4xl sm:text-5xl md:text-6xl font-black text-white leading-[1.15] tracking-tight">
+              الشهادات المهنية الخارقة، <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-l from-amber-300 via-yellow-200 to-cyan-300">
+                تُبنى بالإتقان لا بالاستعجال.
+              </span>
+            </h1>
 
-          {/* شريط المعايير الثلاثة */}
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-white/[0.07] text-right">
-            {STANDARDS.map((item, idx) => (
-              <div
-                key={idx}
-                className="p-5 rounded-2xl bg-[#040812]/90 border border-white/[0.07] space-y-2"
+            <p className="text-base sm:text-lg text-slate-300/90 max-w-2xl leading-relaxed font-medium">
+              منظومة اعتمادات هندسية في <strong className="text-white">XERIV Vault</strong>؛ لا تُمنح مقابل مشاهدة فيديوهات، بل بعد تسليم نظام إنتاجي متكامل واجتياز مراجعة معمارية موثقة ببصمة تشفيرية.
+            </p>
+
+            {/* أوسمة المعايير */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-950/85 border border-amber-500/25 text-xs font-bold text-amber-200">
+                <KeyRound size={14} className="text-amber-400" />
+                بصمة تحقق SHA-256
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-950/85 border border-white/10 text-xs font-bold text-slate-200">
+                <Code2 size={14} className="text-cyan-400" />
+                تقييم مبني على الكود الإنتاجي
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-950/85 border border-white/10 text-xs font-bold text-slate-200">
+                <Lock size={14} className="text-emerald-400" />
+                03 مسارات اعتماد متخصصة
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <button
+                type="button"
+                onClick={() =>
+                  document.getElementById('vault-tracks')?.scrollIntoView({ behavior: 'smooth' })
+                }
+                className="bg-gradient-to-l from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 px-8 py-4 rounded-2xl font-black text-sm inline-flex items-center gap-2 transition-all shadow-[0_0_35px_rgba(245,158,11,0.3)] hover:scale-[1.02] cursor-pointer"
               >
-                <div className="flex items-center gap-2 text-xs font-black text-amber-300">
-                  <ShieldCheck size={16} />
-                  <span>{item.title}</span>
-                </div>
-                <p className="text-xs text-slate-400 leading-relaxed">{item.detail}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+                <span>استكشف مسارات الاعتماد</span>
+                <ChevronDown size={18} />
+              </button>
 
-        {/* 2. معاينة الشهادات قيد الإنجاز */}
+              <Link
+                to="/forge"
+                className="bg-slate-950/85 hover:bg-slate-900 text-slate-100 border border-white/15 hover:border-amber-400/50 px-8 py-4 rounded-2xl font-black text-sm inline-flex items-center gap-2 transition-all backdrop-blur-xl"
+              >
+                <GraduationCap size={17} className="text-amber-400" />
+                <span>ابدأ التحضير في Forge</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* العمود الأيسر (5 أعمدة): مدقق الشهادات التشفيري الحي (SHA-256 Verifier) */}
+          <div className="lg:col-span-5">
+            <div className="bg-[#070B16]/95 backdrop-blur-2xl border border-amber-500/30 rounded-3xl p-6 shadow-[0_25px_75px_rgba(0,0,0,0.85)] space-y-5 relative overflow-hidden">
+              <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+
+              <div className="flex items-center justify-between border-b border-slate-800/90 pb-3.5">
+                <div className="flex items-center gap-2">
+                  <Fingerprint size={17} className="text-amber-400" />
+                  <span className="text-xs font-mono font-black text-white uppercase" dir="ltr">
+                    VAULT CREDENTIAL VERIFIER
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full">
+                  WEB CRYPTO LIVE
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-400">
+                  أدخل معرّف الشهادة أو جرّب نموذجاً للمعاينة:
+                </label>
+                <div className="relative">
+                  <SearchCheck
+                    size={16}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={credentialInput}
+                    onChange={(e) => setCredentialInput(e.target.value)}
+                    placeholder="XRV-AI-01-2026-0042"
+                    className="w-full bg-[#030712] border border-slate-800 focus:border-amber-400 rounded-xl pl-10 pr-3.5 py-3 text-xs font-mono text-white outline-none transition-colors"
+                  />
+                </div>
+
+                {/* أزرار نماذج الاختبار السريع */}
+                <div className="flex flex-wrap gap-1.5 pt-1" dir="ltr">
+                  {SAMPLE_CREDENTIALS.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      onClick={() => setCredentialInput(sample.id)}
+                      className={`text-[10px] font-mono px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                        credentialInput.trim().toLowerCase() === sample.id.toLowerCase()
+                          ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
+                          : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                      }`}
+                    >
+                      {sample.id}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* نتيجة الفحص والبصمة التشفيرية الحية */}
+              <div className="bg-[#040812] border border-slate-800/90 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between text-[11px]" dir="ltr">
+                  <span className="font-mono text-slate-500">STATUS:</span>
+                  {matchedSample ? (
+                    <span className="font-mono font-black text-emerald-400">
+                      ● {matchedSample.status}
+                    </span>
+                  ) : (
+                    <span className="font-mono font-bold text-amber-300">
+                      ● PRE-LAUNCH SANDBOX HASH
+                    </span>
+                  )}
+                </div>
+
+                {matchedSample && (
+                  <div className="text-xs font-bold text-white border-t border-slate-800/70 pt-2.5">
+                    المسار المعتمد:{' '}
+                    <span className="text-amber-300 font-mono" dir="ltr">
+                      {matchedSample.track}
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-1 pt-1" dir="ltr">
+                  <span className="text-[10px] font-mono text-slate-500 block">
+                    SHA-256 SIGNATURE DIGEST:
+                  </span>
+                  <p className="text-[10px] font-mono text-cyan-300/90 break-all bg-slate-950/90 p-2.5 rounded-xl border border-white/[0.06] leading-relaxed">
+                    {sha256Digest || 'Computing digest...'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div
+        id="vault-tracks"
+        className="max-w-7xl mx-auto px-6 py-20 space-y-16 relative z-10"
+      >
+        {/* شريط المعايير الثلاثة */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-right">
+          {STANDARDS.map((item, idx) => (
+            <div
+              key={idx}
+              className="p-6 rounded-3xl bg-[#080E1C] border border-white/[0.08] space-y-2.5"
+            >
+              <div className="flex items-center gap-2 text-xs font-black text-amber-300">
+                <ShieldCheck size={17} />
+                <span>{item.title}</span>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">{item.detail}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* =================================================================== */}
+        {/* 2. معاينة الشهادات قيد الإنجاز                                      */}
+        {/* =================================================================== */}
         <section className="space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
             <div>
@@ -301,7 +416,6 @@ const Vault = () => {
 
                     <p className="text-xs text-slate-400 leading-relaxed">{cert.description}</p>
 
-                    {/* متطلبات مشروع التخرج */}
                     <div className="pt-2 space-y-2">
                       <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
                         <Code2 size={12} /> مخرجات التقييم العملي:
@@ -341,9 +455,10 @@ const Vault = () => {
           </div>
         </section>
 
-        {/* 3. الإشعار عند الإطلاق + التحضير المسبق */}
+        {/* =================================================================== */}
+        {/* 3. الإشعار عند الإطلاق + التحضير المسبق                            */}
+        {/* =================================================================== */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
-          {/* بطاقة تنبيه الإطلاق */}
           <div className="lg:col-span-6 rounded-3xl bg-[#080E1C] border border-white/[0.08] p-7 sm:p-9 flex flex-col justify-between space-y-6">
             <div className="space-y-2.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-black text-amber-300">
@@ -385,7 +500,6 @@ const Vault = () => {
             )}
           </div>
 
-          {/* بطاقة التحضير العملي الآن */}
           <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-cyan-950/35 via-[#080E1C] to-[#050A14] border border-cyan-500/25 p-7 sm:p-9 flex flex-col justify-between space-y-6">
             <div className="space-y-2.5">
               <span className="text-xs font-mono font-black text-cyan-400 uppercase tracking-wider">
