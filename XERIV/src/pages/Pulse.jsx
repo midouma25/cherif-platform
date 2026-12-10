@@ -1,28 +1,90 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { Activity, Clock, ArrowUpLeft, Zap, Sparkles, BookOpen, Loader2 } from 'lucide-react';
+import {
+  Activity,
+  Clock,
+  ArrowUpLeft,
+  Zap,
+  Sparkles,
+  BookOpen,
+  Loader2,
+  Search,
+  Radio,
+  Cpu,
+  Layers
+} from 'lucide-react';
+import XerivDynamicSlot from '../components/XerivDynamicSlot';
+import XerivPageHero from '../components/XerivPageHero';
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+
+const PulseSpotlightFallback = ({ category }) => (
+  <div className="relative w-full aspect-video max-h-[380px] rounded-2xl overflow-hidden border border-indigo-500/25 bg-gradient-to-br from-[#070C1B] via-[#050914] to-[#03060E] flex flex-col justify-between p-6 select-none">
+    <div
+      className="absolute inset-0 opacity-20 pointer-events-none"
+      style={{
+        backgroundImage:
+          'linear-gradient(to right, rgba(99,102,241,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.18) 1px, transparent 1px)',
+        backgroundSize: '32px 32px'
+      }}
+    />
+    <div className="absolute -bottom-16 -left-16 w-72 h-72 bg-indigo-500/20 rounded-full blur-[90px] pointer-events-none" />
+    <div className="absolute -top-16 -right-16 w-72 h-72 bg-cyan-500/15 rounded-full blur-[90px] pointer-events-none" />
+
+    <div className="relative z-10 flex items-center justify-between" dir="ltr">
+      <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/80 border border-indigo-500/30 text-[11px] font-mono font-bold text-indigo-300">
+        <Radio size={13} className="text-cyan-400 animate-pulse" />
+        XERIV PULSE // BRIEFING VIEWPORT
+      </span>
+      <span className="text-[11px] font-mono text-slate-400 bg-slate-950/70 px-2.5 py-1 rounded-lg border border-white/10">
+        SLOT: PULSE_FEATURED
+      </span>
+    </div>
+
+    <div className="relative z-10 my-auto flex flex-col items-center text-center space-y-3 max-w-md mx-auto">
+      <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-cyan-300 shadow-[0_0_30px_rgba(99,102,241,0.25)]">
+        <Cpu size={28} strokeWidth={1.5} />
+      </div>
+      <p className="text-xs font-mono uppercase tracking-widest text-cyan-400">
+        {category || 'SILICON VALLEY ARCHITECTURE BRIEF'}
+      </p>
+      <p className="text-xs text-slate-400 leading-relaxed">
+        مساحة العرض السينمائي للمقال المميز — جاهزة لاستقبال الفيديو التحليلي أو الغلاف ثلاثي الأبعاد مباشرة من استوديو AutoFactory.
+      </p>
+    </div>
+
+    <div
+      className="relative z-10 flex items-center justify-between text-[11px] font-mono text-slate-500 border-t border-white/[0.06] pt-3"
+      dir="ltr"
+    >
+      <span>STREAM: CLOUDINARY_CDN_READY</span>
+      <span className="text-emerald-400">● SSE LIVE SYNC</span>
+    </div>
+  </div>
+);
 
 const Pulse = () => {
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const fetchArticles = async () => {
       try {
-      const res = await axios.get('http://localhost:5001/api/articles/latest');
-        if (res.data.success) {
-const pureArticles = (res.data.data || []).filter(
-  (item) =>
-    item.contentType !== 'crash_course' &&
-    item.contentType !== 'deck' &&
-    item.studioType !== 'business_saas' &&
-    item.studioType !== 'roadmap_steps'
-);
+        const res = await axios.get(`${API_URL}/articles/latest`);
+        if (res.data?.success) {
+          const pureArticles = (res.data.data || []).filter(
+            (item) =>
+              item.contentType !== 'crash_course' &&
+              item.contentType !== 'deck' &&
+              item.studioType !== 'business_saas' &&
+              item.studioType !== 'roadmap_steps'
+          );
           setArticles(pureArticles);
         }
       } catch (error) {
-        console.error("Error fetching articles:", error);
+        console.error('Error fetching articles:', error);
       } finally {
         setLoading(false);
       }
@@ -30,104 +92,282 @@ const pureArticles = (res.data.data || []).filter(
     fetchArticles();
   }, []);
 
+  const filteredArticles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return articles;
+    return articles.filter((a) =>
+      [a.articleTitle, a.articleExcerpt, a.category]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [articles, searchQuery]);
+
   const formatDate = (dateString) => {
-    const options = { year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString('ar-EG', options);
+    if (!dateString) return '';
+    return new Date(dateString).toLocaleDateString('ar-EG', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
   };
 
-  return (
-    <div className="min-h-screen pt-32 pb-20 px-6 animate-fade-in-up relative overflow-hidden">
-      <div className="absolute top-20 right-10 w-[400px] h-[400px] bg-indigo-900/10 rounded-full blur-[100px] pointer-events-none"></div>
-      <div className="absolute top-1/2 left-0 w-[500px] h-[500px] bg-cyan-900/10 rounded-full blur-[120px] pointer-events-none"></div>
+  const featuredArticle = filteredArticles[0];
+  const sidebarArticles = filteredArticles.slice(1, 5);
+  const archiveGridArticles = filteredArticles.slice(5);
 
-      <div className="w-full max-w-7xl mx-auto space-y-16 relative z-10">
-        
-        {/* الترويسة */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 border-b border-slate-800/80 pb-8">
-          <div className="space-y-4 max-w-3xl">
-            <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/30 px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase text-indigo-400">
-              <Activity size={14} className="animate-pulse" />
-              <span>XERIV Pulse — The Radar</span>
-            </div>
-            <h1 className="heading-xeriv text-4xl md:text-5xl font-black text-white leading-tight">
-              نبض <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">التكنولوجيا.</span>
-            </h1>
-            <p className="text-slate-400 text-lg leading-relaxed">
-              تحليلات هندسية، أدلة تطبيقية، وأسرار وادي السيليكون التقنية. هنا نكتب بشغف للمهندسين والمؤسسين الذين يرفضون السطحية.
-            </p>
+  return (
+    <div className="min-h-screen bg-[#030712] text-slate-300 relative overflow-hidden" dir="rtl">
+      {/* ========================================= */}
+      {/* 1. الواجهة السينمائية لمرصد Pulse          */}
+      {/* ========================================= */}
+      <XerivPageHero
+        slotId="pulse_hero"
+        accent="indigo"
+        badge="XERIV PULSE // TECHNICAL RADAR"
+        titleLine1="نبض التكنولوجيا،"
+        titleLine2="وتفكيك الأنظمة الحديثة."
+        description="تحليلات معمارية معمّقة، تفكيك لبنية البرمجيات فائقة الأداء، وأسرار هندسة الذكاء الاصطناعي بأسلوب وادي السيليكون."
+        primaryAction={{
+          label: 'اقرأ أحدث التحليلات',
+          onClick: () =>
+            document.getElementById('pulse-feed')?.scrollIntoView({ behavior: 'smooth' }),
+          icon: 'down'
+        }}
+        secondaryAction={{
+          label: 'اشترك في النشرة الأسبوعية',
+          to: '/auth'
+        }}
+        telemetry={[
+          {
+            label: 'Published Briefs',
+            value: String(articles.length).padStart(2, '0'),
+            sublabel: 'تحليل معماري وبحثي منشور',
+            accent: 'indigo'
+          },
+          {
+            label: 'Core Domains',
+            value: 'AI / B2B',
+            sublabel: 'تغطية هندسية لأهم التقنيات',
+            accent: 'cyan'
+          },
+          {
+            label: 'Content Standard',
+            value: 'DEEP',
+            sublabel: 'أبحاث تطبيقية بعيدة عن السطحية',
+            accent: 'emerald'
+          },
+          {
+            label: 'Dispatch Radar',
+            value: 'LIVE',
+            sublabel: 'تحديث مستمر لإصدارات المرصد',
+            accent: 'amber'
+          }
+        ]}
+      />
+
+      {/* ========================================= */}
+      {/* 2. مساحة المقالات والبحث                  */}
+      {/* ========================================= */}
+      <div
+        id="pulse-feed"
+        className="w-full max-w-7xl mx-auto px-6 py-20 space-y-12 relative z-10 border-t border-white/[0.06]"
+      >
+        {/* شريط البحث + بطاقة النشرة */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-[#080E1C] border border-white/[0.08] p-4 rounded-3xl">
+          <div className="relative flex-1">
+            <Search
+              size={16}
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ابحث في أرشيف التحليلات الهندسية..."
+              className="w-full bg-[#030712] border border-slate-800 focus:border-indigo-500/60 rounded-2xl pr-11 pl-4 py-3 text-xs sm:text-sm text-white placeholder:text-slate-500 outline-none transition-colors"
+            />
           </div>
-          <div className="bg-[#0b1120] border border-slate-800 rounded-2xl p-5 flex flex-col justify-center shrink-0 w-full md:w-64">
-            <span className="text-xs font-black text-slate-500 uppercase tracking-wider mb-2">النشرة البريدية</span>
-            <p className="text-white font-bold text-sm mb-4">انضم لـ 500+ مطور يستقبلون شفراتنا الأسبوعية.</p>
-            <Link to="/auth" className="w-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold py-2.5 rounded-xl transition-colors flex justify-center items-center gap-2">
-              <Sparkles size={14} className="text-cyan-400" /> اشترك مجاناً
+
+          <div className="flex items-center justify-between gap-4 px-2">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 block">
+                WEEKLY DISPATCH
+              </span>
+              <p className="text-white font-bold text-xs">استقبل شفراتنا الهندسية أسبوعياً</p>
+            </div>
+            <Link
+              to="/auth"
+              className="bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black px-4 py-2.5 rounded-xl transition-colors flex items-center gap-1.5 shrink-0"
+            >
+              <Sparkles size={13} />
+              <span>اشترك</span>
             </Link>
           </div>
         </div>
 
-        {/* شبكة المقالات */}
+        {/* المحتوى الرئيسي للمقالات */}
         {loading ? (
-          <div className="flex justify-center items-center py-20 text-indigo-400">
-            <Loader2 size={40} className="animate-spin" />
+          <div className="flex flex-col justify-center items-center py-24 text-indigo-400 gap-3">
+            <Loader2 size={42} className="animate-spin" />
+            <span className="text-xs font-mono text-slate-400">LOADING_PULSE_FEED...</span>
           </div>
-        ) : articles.length === 0 ? (
-          <div className="text-center py-20 text-slate-500 font-bold text-xl">
-            لا توجد مقالات حالياً. استخدم AutoFactory لتوليد المقالات!
+        ) : filteredArticles.length === 0 ? (
+          <div className="bg-[#080E1C] border border-slate-800 rounded-3xl p-16 text-center space-y-3">
+            <Activity size={42} className="mx-auto text-indigo-400/50" />
+            <h3 className="text-xl font-black text-white">لا توجد مقالات مطابقة حالياً</h3>
+            <p className="text-sm text-slate-400">
+              استخدم استوديو AutoFactory لتوليد ونشر تحليلات تقنية جديدة إلى المرصد.
+            </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            {/* المقال الرئيسي (الأحدث) */}
-            <div className="lg:col-span-8">
-              <Link to={`/article/${articles[0]._id}`} className="group block bg-[#0b1120] border border-slate-800 hover:border-indigo-500/40 rounded-3xl p-6 md:p-10 transition-all duration-300 h-full relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none group-hover:bg-indigo-500/20 transition-all"></div>
-                <div className="relative z-10 flex flex-col h-full justify-between gap-8">
-                  <div className="flex justify-between items-start gap-4">
-                    <span className="inline-flex items-center gap-1.5 bg-indigo-500/20 text-indigo-300 text-xs font-black px-3 py-1.5 rounded-lg border border-indigo-500/30">
-                      <Zap size={14} className="text-amber-400" /> مقال مميز (أحدث إصدار)
-                    </span>
-                    <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center text-slate-400 group-hover:bg-indigo-500 group-hover:text-white group-hover:border-indigo-400 transition-all">
-                      <ArrowUpLeft size={18} />
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* العمود الرئيسي (8 أعمدة): المقال المميز + المسرح البصري */}
+              {featuredArticle && (
+                <article className="lg:col-span-8 bg-[#080E1C] border border-white/[0.08] hover:border-indigo-500/40 rounded-3xl p-6 md:p-8 transition-all duration-300 relative overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.6)]">
+                  <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-indigo-400/60 to-transparent" />
+                  <div className="absolute -top-24 -right-24 w-72 h-72 bg-indigo-500/10 rounded-full blur-[90px] pointer-events-none" />
+
+                  <div className="relative z-10 space-y-6">
+                    {/* الشريط العلوي للبطاقة */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex items-center gap-1.5 bg-indigo-500/15 text-indigo-300 text-xs font-black px-3.5 py-1.5 rounded-xl border border-indigo-500/30">
+                          <Zap size={14} className="text-amber-400" />
+                          <span>مقال مميز (أحدث إصدار)</span>
+                        </span>
+                        <span className="text-xs font-mono text-cyan-400 bg-cyan-950/40 border border-cyan-500/20 px-2.5 py-1 rounded-lg">
+                          {featuredArticle.category || 'XERIV Exclusive'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs font-mono text-slate-400">
+                        <Clock size={13} className="text-indigo-400" />
+                        <span>{formatDate(featuredArticle.createdAt)}</span>
+                      </div>
+                    </div>
+
+                    {/* المساحة البصرية السينمائية المخصصة (فيديو أو صورة 3D من AutoFactory) */}
+                    <XerivDynamicSlot
+                      slotId="pulse_featured"
+                      variant="showcase"
+                      className="w-full aspect-video max-h-[380px]"
+                      fallback={<PulseSpotlightFallback category={featuredArticle.category} />}
+                    />
+
+                    {/* عنوان المقال والملخص */}
+                    <div className="space-y-4 pt-1">
+                      <Link to={`/article/${featuredArticle._id}`} className="block group">
+                        <h2 className="heading-xeriv text-2xl sm:text-3xl md:text-4xl font-black text-white leading-snug group-hover:text-indigo-300 transition-colors">
+                          {featuredArticle.articleTitle}
+                        </h2>
+                      </Link>
+
+                      <p className="text-slate-400 text-sm sm:text-base md:text-lg leading-relaxed">
+                        {featuredArticle.articleExcerpt}
+                      </p>
+                    </div>
+
+                    {/* شريط الإجراء السفلي */}
+                    <div className="pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-2 text-xs text-slate-400">
+                        <Layers size={14} className="text-cyan-400" />
+                        <span>تحليل معماري متكامل • بواسطة فريق XERIV</span>
+                      </div>
+
+                      <Link
+                        to={`/article/${featuredArticle._id}`}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs transition-all shadow-[0_0_25px_rgba(99,102,241,0.3)]"
+                      >
+                        <span>اقرأ التحليل الكامل</span>
+                        <ArrowUpLeft size={16} />
+                      </Link>
                     </div>
                   </div>
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-4 text-xs font-bold text-slate-500">
-                      <span className="uppercase tracking-wider text-cyan-400">XERIV Exclusive</span>
-                      <span>•</span>
-                      <span>{formatDate(articles[0].createdAt)}</span>
-                    </div>
-                    <h2 className="heading-xeriv text-3xl md:text-4xl font-black text-white leading-tight group-hover:text-indigo-100 transition-colors">
-                      {articles[0].articleTitle}
-                    </h2>
-                    <p className="text-slate-400 text-base md:text-lg leading-relaxed">
-                      {articles[0].articleExcerpt}
-                    </p>
-                  </div>
+                </article>
+              )}
+
+              {/* العمود الجانبي (4 أعمدة): أحدث الإصدارات */}
+              <aside className="lg:col-span-4 space-y-4">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-800/80">
+                  <h3 className="text-xs font-black text-slate-300 tracking-widest uppercase flex items-center gap-2">
+                    <BookOpen size={15} className="text-cyan-400" />
+                    <span>إصدارات المرصد الأخيرة</span>
+                  </h3>
+                  <span className="text-[11px] font-mono text-slate-500">
+                    {articles.length} POSTS
+                  </span>
                 </div>
-              </Link>
+
+                {sidebarArticles.length === 0 ? (
+                  <div className="p-6 rounded-2xl bg-[#080E1C] border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
+                    هذا هو أحدث مقال منشور حالياً. سيتم عرض الإصدارات الإضافية هنا تلقائياً عند نشرها.
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {sidebarArticles.map((article) => (
+                      <Link
+                        key={article._id}
+                        to={`/article/${article._id}`}
+                        className="group block bg-[#080E1C] border border-white/[0.07] hover:border-indigo-500/45 rounded-2xl p-5 transition-all hover:bg-[#0B1326] hover:-translate-y-0.5"
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 mb-2.5">
+                          <span className="uppercase text-indigo-400 font-mono">
+                            {article.category || 'Tech & Auto'}
+                          </span>
+                          <span>{formatDate(article.createdAt)}</span>
+                        </div>
+                        <h4 className="heading-xeriv text-base font-black text-slate-100 mb-2 group-hover:text-cyan-300 transition-colors leading-snug line-clamp-2">
+                          {article.articleTitle}
+                        </h4>
+                        <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
+                          {article.articleExcerpt}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </aside>
             </div>
 
-            {/* باقي المقالات القائمة الجانبية */}
-            <div className="lg:col-span-4 flex flex-col gap-6">
-              <h3 className="text-sm font-black text-slate-400 tracking-widest uppercase mb-2 flex items-center gap-2">
-                <BookOpen size={16} className="text-cyan-400" /> أرشيف المقالات
-              </h3>
-              {articles.slice(1).map((article) => (
-                <Link key={article._id} to={`/article/${article._id}`} className="group block bg-[#0b1120] border border-slate-800/80 hover:border-slate-600 rounded-2xl p-5 transition-all hover:bg-slate-900/80">
-                  <div className="flex items-center gap-3 text-[11px] font-bold text-slate-500 mb-3">
-                    <span className="uppercase text-indigo-400">Tech & Auto</span>
-                    <span>•</span>
-                    <span>{formatDate(article.createdAt)}</span>
-                  </div>
-                  <h4 className="heading-xeriv text-lg font-bold text-slate-200 mb-2 group-hover:text-white transition-colors leading-snug">
-                    {article.articleTitle}
-                  </h4>
-                  <p className="text-slate-400 text-xs leading-relaxed line-clamp-2">
-                    {article.articleExcerpt}
-                  </p>
-                </Link>
-              ))}
-            </div>
-          </div>
+            {/* شبكة الأرشيف الإضافية إذا كان هناك أكثر من 5 مقالات */}
+            {archiveGridArticles.length > 0 && (
+              <section className="pt-8 border-t border-slate-800/70 space-y-6">
+                <h3 className="text-lg font-black text-white flex items-center gap-2">
+                  <Layers size={18} className="text-indigo-400" />
+                  <span>الأرشيف الهندسي الكامل</span>
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {archiveGridArticles.map((article) => (
+                    <Link
+                      key={article._id}
+                      to={`/article/${article._id}`}
+                      className="group bg-[#080E1C] border border-white/[0.07] hover:border-cyan-500/40 rounded-2xl p-6 flex flex-col justify-between transition-all"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                          <span className="text-cyan-400">{article.category || 'Engineering'}</span>
+                          <span>{formatDate(article.createdAt)}</span>
+                        </div>
+                        <h4 className="text-lg font-black text-white group-hover:text-cyan-300 transition-colors line-clamp-2">
+                          {article.articleTitle}
+                        </h4>
+                        <p className="text-xs text-slate-400 line-clamp-3 leading-relaxed">
+                          {article.articleExcerpt}
+                        </p>
+                      </div>
+                      <div className="pt-4 mt-4 border-t border-slate-800/70 flex items-center justify-between text-xs font-bold text-indigo-400">
+                        <span>قراءة المقال</span>
+                        <ArrowUpLeft size={15} />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         )}
       </div>
     </div>

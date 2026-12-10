@@ -1,0 +1,32 @@
+{
+  "activeSlots": {
+    "landing_hero": {
+      "id": "asset_1796818918876",
+      "targetSlot": "landing_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1796818915/xeriv_ecosystem/landing_hero/r4kdielmlnulacelnbs4.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1796818917/xeriv_ecosystem/landing_hero/posters/aa5ycsfkdnpsnnedae03.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/landing_hero/r4kdielmlnulacelnbs4",
+      "title": "XERIV: Monolithic Geometry",
+      "linkedCourseSlug": "",
+      "ctaText": "انضم للمنظومة ←",
+      "ctaLink": "/join",
+      "publishedAt": "2026-12-09T12:21:58.876Z"
+    }
+  },
+  "history": [
+    {
+      "id": "asset_1796818918876",
+      "targetSlot": "landing_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1796818915/xeriv_ecosystem/landing_hero/r4kdielmlnulacelnbs4.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1796818917/xeriv_ecosystem/landing_hero/posters/aa5ycsfkdnpsnnedae03.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/landing_hero/r4kdielmlnulacelnbs4",
+      "title": "XERIV: Monolithic Geometry",
+      "linkedCourseSlug": "",
+      "ctaText": "انضم للمنظومة ←",
+      "ctaLink": "/join",
+      "publishedAt": "2026-12-09T12:21:58.876Z"
+    }
+  ]
+}

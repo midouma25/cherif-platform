@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   Award,
   ArrowUpLeft,
-  ChevronDown,
   Terminal,
   Zap,
   Server,
@@ -19,7 +18,7 @@ import {
   Compass,
   Sparkles
 } from 'lucide-react';
-import XerivDynamicSlot from '../components/XerivDynamicSlot';
+import XerivPageHero from '../components/XerivPageHero';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
@@ -28,7 +27,8 @@ const fallbackPulseHighlights = [
     _id: 'preview-1',
     category: 'AI Agents & Systems',
     articleTitle: 'هندسة وكلاء الذكاء الاصطناعي المستقلين (Autonomous Agents) في بيئات الإنتاج',
-    articleExcerpt: 'تحليل معماري لكيفية بناء أنظمة تفكر وتنفذ المهام البرمجية والتجارية بدقة عالية واستقلالية تامة.',
+    articleExcerpt:
+      'تحليل معماري لكيفية بناء أنظمة تفكر وتنفذ المهام البرمجية والتجارية بدقة عالية واستقلالية تامة.',
     createdAt: new Date().toISOString(),
     isFallback: true
   },
@@ -36,7 +36,8 @@ const fallbackPulseHighlights = [
     _id: 'preview-2',
     category: 'Enterprise Architecture',
     articleTitle: 'تصميم أنظمة ERP & POS فائقة السرعة بمعمارية Offline-First',
-    articleExcerpt: 'كيف تضمن استمرارية العمليات المالية والمخزنية بأجزاء من الثانية حتى عند انقطاع الاتصال بالشبكة.',
+    articleExcerpt:
+      'كيف تضمن استمرارية العمليات المالية والمخزنية بأجزاء من الثانية حتى عند انقطاع الاتصال بالشبكة.',
     createdAt: new Date().toISOString(),
     isFallback: true
   },
@@ -44,7 +45,8 @@ const fallbackPulseHighlights = [
     _id: 'preview-3',
     category: 'Quantitative FinTech',
     articleTitle: 'أتمتة الاستراتيجيات الخوارزمية وإدارة المخاطر في الأسواق عالية التذبذب',
-    articleExcerpt: 'نظرة عميقة على معالجة البيانات الزمنية وبناء محركات تنفيذ أوامر منخفضة التأخير.',
+    articleExcerpt:
+      'نظرة عميقة على معالجة البيانات الزمنية وبناء محركات تنفيذ أوامر منخفضة التأخير.',
     createdAt: new Date().toISOString(),
     isFallback: true
   }
@@ -154,112 +156,57 @@ const LandingPage = () => {
   }, []);
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#030712] text-slate-300 selection:bg-cyan-500/30 selection:text-cyan-200" dir="rtl">
+    <div
+      className="flex flex-col min-h-screen bg-[#030712] text-slate-300 selection:bg-cyan-500/30 selection:text-cyan-200"
+      dir="rtl"
+    >
       {/* ========================================= */}
       {/* 1. الحاوية السينمائية (The Cinematic Hero) */}
       {/* ========================================= */}
-      <section className="relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-12">
-        {/* منفذ الخلفية الديناميكي المربوط بـ AutoFactory + Cloudinary */}
-        <XerivDynamicSlot
-          slotId="landing_hero"
-          variant="background"
-          className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen pointer-events-none"
-          fallback={
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
-            >
-              <source
-                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
-                type="video/mp4"
-              />
-            </video>
+      <XerivPageHero
+        slotId="landing_hero"
+        accent="cyan"
+        badge="XERIV ECOSYSTEM 1.0 // SOVEREIGN ENGINEERING"
+        titleLine1="نهندس أنظمة الأعمال،"
+        titleLine2="ونبني عقول المستقبل."
+        description="لسنا مجرد وكالة برمجيات؛ نحن بنية تحتية متكاملة تجمع بين أنظمة المؤسسات فائقة الأداء (B2B)، ومختبرات الذكاء الاصطناعي، والأكاديمية التطبيقية للمهندسين."
+        primaryAction={{
+          label: 'استكشف الأجنحة الستة',
+          onClick: () =>
+            document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' }),
+          icon: 'down'
+        }}
+        secondaryAction={{
+          label: 'حلول الشركات (B2B)',
+          to: '/systems'
+        }}
+        telemetry={[
+          {
+            label: 'Execution Latency',
+            value: '< 0.1s',
+            sublabel: 'استجابة الأنظمة المحلية والسحابية',
+            accent: 'cyan'
+          },
+          {
+            label: 'Ecosystem Wings',
+            value: '06',
+            sublabel: 'أجنحة هندسية ومعرفية مترابطة',
+            accent: 'indigo'
+          },
+          {
+            label: 'Architecture',
+            value: '99.9%',
+            sublabel: 'جاهزية للعمل بلا إنترنت (Offline-First)',
+            accent: 'emerald'
+          },
+          {
+            label: 'AI Enrichment',
+            value: '24/7',
+            sublabel: 'رصد تقني وتحديث مستمر للمناهج',
+            accent: 'amber'
           }
-        />
-
-        {/* شبكة معمارية خلفية وطبقات التدرج */}
-        <div
-          className="absolute inset-0 opacity-[0.14] pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, rgba(34,211,238,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.16) 1px, transparent 1px)',
-            backgroundSize: '48px 48px'
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 to-[#030712] pointer-events-none" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-cyan-500/15 via-transparent to-transparent pointer-events-none" />
-
-        {/* المحتوى المركزي */}
-        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto my-auto flex flex-col items-center animate-fade-in-up py-12">
-          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-950/80 border border-cyan-500/30 text-cyan-300 text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-xl shadow-[0_0_30px_rgba(34,211,238,0.15)]">
-            <span className="w-2 h-2 bg-cyan-400 rounded-full animate-ping" />
-            <span>XERIV ECOSYSTEM 1.0 // SOVEREIGN ENGINEERING</span>
-          </div>
-
-          <h1 className="heading-xeriv text-4xl sm:text-6xl md:text-7xl font-black text-white leading-[1.15] mb-6 tracking-tight">
-            نهندس أنظمة الأعمال، <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-l from-cyan-300 via-blue-400 to-indigo-400">
-              ونبني عقول المستقبل.
-            </span>
-          </h1>
-
-          <p className="text-base sm:text-lg md:text-xl text-slate-300/90 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
-            لسنا مجرد وكالة برمجيات؛ نحن بنية تحتية متكاملة تجمع بين أنظمة المؤسسات فائقة الأداء (B2B)، ومختبرات الذكاء الاصطناعي، والأكاديمية التطبيقية للمهندسين.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <button
-              onClick={() =>
-                document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' })
-              }
-              className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all shadow-[0_0_35px_rgba(34,211,238,0.35)] hover:scale-[1.02] cursor-pointer"
-            >
-              <span>استكشف الأجنحة الستة</span>
-              <ChevronDown size={18} />
-            </button>
-
-            <Link
-              to="/systems"
-              className="bg-slate-950/85 hover:bg-slate-900 text-slate-100 border border-white/15 hover:border-cyan-400/50 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all backdrop-blur-xl"
-            >
-              <span>حلول الشركات (B2B)</span>
-              <ArrowUpLeft size={18} className="text-cyan-400" />
-            </Link>
-          </div>
-        </div>
-
-        {/* شريط القياس الحي (Telemetry Strip) */}
-        <div className="relative z-10 max-w-6xl w-full mx-auto px-6 mt-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#070D19]/85 backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.7)]">
-            <div className="border-l border-slate-800/80 pl-4">
-              <p className="text-[11px] font-mono text-cyan-400 uppercase tracking-wider">Execution Latency</p>
-              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">&lt; 0.1s</p>
-              <p className="text-xs text-slate-400 mt-0.5">استجابة الأنظمة المحلية والسحابية</p>
-            </div>
-
-            <div className="md:border-l border-slate-800/80 md:pl-4">
-              <p className="text-[11px] font-mono text-indigo-400 uppercase tracking-wider">Ecosystem Wings</p>
-              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">06</p>
-              <p className="text-xs text-slate-400 mt-0.5">أجنحة هندسية ومعرفية مترابطة</p>
-            </div>
-
-            <div className="border-l border-slate-800/80 pl-4">
-              <p className="text-[11px] font-mono text-emerald-400 uppercase tracking-wider">Architecture</p>
-              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">99.9%</p>
-              <p className="text-xs text-slate-400 mt-0.5">جاهزية للعمل بلا إنترنت (Offline-First)</p>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-mono text-amber-400 uppercase tracking-wider">AI Enrichment</p>
-              <p className="text-2xl sm:text-3xl font-black text-white font-mono mt-1">24/7</p>
-              <p className="text-xs text-slate-400 mt-0.5">رصد تقني وتحديث مستمر للمناهج</p>
-            </div>
-          </div>
-        </div>
-      </section>
+        ]}
+      />
 
       {/* ========================================= */}
       {/* 2. شبكة النظام البيئي (Ecosystem Grid) */}
@@ -459,7 +406,9 @@ const LandingPage = () => {
                     <span className="font-bold flex items-center gap-2">
                       <Terminal size={14} /> LAYER 01: ENTERPRISE KERNEL
                     </span>
-                    <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">ACTIVE</span>
+                    <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
+                      ACTIVE
+                    </span>
                   </div>
                   <p className="text-slate-400">
                     Modular Monolith • RBAC Security • Ledger Integrity • Real-Time Telemetry
@@ -471,7 +420,9 @@ const LandingPage = () => {
                     <span className="font-bold flex items-center gap-2">
                       <Zap size={14} /> LAYER 02: INTELLIGENCE & PULSE
                     </span>
-                    <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">SYNCED</span>
+                    <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
+                      SYNCED
+                    </span>
                   </div>
                   <p className="text-slate-400">
                     AI Content Enrichment • Cloudinary CDN • SSE Hot-Swap Media
@@ -483,7 +434,9 @@ const LandingPage = () => {
                     <span className="font-bold flex items-center gap-2">
                       <Compass size={14} /> LAYER 03: BUILDER ACCELERATOR
                     </span>
-                    <span className="text-[10px] bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded">READY</span>
+                    <span className="text-[10px] bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded">
+                      READY
+                    </span>
                   </div>
                   <p className="text-slate-400">
                     Forge Crash Courses • Interactive Decks • Vault Architectural Kits
@@ -622,7 +575,9 @@ const LandingPage = () => {
                 ابنِ وطوّر مهاراتك التطبيقية
               </h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                ادخل إلى <strong className="text-slate-200">Forge</strong> و <strong className="text-slate-200">Decks</strong> ووثّق مسارك في <strong className="text-slate-200">Vault</strong> لبناء مشاريعك بسرعة مضاعفة.
+                ادخل إلى <strong className="text-slate-200">Forge</strong> و{' '}
+                <strong className="text-slate-200">Decks</strong> ووثّق مسارك في{' '}
+                <strong className="text-slate-200">Vault</strong> لبناء مشاريعك بسرعة مضاعفة.
               </p>
             </div>
 

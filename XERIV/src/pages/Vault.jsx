@@ -13,8 +13,12 @@ import {
   Workflow,
   Clock,
   Bell,
-  ArrowUpLeft
+  ArrowUpLeft,
+  Fingerprint,
+  Code2,
+  Check
 } from 'lucide-react';
+import XerivDynamicSlot from '../components/XerivDynamicSlot';
 
 const UPCOMING_CERTIFICATIONS = [
   {
@@ -23,6 +27,7 @@ const UPCOMING_CERTIFICATIONS = [
     subtitle: 'Autonomous AI Systems & Multi-Model Routing Architect',
     description:
       'اعتماد هندسي يثبت القدرة على تصميم وبناء وكلاء ذكاء اصطناعي هجينين، إدارة الذاكرة، وتوجيه النماذج في بيئات الإنتاج الحقيقية.',
+    deliverables: ['Multi-Agent Orchestrator', 'Memory & Context Engine', 'Production Guardrails'],
     icon: Cpu,
     accent: 'cyan',
     progress: 65
@@ -33,6 +38,7 @@ const UPCOMING_CERTIFICATIONS = [
     subtitle: 'Full-Stack Production SaaS & Multi-Tenant Architect',
     description:
       'شهادة تطبيقية مبنية على تسليم نظام متكامل من الصفر يشمل البنية التحتية، الأمان، الفوترة، وقابلية التوسع العالية.',
+    deliverables: ['Multi-Tenant Isolation', 'RBAC & Audit Ledgers', 'Automated Billing'],
     icon: Layers,
     accent: 'amber',
     progress: 45
@@ -43,6 +49,7 @@ const UPCOMING_CERTIFICATIONS = [
     subtitle: 'Enterprise Automation & Data Pipeline Specialist',
     description:
       'اعتماد متخصص في بناء مصانع الأتمتة الذكية، ربط واجهات البرمجة المعقدة، وتحويل العمليات اليدوية إلى أنظمة ذاتية التشغيل.',
+    deliverables: ['Event-Driven Pipelines', 'API Integration Mesh', 'Self-Healing Workers'],
     icon: Workflow,
     accent: 'emerald',
     progress: 30
@@ -64,6 +71,86 @@ const STANDARDS = [
   }
 ];
 
+const ACCENT_STYLES = {
+  cyan: {
+    borderHover: 'hover:border-cyan-400/50 hover:shadow-[0_20px_50px_rgba(34,211,238,0.12)]',
+    iconBox: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300',
+    subtitle: 'text-cyan-400/85',
+    pill: 'bg-cyan-950/40 text-cyan-300/90 border-cyan-900/50',
+    bar: 'from-cyan-400 to-blue-400'
+  },
+  amber: {
+    borderHover: 'hover:border-amber-400/50 hover:shadow-[0_20px_50px_rgba(245,158,11,0.12)]',
+    iconBox: 'bg-amber-500/10 border-amber-500/30 text-amber-300',
+    subtitle: 'text-amber-400/85',
+    pill: 'bg-amber-950/40 text-amber-300/90 border-amber-900/50',
+    bar: 'from-amber-400 to-yellow-300'
+  },
+  emerald: {
+    borderHover: 'hover:border-emerald-400/50 hover:shadow-[0_20px_50px_rgba(16,185,129,0.12)]',
+    iconBox: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300',
+    subtitle: 'text-emerald-400/85',
+    pill: 'bg-emerald-950/40 text-emerald-300/90 border-emerald-900/50',
+    bar: 'from-emerald-400 to-cyan-400'
+  }
+};
+
+const VaultShowcaseFallback = () => (
+  <div className="relative w-full aspect-video rounded-3xl overflow-hidden border border-amber-500/30 bg-gradient-to-br from-[#0B101D] via-[#060A14] to-[#02050B] p-6 flex flex-col justify-between select-none shadow-[0_25px_70px_rgba(0,0,0,0.75)]">
+    <div
+      className="absolute inset-0 opacity-20 pointer-events-none"
+      style={{
+        backgroundImage:
+          'linear-gradient(to right, rgba(245,158,11,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.16) 1px, transparent 1px)',
+        backgroundSize: '28px 28px'
+      }}
+    />
+    <div className="absolute -top-16 -right-16 w-64 h-64 bg-amber-500/15 rounded-full blur-[80px] pointer-events-none" />
+    <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-cyan-500/15 rounded-full blur-[80px] pointer-events-none" />
+
+    <div className="relative z-10 flex items-center justify-between" dir="ltr">
+      <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/85 border border-amber-500/35 text-[10px] font-mono font-bold text-amber-300">
+        <Fingerprint size={13} className="text-cyan-400" />
+        CRYPTOGRAPHIC CREDENTIAL // V1.0
+      </span>
+      <span className="text-[10px] font-mono text-slate-400 bg-slate-950/75 px-2.5 py-1 rounded-lg border border-white/10">
+        SLOT: VAULT_SHOWCASE
+      </span>
+    </div>
+
+    {/* بطاقة شهادة رقمية مصغرة */}
+    <div className="relative z-10 my-auto mx-auto w-full max-w-sm rounded-2xl bg-slate-950/85 backdrop-blur-xl border border-amber-400/25 p-4 shadow-2xl">
+      <div className="flex items-center justify-between border-b border-white/[0.07] pb-3 mb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-300 flex items-center justify-center">
+            <Award size={18} />
+          </div>
+          <div>
+            <p className="text-[11px] font-black text-white">XERIV VERIFIED ARCHITECT</p>
+            <p className="text-[10px] font-mono text-cyan-400" dir="ltr">
+              ID: XRV-9942-PROD
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-md">
+          <Check size={11} /> VERIFIED
+        </span>
+      </div>
+      <p className="text-[11px] text-slate-400 leading-relaxed">
+        مساحة العرض السينمائي للشارات والشهادات ثلاثية الأبعاد — جاهزة للربط من AutoFactory.
+      </p>
+    </div>
+
+    <div
+      className="relative z-10 flex items-center justify-between text-[10px] font-mono text-slate-500 border-t border-white/[0.06] pt-3"
+      dir="ltr"
+    >
+      <span>HASH: SHA256_SIGNED</span>
+      <span className="text-amber-400">● IN_ENGINEERING</span>
+    </div>
+  </div>
+);
+
 const Vault = () => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -77,16 +164,17 @@ const Vault = () => {
 
   return (
     <div
-      className="min-h-screen bg-[#030712] text-slate-100 pt-28 pb-24 px-4 sm:px-8 relative overflow-hidden"
+      className="min-h-screen bg-[#030712] text-slate-100 pt-28 pb-24 px-6 relative overflow-hidden"
       dir="rtl"
     >
-      {/* إضاءات خلفية هادئة */}
-      <div className="pointer-events-none absolute top-10 left-1/2 -translate-x-1/2 w-[900px] h-[380px] bg-amber-500/5 blur-[150px] rounded-full" />
-      <div className="pointer-events-none absolute top-64 right-10 w-[420px] h-[420px] bg-cyan-500/5 blur-[130px] rounded-full" />
+      {/* إضاءات محيطية */}
+      <div className="pointer-events-none absolute top-10 left-1/2 -translate-x-1/2 w-[900px] h-[380px] bg-amber-500/10 blur-[150px] rounded-full" />
+      <div className="pointer-events-none absolute top-64 right-10 w-[440px] h-[440px] bg-cyan-500/10 blur-[140px] rounded-full" />
 
-      <div className="max-w-6xl mx-auto space-y-14 relative z-10">
-        {/* 1. القسم الافتتاحي (Hero Section) */}
-        <section className="relative rounded-3xl bg-gradient-to-b from-slate-900/90 via-[#070D19] to-[#040812] border border-amber-500/25 p-8 sm:p-12 text-center space-y-6 shadow-2xl overflow-hidden">
+      <div className="max-w-7xl mx-auto space-y-16 relative z-10">
+        {/* 1. القسم الافتتاحي المزدوج + مسرح العرض البصري */}
+        <section className="relative rounded-3xl bg-gradient-to-b from-[#0A1120] via-[#070D19] to-[#040812] border border-amber-500/25 p-7 sm:p-10 lg:p-12 shadow-[0_25px_70px_rgba(0,0,0,0.75)] overflow-hidden space-y-10">
+          <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
           <div
             className="absolute inset-0 opacity-15 pointer-events-none"
             style={{
@@ -96,43 +184,56 @@ const Vault = () => {
             }}
           />
 
-          <div className="relative z-10 flex flex-wrap items-center justify-center gap-2.5">
-            <span
-              dir="ltr"
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-black bg-amber-500/10 border border-amber-500/35 text-amber-300 tracking-widest"
-            >
-              <Award size={14} /> XERIV // VAULT
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-              <Clock size={13} className="animate-pulse" /> قيد الهندسة والإعداد المكثف — قريباً
-            </span>
-          </div>
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            {/* العمود النصي */}
+            <div className="lg:col-span-7 space-y-5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span
+                  dir="ltr"
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-black bg-amber-500/10 border border-amber-500/35 text-amber-300 tracking-widest"
+                >
+                  <Award size={14} /> XERIV // VAULT
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
+                  <Clock size={13} className="animate-pulse" /> قيد الهندسة والإعداد المكثف — قريباً
+                </span>
+              </div>
 
-          <div className="relative z-10 max-w-3xl mx-auto space-y-4">
-            <h1 className="text-3xl sm:text-5xl font-black text-white leading-tight tracking-tight">
-              الشهادات المهنية الخارقة
-              <span className="block text-transparent bg-clip-text bg-gradient-to-l from-amber-300 via-yellow-200 to-cyan-300 mt-2">
-                اعتمادات هندسية تُبنى بالإتقان لا بالاستعجال
-              </span>
-            </h1>
+              <h1 className="heading-xeriv text-3xl sm:text-5xl font-black text-white leading-tight tracking-tight">
+                الشهادات المهنية الخارقة
+                <span className="block text-transparent bg-clip-text bg-gradient-to-l from-amber-300 via-yellow-200 to-cyan-300 mt-2">
+                  اعتمادات هندسية تُبنى بالإتقان لا بالاستعجال
+                </span>
+              </h1>
 
-            <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl mx-auto">
-              نعمل حالياً على هندسة منظومة اعتمادات مهنية استثنائية في{' '}
-              <span className="text-amber-300 font-bold">XERIV Vault</span>. لأن كل شهادة هنا
-              ستكون بمثابة برهان عملي على القدرة على بناء أنظمة حقيقية من الصفر للإنتاج، فإن
-              إعداد معاييرها ومشاريعها التطبيقية يأخذ وقته الكامل ليخرج بأعلى جودة ممكنة.
-            </p>
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+                نعمل حالياً على هندسة منظومة اعتمادات مهنية استثنائية في{' '}
+                <span className="text-amber-300 font-bold">XERIV Vault</span>. لأن كل شهادة هنا
+                ستكون بمثابة برهان عملي على القدرة على بناء أنظمة حقيقية من الصفر للإنتاج، فإن
+                إعداد معاييرها ومشاريعها التطبيقية يأخذ وقته الكامل ليخرج بأعلى جودة ممكنة.
+              </p>
+            </div>
+
+            {/* مسرح العرض السينمائي للشهادات */}
+            <div className="lg:col-span-5">
+<XerivDynamicSlot
+  slotId="vault_hero"
+  variant="showcase"
+  className="w-full aspect-video"
+  fallback={<VaultShowcaseFallback />}
+/>
+            </div>
           </div>
 
           {/* شريط المعايير الثلاثة */}
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 text-right">
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-white/[0.07] text-right">
             {STANDARDS.map((item, idx) => (
               <div
                 key={idx}
-                className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/90 space-y-1.5"
+                className="p-5 rounded-2xl bg-[#040812]/90 border border-white/[0.07] space-y-2"
               >
                 <div className="flex items-center gap-2 text-xs font-black text-amber-300">
-                  <ShieldCheck size={15} />
+                  <ShieldCheck size={16} />
                   <span>{item.title}</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed">{item.detail}</p>
@@ -142,51 +243,81 @@ const Vault = () => {
         </section>
 
         {/* 2. معاينة الشهادات قيد الإنجاز */}
-        <section className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <section className="space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
             <div>
-              <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2.5">
-                <Sparkles size={20} className="text-amber-400" />
+              <span className="text-xs font-mono font-black text-amber-400 tracking-widest uppercase">
+                CERTIFICATION TRACKS
+              </span>
+              <h2 className="heading-xeriv text-2xl sm:text-3xl font-black text-white flex items-center gap-2.5 mt-1">
+                <Sparkles size={22} className="text-amber-400" />
                 <span>مسارات الاعتماد قيد التطوير حالياً</span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                نظرة أولية على الشهادات المهنية التي يجري العمل على استكمال بنيتها التطبيقية.
+                نظرة أولية على الشهادات المهنية التي يجري العمل على استكمال بنيتها التطبيقية ومشاريع التخرج الخاصة بها.
               </p>
             </div>
-            <span className="text-xs font-mono text-slate-500 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
+            <span
+              dir="ltr"
+              className="text-xs font-mono text-amber-300 bg-amber-500/10 border border-amber-500/25 px-3.5 py-1.5 rounded-xl"
+            >
               STATUS: IN_ENGINEERING
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
             {UPCOMING_CERTIFICATIONS.map((cert) => {
               const IconComponent = cert.icon;
+              const style = ACCENT_STYLES[cert.accent] || ACCENT_STYLES.amber;
+
               return (
                 <div
                   key={cert.code}
-                  className="relative rounded-3xl bg-[#080E1C] border border-slate-800/90 p-6 flex flex-col justify-between space-y-6 overflow-hidden group hover:border-amber-500/40 transition-all"
+                  className={`relative rounded-3xl bg-[#080E1C] border border-white/[0.08] ${style.borderHover} p-7 flex flex-col justify-between space-y-6 overflow-hidden group transition-all duration-300`}
                 >
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <div className="w-11 h-11 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-center justify-center">
-                        <IconComponent size={21} />
+                      <div
+                        className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${style.iconBox}`}
+                      >
+                        <IconComponent size={22} />
                       </div>
                       <span
                         dir="ltr"
-                        className="font-mono text-[11px] font-bold text-slate-400 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg"
+                        className="font-mono text-[11px] font-bold text-slate-300 bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg"
                       >
                         {cert.code}
                       </span>
                     </div>
 
                     <div className="space-y-1.5">
-                      <h3 className="text-lg font-black text-white leading-snug">{cert.title}</h3>
-                      <p dir="ltr" className="text-[11px] font-mono text-cyan-400/80 text-right">
+                      <h3 className="heading-xeriv text-lg font-black text-white leading-snug">
+                        {cert.title}
+                      </h3>
+                      <p dir="ltr" className={`text-[11px] font-mono text-right ${style.subtitle}`}>
                         {cert.subtitle}
                       </p>
                     </div>
 
                     <p className="text-xs text-slate-400 leading-relaxed">{cert.description}</p>
+
+                    {/* متطلبات مشروع التخرج */}
+                    <div className="pt-2 space-y-2">
+                      <span className="text-[10px] font-mono text-slate-500 flex items-center gap-1">
+                        <Code2 size={12} /> مخرجات التقييم العملي:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {cert.deliverables.map((item) => (
+                          <span
+                            key={item}
+                            dir="ltr"
+                            className={`text-[10px] font-mono px-2.5 py-1 rounded-md border ${style.pill}`}
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   <div className="space-y-3 pt-4 border-t border-slate-800/80">
@@ -197,9 +328,9 @@ const Vault = () => {
                       </span>
                       <span className="font-mono font-bold text-amber-300">{cert.progress}%</span>
                     </div>
-                    <div className="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                    <div className="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-white/[0.05]">
                       <div
-                        className="h-full bg-gradient-to-l from-amber-400 to-cyan-400 rounded-full"
+                        className={`h-full bg-gradient-to-l ${style.bar} rounded-full transition-all duration-700`}
                         style={{ width: `${cert.progress}%` }}
                       />
                     </div>
@@ -211,15 +342,15 @@ const Vault = () => {
         </section>
 
         {/* 3. الإشعار عند الإطلاق + التحضير المسبق */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
           {/* بطاقة تنبيه الإطلاق */}
-          <div className="lg:col-span-6 rounded-3xl bg-slate-900/75 border border-slate-800 p-6 sm:p-8 flex flex-col justify-between space-y-5">
-            <div className="space-y-2">
+          <div className="lg:col-span-6 rounded-3xl bg-[#080E1C] border border-white/[0.08] p-7 sm:p-9 flex flex-col justify-between space-y-6">
+            <div className="space-y-2.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-black text-amber-300">
                 <Bell size={15} />
                 <span>قائمة الأولوية عند الافتتاح</span>
               </div>
-              <h3 className="text-xl font-black text-white">
+              <h3 className="heading-xeriv text-xl sm:text-2xl font-black text-white">
                 كن أول من يعلم فور إطلاق أول شهادة مهنية
               </h3>
               <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
@@ -234,7 +365,7 @@ const Vault = () => {
                 <span>تم تسجيل اهتمامك بنجاح. سنُعلمك فور جاهزية أول شهادة مهنية.</span>
               </div>
             ) : (
-              <form onSubmit={handleNotifySubmit} className="flex flex-col sm:flex-row gap-2.5">
+              <form onSubmit={handleNotifySubmit} className="flex flex-col sm:flex-row gap-3">
                 <input
                   type="email"
                   required
@@ -242,11 +373,11 @@ const Vault = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="engineer@domain.com"
-                  className="flex-1 px-4 py-3 rounded-xl bg-[#030712] border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400"
+                  className="flex-1 px-4 py-3.5 rounded-xl bg-[#030712] border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400 transition-colors"
                 />
                 <button
                   type="submit"
-                  className="px-6 py-3 rounded-xl bg-gradient-to-l from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm transition-all shrink-0"
+                  className="px-6 py-3.5 rounded-xl bg-gradient-to-l from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs sm:text-sm transition-all shrink-0 shadow-[0_0_25px_rgba(245,158,11,0.25)] cursor-pointer"
                 >
                   أعلمني عند الإطلاق
                 </button>
@@ -255,10 +386,12 @@ const Vault = () => {
           </div>
 
           {/* بطاقة التحضير العملي الآن */}
-          <div className="lg:col-span-6 rounded-3xl bg-gradient-to-l from-cyan-950/30 via-slate-900/80 to-[#060B16] border border-cyan-500/25 p-6 sm:p-8 flex flex-col justify-between space-y-5">
-            <div className="space-y-2">
-              <span className="text-xs font-black text-cyan-400">ابدأ التحضير من الآن</span>
-              <h3 className="text-xl font-black text-white">
+          <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-cyan-950/35 via-[#080E1C] to-[#050A14] border border-cyan-500/25 p-7 sm:p-9 flex flex-col justify-between space-y-6">
+            <div className="space-y-2.5">
+              <span className="text-xs font-mono font-black text-cyan-400 uppercase tracking-wider">
+                START PREPARING NOW
+              </span>
+              <h3 className="heading-xeriv text-xl sm:text-2xl font-black text-white">
                 ابنِ مهارتك التطبيقية ريثما تكتمل الشهادات
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -270,7 +403,7 @@ const Vault = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Link
                 to="/forge"
-                className="px-4 py-3.5 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition-all"
+                className="px-4 py-3.5 rounded-2xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition-all shadow-[0_0_25px_rgba(34,211,238,0.25)]"
               >
                 <GraduationCap size={17} />
                 <span>مختبر XERIV Forge</span>
