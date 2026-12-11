@@ -199,15 +199,23 @@ const Systems = () => {
   const [consultSubmitted, setConsultSubmitted] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+
     axios
       .get(`${API_URL}/systems`)
       .then((res) => {
-        if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
+        if (isMounted && res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
           setProducts([...res.data.data, ...defaultProducts]);
         }
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const selectedNode = HERO_INSPECTOR_NODES[activeNodeIdx];
@@ -255,20 +263,6 @@ const Systems = () => {
           slotId="systems_hero"
           variant="background"
           className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen pointer-events-none"
-          fallback={
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
-            >
-              <source
-                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
-                type="video/mp4"
-              />
-            </video>
-          }
         />
 
         <div
@@ -326,6 +320,7 @@ const Systems = () => {
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
+                type="button"
                 onClick={() =>
                   document.getElementById('systems-arsenal')?.scrollIntoView({ behavior: 'smooth' })
                 }
@@ -336,6 +331,7 @@ const Systems = () => {
               </button>
 
               <button
+                type="button"
                 onClick={() => openEarlyAccessModal('XERIV ERP & POS System', 'early_access')}
                 className="bg-slate-950/85 hover:bg-slate-900 text-slate-100 border border-amber-500/40 hover:border-amber-400 px-8 py-4 rounded-2xl font-black text-sm flex items-center gap-2 transition-all backdrop-blur-xl cursor-pointer"
               >
@@ -638,6 +634,7 @@ const Systems = () => {
           </div>
           <div className="md:w-1/3 w-full flex justify-end relative z-10">
             <button
+              type="button"
               onClick={() => openEarlyAccessModal('XERIV ERP & POS System', 'early_access')}
               className="w-full sm:w-auto bg-gradient-to-l from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black py-4 px-8 rounded-2xl flex items-center justify-center gap-3 transition-all shadow-[0_0_30px_rgba(245,158,11,0.3)] hover:scale-[1.02] cursor-pointer"
             >
@@ -664,6 +661,7 @@ const Systems = () => {
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setConsultOpen(false)}
                 className="w-9 h-9 rounded-full bg-slate-900 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
               >
@@ -682,6 +680,7 @@ const Systems = () => {
                   <strong className="text-amber-300">{consultForm.system}</strong> لمنحك أولوية التجربة والاشتراك.
                 </p>
                 <button
+                  type="button"
                   onClick={() => setConsultOpen(false)}
                   className="px-6 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
                 >

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ArrowUpLeft } from 'lucide-react';
 import XerivDynamicSlot from './XerivDynamicSlot';
@@ -67,9 +67,17 @@ export default function XerivPageHero({
   primaryAction,
   secondaryAction,
   telemetry = [],
-  fallbackVideoUrl = 'https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4'
+  fallbackVideoUrl = ''
 }) {
   const theme = THEME_CONFIG[accent] || THEME_CONFIG.cyan;
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+
+  useEffect(() => {
+    setFallbackFailed(false);
+  }, [fallbackVideoUrl]);
+
+  const cleanFallbackUrl =
+    typeof fallbackVideoUrl === 'string' ? fallbackVideoUrl.trim() : '';
 
   const renderPrimaryButton = () => {
     if (!primaryAction) return null;
@@ -129,21 +137,22 @@ export default function XerivPageHero({
       dir="rtl"
     >
       {/* منفذ الخلفية الديناميكي المربوط بـ AutoFactory + Cloudinary */}
-    <XerivDynamicSlot
+      <XerivDynamicSlot
         slotId={slotId}
         variant="background"
         className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen pointer-events-none"
         fallback={
-          fallbackVideoUrl ? (
+          cleanFallbackUrl && !fallbackFailed ? (
             <video
+              key={cleanFallbackUrl}
+              src={cleanFallbackUrl}
               autoPlay
               loop
               muted
               playsInline
+              onError={() => setFallbackFailed(true)}
               className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
-            >
-              <source src={fallbackVideoUrl} type="video/mp4" />
-            </video>
+            />
           ) : null
         }
       />

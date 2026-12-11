@@ -87,10 +87,12 @@ const Pulse = () => {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchArticles = async () => {
       try {
         const res = await axios.get(`${API_URL}/articles/latest`);
-        if (res.data?.success) {
+        if (isMounted && res.data?.success) {
           const pureArticles = (res.data.data || []).filter(
             (item) =>
               item.contentType !== 'crash_course' &&
@@ -103,10 +105,15 @@ const Pulse = () => {
       } catch (error) {
         console.error('Error fetching articles:', error);
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
+
     fetchArticles();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const categories = useMemo(() => {
@@ -161,20 +168,6 @@ const Pulse = () => {
           slotId="pulse_hero"
           variant="background"
           className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen pointer-events-none"
-          fallback={
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-screen pointer-events-none"
-            >
-              <source
-                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
-                type="video/mp4"
-              />
-            </video>
-          }
         />
 
         {/* شبكة رادار نيلية وأقنعة تباين تحريرية */}

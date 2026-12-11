@@ -136,9 +136,12 @@ const LandingPage = () => {
   const [loadingPulse, setLoadingPulse] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
+
     axios
       .get(`${API_URL}/articles/latest`)
       .then((res) => {
+        if (!isMounted) return;
         if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
           setLatestArticles(res.data.data.slice(0, 3));
         } else {
@@ -146,9 +149,15 @@ const LandingPage = () => {
         }
       })
       .catch(() => {
-        setLatestArticles(fallbackPulseHighlights);
+        if (isMounted) setLatestArticles(fallbackPulseHighlights);
       })
-      .finally(() => setLoadingPulse(false));
+      .finally(() => {
+        if (isMounted) setLoadingPulse(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   return (
@@ -164,20 +173,6 @@ const LandingPage = () => {
           slotId="landing_hero"
           variant="background"
           className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen pointer-events-none"
-          fallback={
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
-            >
-              <source
-                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
-                type="video/mp4"
-              />
-            </video>
-          }
         />
 
         <div
@@ -210,6 +205,7 @@ const LandingPage = () => {
 
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button
+              type="button"
               onClick={() =>
                 document.getElementById('ecosystem')?.scrollIntoView({ behavior: 'smooth' })
               }

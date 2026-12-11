@@ -155,10 +155,12 @@ const Forge = () => {
   const [activeBlueprintIdx, setActiveBlueprintIdx] = useState(0);
 
   useEffect(() => {
+    let isMounted = true;
+
     const fetchCourses = async () => {
       try {
         const res = await axios.get(`${API_URL}/articles/latest?contentType=crash_course`);
-        if (res.data?.success) {
+        if (isMounted && res.data?.success) {
           const crashCourses = (res.data.data || []).filter(
             (item) =>
               item.contentType === 'crash_course' ||
@@ -170,10 +172,15 @@ const Forge = () => {
       } catch (error) {
         console.error('Error fetching crash courses:', error);
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
+
     fetchCourses();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const filteredCourses = useMemo(() => {
@@ -217,20 +224,6 @@ const Forge = () => {
           slotId="forge_hero"
           variant="background"
           className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen pointer-events-none"
-          fallback={
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-screen pointer-events-none"
-            >
-              <source
-                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
-                type="video/mp4"
-              />
-            </video>
-          }
         />
 
         {/* شبكة كهرمانية دقيقة وأقنعة قراءة */}
@@ -416,6 +409,7 @@ const Forge = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-wrap gap-2 bg-[#080E1C] border border-white/[0.08] p-2 rounded-2xl w-fit">
             <button
+              type="button"
               onClick={() => setActiveTrack('all')}
               className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
                 activeTrack === 'all'
@@ -426,6 +420,7 @@ const Forge = () => {
               جميع المسارات ({courses.length})
             </button>
             <button
+              type="button"
               onClick={() => setActiveTrack('business_saas')}
               className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTrack === 'business_saas'
@@ -437,6 +432,7 @@ const Forge = () => {
               <span>هندسة الأرباح والـ SaaS</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveTrack('roadmap_steps')}
               className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeTrack === 'roadmap_steps'

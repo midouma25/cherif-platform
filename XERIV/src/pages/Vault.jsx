@@ -119,6 +119,58 @@ const computeSha256Hex = async (text) => {
   return 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 };
 
+/* خلفية حركية مدمجة تعمل تلقائياً عندما لا يكون هناك فيديو مرفوع لمنفذ vault_hero */
+const VaultAmbientBackdrop = () => (
+  <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
+    <style>{`
+      @keyframes vaultSpinSlow {
+        from { transform: translate(-50%, -50%) rotate(0deg); }
+        to { transform: translate(-50%, -50%) rotate(360deg); }
+      }
+      @keyframes vaultSpinReverse {
+        from { transform: translate(-50%, -50%) rotate(360deg); }
+        to { transform: translate(-50%, -50%) rotate(0deg); }
+      }
+      @keyframes vaultPulseGlow {
+        0%, 100% { opacity: 0.28; transform: scale(1); }
+        50% { opacity: 0.55; transform: scale(1.12); }
+      }
+      @keyframes vaultScanSweep {
+        0% { transform: translateY(-100%); opacity: 0; }
+        30% { opacity: 0.45; }
+        70% { opacity: 0.45; }
+        100% { transform: translateY(100vh); opacity: 0; }
+      }
+    `}</style>
+
+    {/* هالات إضاءة ذهبية وسماوية نابضة */}
+    <div
+      className="absolute top-1/4 right-1/4 w-[480px] h-[480px] rounded-full bg-amber-500/20 blur-[130px]"
+      style={{ animation: 'vaultPulseGlow 7s ease-in-out infinite' }}
+    />
+    <div
+      className="absolute bottom-1/4 left-1/4 w-[440px] h-[440px] rounded-full bg-cyan-500/15 blur-[130px]"
+      style={{ animation: 'vaultPulseGlow 9s ease-in-out infinite 2s' }}
+    />
+
+    {/* حلقات الخزنة الهندسية الدوارة */}
+    <div
+      className="absolute top-1/2 left-1/2 w-[680px] h-[680px] rounded-full border border-dashed border-amber-400/20"
+      style={{ animation: 'vaultSpinSlow 48s linear infinite' }}
+    />
+    <div
+      className="absolute top-1/2 left-1/2 w-[480px] h-[480px] rounded-full border border-cyan-400/15"
+      style={{ animation: 'vaultSpinReverse 34s linear infinite' }}
+    />
+
+    {/* شعاع مسح تشفيري متحرك */}
+    <div
+      className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-transparent via-amber-400/10 to-transparent"
+      style={{ animation: 'vaultScanSweep 8s linear infinite' }}
+    />
+  </div>
+);
+
 const Vault = () => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -153,37 +205,24 @@ const Vault = () => {
       {/* 1. خزنة الاعتمادات الرقمية (Cryptographic Sanctum + Live SHA-256)     */}
       {/* ===================================================================== */}
       <section className="relative w-full min-h-[90vh] flex items-center overflow-hidden pt-28 pb-16 border-b border-white/[0.07]">
-        {/* الفيديو الخلفي الحي لخزنة Vault */}
+        {/* الفيديو الحي من AutoFactory مع خلفية حركية مدمجة كبديل فوري */}
         <XerivDynamicSlot
           slotId="vault_hero"
           variant="background"
-          className="absolute inset-0 w-full h-full object-cover opacity-35 mix-blend-screen pointer-events-none"
-          fallback={
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-screen pointer-events-none"
-            >
-              <source
-                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
-                type="video/mp4"
-              />
-            </video>
-          }
+          className="absolute inset-0 w-full h-full object-cover opacity-45 mix-blend-screen pointer-events-none"
+          fallback={<VaultAmbientBackdrop />}
         />
 
         {/* شبكة ذهبية دقيقة وأقنعة قراءة */}
         <div
-          className="absolute inset-0 opacity-[0.12] pointer-events-none"
+          className="absolute inset-0 opacity-[0.13] pointer-events-none"
           style={{
             backgroundImage:
               'linear-gradient(to right, rgba(245,158,11,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(245,158,11,0.16) 1px, transparent 1px)',
             backgroundSize: '46px 46px'
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/95 via-[#030712]/80 to-[#030712]/88 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/90 via-[#030712]/72 to-[#030712]/82 pointer-events-none" />
 
         <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* العمود الأيمن (7 أعمدة): ميثاق الاعتماد الهندسي */}

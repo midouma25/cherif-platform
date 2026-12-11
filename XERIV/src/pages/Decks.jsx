@@ -288,7 +288,7 @@ const Decks = () => {
               className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-screen pointer-events-none"
             >
               <source
-                src="https://cdn.coverr.co/videos/coverr-server-room-4712/1080p.mp4"
+                src=""
                 type="video/mp4"
               />
             </video>
