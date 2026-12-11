@@ -12,9 +12,61 @@
       "ctaText": "انضم للمنظومة ←",
       "ctaLink": "/join",
       "publishedAt": "2026-12-09T12:21:58.876Z"
+    },
+    "vault_hero": {
+      "id": "asset_1796947836170",
+      "targetSlot": "vault_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1796947833/xeriv_ecosystem/vault_hero/z5qafkoxwntmeciytssm.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1796947834/xeriv_ecosystem/vault_hero/posters/uwspwgggzgvmlyxdsm0c.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/vault_hero/z5qafkoxwntmeciytssm",
+      "title": "دفء الباحث الليلي: سكون المعرفة",
+      "linkedCourseSlug": "",
+      "ctaText": "",
+      "ctaLink": "",
+      "publishedAt": "2026-12-11T00:10:36.170Z"
+    },
+    "forge_hero": {
+      "id": "asset_1796949727139",
+      "targetSlot": "forge_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1796949724/xeriv_ecosystem/forge_hero/gwcmxi68nkm4ehli8txg.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1796949726/xeriv_ecosystem/forge_hero/posters/k69kuhwd4apuoc5sfucy.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/forge_hero/gwcmxi68nkm4ehli8txg",
+      "title": "فضاء الصياغة المعمارية",
+      "linkedCourseSlug": "",
+      "ctaText": "دخل منطقة البناء ←",
+      "ctaLink": "/forge/workspace",
+      "publishedAt": "2026-12-11T00:42:07.139Z"
     }
   },
   "history": [
+    {
+      "id": "asset_1796949727139",
+      "targetSlot": "forge_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1796949724/xeriv_ecosystem/forge_hero/gwcmxi68nkm4ehli8txg.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1796949726/xeriv_ecosystem/forge_hero/posters/k69kuhwd4apuoc5sfucy.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/forge_hero/gwcmxi68nkm4ehli8txg",
+      "title": "فضاء الصياغة المعمارية",
+      "linkedCourseSlug": "",
+      "ctaText": "دخل منطقة البناء ←",
+      "ctaLink": "/forge/workspace",
+      "publishedAt": "2026-12-11T00:42:07.139Z"
+    },
+    {
+      "id": "asset_1796947836170",
+      "targetSlot": "vault_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1796947833/xeriv_ecosystem/vault_hero/z5qafkoxwntmeciytssm.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1796947834/xeriv_ecosystem/vault_hero/posters/uwspwgggzgvmlyxdsm0c.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/vault_hero/z5qafkoxwntmeciytssm",
+      "title": "دفء الباحث الليلي: سكون المعرفة",
+      "linkedCourseSlug": "",
+      "ctaText": "",
+      "ctaLink": "",
+      "publishedAt": "2026-12-11T00:10:36.170Z"
+    },
     {
       "id": "asset_1796818918876",
       "targetSlot": "landing_hero",

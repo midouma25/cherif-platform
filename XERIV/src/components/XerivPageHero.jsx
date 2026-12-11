@@ -129,20 +129,22 @@ export default function XerivPageHero({
       dir="rtl"
     >
       {/* منفذ الخلفية الديناميكي المربوط بـ AutoFactory + Cloudinary */}
-      <XerivDynamicSlot
+    <XerivDynamicSlot
         slotId={slotId}
         variant="background"
         className="absolute inset-0 w-full h-full object-cover opacity-40 mix-blend-screen pointer-events-none"
         fallback={
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
-          >
-            <source src={fallbackVideoUrl} type="video/mp4" />
-          </video>
+          fallbackVideoUrl ? (
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
+            >
+              <source src={fallbackVideoUrl} type="video/mp4" />
+            </video>
+          ) : null
         }
       />
 

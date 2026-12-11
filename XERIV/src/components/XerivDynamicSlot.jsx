@@ -14,6 +14,7 @@ export default function XerivDynamicSlot({
 }) {
   const [asset, setAsset] = useState(null);
   const [muted, setMuted] = useState(true);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -22,6 +23,7 @@ export default function XerivDynamicSlot({
       .then((r) => r.json())
       .then((data) => {
         if (isMounted && data?.activeSlots?.[slotId]) {
+          setHasError(false);
           setAsset(data.activeSlots[slotId]);
         }
       })
@@ -32,6 +34,7 @@ export default function XerivDynamicSlot({
       try {
         const parsed = JSON.parse(event.data);
         if (parsed.type === 'MANIFEST_UPDATED' && parsed.activeSlots?.[slotId]) {
+          setHasError(false);
           setAsset(parsed.activeSlots[slotId]);
         }
       } catch {}
@@ -43,7 +46,13 @@ export default function XerivDynamicSlot({
     };
   }, [slotId]);
 
-  if (!asset) return fallback;
+  useEffect(() => {
+    setHasError(false);
+  }, [asset?.mediaUrl]);
+
+  if (!asset || !asset.mediaUrl || hasError) {
+    return fallback;
+  }
 
   const resolvedMediaUrl = asset.mediaUrl.startsWith('http')
     ? asset.mediaUrl
@@ -55,7 +64,7 @@ export default function XerivDynamicSlot({
       : `${XERIV_API}${asset.posterUrl}`
     : undefined;
 
-  // 1. وضع الخلفية الكاملة (Landing Hero)
+  // 1. وضع الخلفية الكاملة (Landing Hero & Page Heroes)
   if (variant === 'background') {
     return asset.mediaType === 'video' ? (
       <video
@@ -66,6 +75,7 @@ export default function XerivDynamicSlot({
         loop
         muted
         playsInline
+        onError={() => setHasError(true)}
         className={className}
       />
     ) : (
@@ -73,6 +83,7 @@ export default function XerivDynamicSlot({
         key={resolvedMediaUrl}
         src={resolvedMediaUrl}
         alt={asset.title || slotId}
+        onError={() => setHasError(true)}
         className={className}
       />
     );
@@ -103,6 +114,7 @@ export default function XerivDynamicSlot({
           loop
           muted={muted}
           playsInline
+          onError={() => setHasError(true)}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
         />
       ) : (
@@ -110,6 +122,7 @@ export default function XerivDynamicSlot({
           key={resolvedMediaUrl}
           src={resolvedMediaUrl}
           alt={asset.title || slotId}
+          onError={() => setHasError(true)}
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
         />
       )}
