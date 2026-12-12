@@ -1,17 +1,17 @@
 {
   "activeSlots": {
     "landing_hero": {
-      "id": "asset_1796818918876",
+      "id": "asset_1797006157927",
       "targetSlot": "landing_hero",
       "mediaType": "video",
-      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1796818915/xeriv_ecosystem/landing_hero/r4kdielmlnulacelnbs4.mp4",
-      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1796818917/xeriv_ecosystem/landing_hero/posters/aa5ycsfkdnpsnnedae03.jpg",
-      "cloudinaryPublicId": "xeriv_ecosystem/landing_hero/r4kdielmlnulacelnbs4",
-      "title": "XERIV: Monolithic Geometry",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797006155/xeriv_ecosystem/landing_hero/ycrfmeblwrgtzh9zeexh.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797006156/xeriv_ecosystem/landing_hero/posters/cz5kvafqz13neiagglpb.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/landing_hero/ycrfmeblwrgtzh9zeexh",
+      "title": "تجسيد الريادة المعرفية في كيان واحد",
       "linkedCourseSlug": "",
-      "ctaText": "انضم للمنظومة ←",
-      "ctaLink": "/join",
-      "publishedAt": "2026-12-09T12:21:58.876Z"
+      "ctaText": "ابدأ رحلة القيادة ←",
+      "ctaLink": "/auth/register",
+      "publishedAt": "2026-12-11T16:22:37.927Z"
     },
     "vault_hero": {
       "id": "asset_1796947836170",
@@ -38,9 +38,48 @@
       "ctaText": "دخل منطقة البناء ←",
       "ctaLink": "/forge/workspace",
       "publishedAt": "2026-12-11T00:42:07.139Z"
+    },
+    "systems_hero": {
+      "id": "asset_1797008872244",
+      "targetSlot": "systems_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797008869/xeriv_ecosystem/systems_hero/bo6fzzf7ewq10yfxnswk.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797008871/xeriv_ecosystem/systems_hero/posters/topblcnufzi4fjtmasdg.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/systems_hero/bo6fzzf7ewq10yfxnswk",
+      "title": "دقة التصنيع في الأنظمة الحرجة",
+      "linkedCourseSlug": "",
+      "ctaText": "تصفح المكونات الصلبة ←",
+      "ctaLink": "/systems/hardware",
+      "publishedAt": "2026-12-11T17:07:52.244Z"
     }
   },
   "history": [
+    {
+      "id": "asset_1797008872244",
+      "targetSlot": "systems_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797008869/xeriv_ecosystem/systems_hero/bo6fzzf7ewq10yfxnswk.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797008871/xeriv_ecosystem/systems_hero/posters/topblcnufzi4fjtmasdg.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/systems_hero/bo6fzzf7ewq10yfxnswk",
+      "title": "دقة التصنيع في الأنظمة الحرجة",
+      "linkedCourseSlug": "",
+      "ctaText": "تصفح المكونات الصلبة ←",
+      "ctaLink": "/systems/hardware",
+      "publishedAt": "2026-12-11T17:07:52.244Z"
+    },
+    {
+      "id": "asset_1797006157927",
+      "targetSlot": "landing_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797006155/xeriv_ecosystem/landing_hero/ycrfmeblwrgtzh9zeexh.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797006156/xeriv_ecosystem/landing_hero/posters/cz5kvafqz13neiagglpb.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/landing_hero/ycrfmeblwrgtzh9zeexh",
+      "title": "تجسيد الريادة المعرفية في كيان واحد",
+      "linkedCourseSlug": "",
+      "ctaText": "ابدأ رحلة القيادة ←",
+      "ctaLink": "/auth/register",
+      "publishedAt": "2026-12-11T16:22:37.927Z"
+    },
     {
       "id": "asset_1796949727139",
       "targetSlot": "forge_hero",
