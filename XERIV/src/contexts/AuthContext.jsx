@@ -2,10 +2,11 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useCall
 import axios from 'axios';
 
 const AuthContext = createContext();
-const API_URL = 'http://localhost:5001/api';
+
+const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+const API_URL = `${RAW_API.replace(/\/api\/?$/, '')}/api`;
 const TOKEN_KEY = 'xeriv_token';
 
-// فحص مبدئي لصيغة JWT وصلاحيته الزمنية قبل إرساله للسيرفر
 const isValidJwtFormat = (token) => {
   if (!token || typeof token !== 'string') return false;
   const parts = token.split('.');
@@ -13,7 +14,7 @@ const isValidJwtFormat = (token) => {
   try {
     const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
     if (payload.exp && Date.now() >= payload.exp * 1000) {
-      return false; // التوكن منتهي الصلاحية زمنياً
+      return false;
     }
     return true;
   } catch {
@@ -23,9 +24,13 @@ const isValidJwtFormat = (token) => {
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => {
-    const saved = localStorage.getItem(TOKEN_KEY);
-    if (isValidJwtFormat(saved)) return saved;
+    const saved = localStorage.getItem(TOKEN_KEY) || localStorage.getItem('token');
+    if (isValidJwtFormat(saved)) {
+      localStorage.setItem(TOKEN_KEY, saved);
+      return saved;
+    }
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem('token');
     return null;
   });
 
@@ -35,12 +40,12 @@ export const AuthProvider = ({ children }) => {
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem('token');
     setToken(null);
     setUser(null);
     setLoading(false);
   }, []);
 
-  // نسخة Axios محصّنة ومستقرة مع اعتراض تلقائي لانتهاء الجلسة أو تجميد الحساب
   const authAxios = useMemo(() => {
     const instance = axios.create({ baseURL: API_URL });
 
@@ -56,7 +61,6 @@ export const AuthProvider = ({ children }) => {
       (error) => {
         const status = error.response?.status;
         const msg = error.response?.data?.error || '';
-        // طرد فوري إذا انتهى التوكن (401) أو تم تعليق الحساب (403)
         if (status === 401 || (status === 403 && msg.includes('تعليق'))) {
           logout();
         }
@@ -67,7 +71,6 @@ export const AuthProvider = ({ children }) => {
     return instance;
   }, [token, logout]);
 
-  // التحقق من صحة الجلسة مع السيرفر عند تحميل التطبيق
   useEffect(() => {
     if (skipNextVerify.current) {
       skipNextVerify.current = false;
@@ -101,10 +104,9 @@ export const AuthProvider = ({ children }) => {
     verifySession();
   }, [token, logout]);
 
-  // مزامنة تسجيل الخروج عبر جميع تبويبات المتصفح المفتوحة
   useEffect(() => {
     const handleStorageSync = (e) => {
-      if (e.key === TOKEN_KEY && !e.newValue) {
+      if ((e.key === TOKEN_KEY || e.key === 'token') && !e.newValue) {
         setToken(null);
         setUser(null);
       }

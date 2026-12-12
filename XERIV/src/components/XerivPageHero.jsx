@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ArrowUpLeft } from 'lucide-react';
 import XerivDynamicSlot from './XerivDynamicSlot';
+import { useTheme } from '../contexts/ThemeContext';
 
 const THEME_CONFIG = {
   cyan: {
@@ -69,6 +70,8 @@ export default function XerivPageHero({
   telemetry = [],
   fallbackVideoUrl = ''
 }) {
+  const { theme: appTheme } = useTheme();
+  const isLight = appTheme === 'light';
   const theme = THEME_CONFIG[accent] || THEME_CONFIG.cyan;
   const [fallbackFailed, setFallbackFailed] = useState(false);
 
@@ -133,10 +136,9 @@ export default function XerivPageHero({
 
   return (
     <section
-      className="relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-12"
+      className="xeriv-preserve-dark relative w-full min-h-screen flex flex-col justify-between overflow-hidden bg-[#030712] pt-28 pb-12"
       dir="rtl"
     >
-      {/* منفذ الخلفية الديناميكي المربوط بـ AutoFactory + Cloudinary */}
       <XerivDynamicSlot
         slotId={slotId}
         variant="background"
@@ -157,7 +159,6 @@ export default function XerivPageHero({
         }
       />
 
-      {/* شبكة معمارية خلفية وطبقات التدرج لضمان وضوح القراءة */}
       <div
         className="absolute inset-0 opacity-[0.14] pointer-events-none"
         style={{
@@ -165,12 +166,15 @@ export default function XerivPageHero({
           backgroundSize: '48px 48px'
         }}
       />
-      <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 to-[#030712] pointer-events-none" />
+      <div
+        className={`absolute inset-0 bg-gradient-to-b from-[#030712]/90 via-[#030712]/50 ${
+          isLight ? 'to-[#f8fafc]' : 'to-[#030712]'
+        } pointer-events-none`}
+      />
       <div
         className={`absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] ${theme.radialGlow} via-transparent to-transparent pointer-events-none`}
       />
 
-      {/* المحتوى المركزي */}
       <div className="relative z-10 text-center px-6 max-w-5xl mx-auto my-auto flex flex-col items-center animate-fade-in-up py-12">
         <div
           className={`inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-slate-950/80 border ${theme.badgeBorder} text-xs font-black tracking-widest uppercase mb-8 backdrop-blur-xl`}
@@ -198,17 +202,16 @@ export default function XerivPageHero({
         </div>
       </div>
 
-      {/* شريط القياس الحي (Telemetry Strip) */}
       {telemetry.length > 0 && (
         <div className="relative z-10 max-w-6xl w-full mx-auto px-6 mt-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#070D19]/85 backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.7)]">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#070D19]/90 backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-[0_20px_60px_rgba(0,0,0,0.7)]">
             {telemetry.map((item, idx) => {
               const borderClass =
                 idx === 0 || idx === 2
                   ? 'border-l border-slate-800/80 pl-4'
                   : idx === 1
-                  ? 'md:border-l border-slate-800/80 md:pl-4'
-                  : '';
+                    ? 'md:border-l border-slate-800/80 md:pl-4'
+                    : '';
 
               const labelColor =
                 TELEMETRY_LABEL_COLORS[item.accent] || TELEMETRY_LABEL_COLORS.cyan;

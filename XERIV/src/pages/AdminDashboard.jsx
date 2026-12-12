@@ -17,6 +17,7 @@ import {
     AlertCircle,
     Shield
 } from 'lucide-react';
+import { useTheme } from '../contexts/ThemeContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 const API_BASE = API_URL.replace(/\/api\/?$/, '');
@@ -40,7 +41,8 @@ const CoverThumbnail = ({
     src,
     alt,
     fallbackIcon: FallbackIcon,
-    accentClass = 'text-cyan-400 border-slate-800'
+    accentClass = 'text-cyan-400 border-slate-800',
+    isLight = false
 }) => {
     const [failed, setFailed] = useState(false);
     const resolved = resolveMediaUrl(src);
@@ -51,7 +53,13 @@ const CoverThumbnail = ({
 
     if (resolved && !failed) {
         return (
-            <div className="w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl overflow-hidden border border-slate-700/80 bg-[#060913] shrink-0">
+            <div
+                className={`w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl overflow-hidden border shrink-0 ${
+                    isLight
+                        ? 'border-slate-200/90 bg-slate-100'
+                        : 'border-slate-700/80 bg-[#060913]'
+                }`}
+            >
                 <img
                     src={resolved}
                     alt={alt || 'غلاف المحتوى'}
@@ -65,9 +73,11 @@ const CoverThumbnail = ({
 
     return (
         <div
-            className={`w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl bg-[#060913] border flex items-center justify-center shrink-0 ${accentClass}`}
+            className={`w-24 h-16 sm:w-28 sm:h-[72px] rounded-xl border flex items-center justify-center shrink-0 ${
+                isLight ? 'bg-slate-50' : 'bg-[#060913]'
+            } ${accentClass}`}
         >
-            <FallbackIcon className="w-6 h-6 opacity-70" />
+            <FallbackIcon className="w-6 h-6 opacity-75" />
         </div>
     );
 };
@@ -80,6 +90,8 @@ const isCrashCourseItem = (item) =>
 
 export default function AdminDashboard() {
     const navigate = useNavigate();
+    const { theme } = useTheme();
+    const isLight = theme === 'light';
 
     const [currentUser, setCurrentUser] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -322,9 +334,11 @@ export default function AdminDashboard() {
         return (
             <div
                 dir="rtl"
-                className="min-h-screen bg-[#060913] text-slate-200 flex items-center justify-center"
+                className={`min-h-screen flex items-center justify-center font-['Readex_Pro',sans-serif] ${
+                    isLight ? 'bg-[#F4F6FA] text-slate-700' : 'bg-[#060913] text-slate-200'
+                }`}
             >
-                <div className="w-12 h-12 border-4 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin" />
+                <div className="w-12 h-12 border-4 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin" />
             </div>
         );
     }
@@ -333,31 +347,62 @@ export default function AdminDashboard() {
         currentUser?.role === 'super-admin' || currentUser?.role === 'superadmin';
 
     return (
-        <div dir="rtl" className="min-h-screen bg-[#060913] text-slate-100 pb-24">
+        <div
+            dir="rtl"
+            className={`min-h-screen pb-24 font-['Readex_Pro',sans-serif] transition-colors duration-300 ${
+                isLight ? 'bg-[#F4F6FA] text-slate-800' : 'bg-[#060913] text-slate-100'
+            }`}
+        >
             {/* الرأس */}
-            <header className="bg-[#080D1B] border-b border-slate-800/90 pt-28 pb-6 px-4 sm:px-8">
+            <header
+                className={`border-b pt-28 pb-6 px-4 sm:px-8 transition-colors duration-300 ${
+                    isLight
+                        ? 'bg-white border-slate-200/90 shadow-[0_6px_24px_rgba(15,23,42,0.03)]'
+                        : 'bg-[#080D1B] border-slate-800/90'
+                }`}
+            >
                 <div className="max-w-7xl mx-auto space-y-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-center gap-3.5">
-                            <div className="p-3 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
+                            <div
+                                className={`p-3 rounded-2xl border ${
+                                    isLight
+                                        ? 'bg-cyan-50 border-cyan-200 text-cyan-700'
+                                        : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400'
+                                }`}
+                            >
                                 <LayoutDashboard className="w-7 h-7" />
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-black">
+                                    <span
+                                        className={`px-2.5 py-0.5 rounded-full text-xs font-black font-mono ${
+                                            isLight
+                                                ? 'bg-cyan-50 text-cyan-800 border border-cyan-200'
+                                                : 'bg-cyan-500/15 text-cyan-300'
+                                        }`}
+                                    >
                                         ENGINEER & ADMIN WORKSPACE
                                     </span>
                                     {isSuperAdmin && (
                                         <Link
                                             to="/super-admin"
-                                            className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1"
+                                            className={`px-2.5 py-0.5 rounded-full border text-xs font-bold flex items-center gap-1 ${
+                                                isLight
+                                                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                                    : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                            }`}
                                         >
                                             <Shield className="w-3 h-3" />
                                             <span>القيادة السيادية</span>
                                         </Link>
                                     )}
                                 </div>
-                                <h1 className="text-2xl font-black text-white mt-1">
+                                <h1
+                                    className={`heading-xeriv font-['Alexandria',sans-serif] text-2xl font-black mt-1 ${
+                                        isLight ? 'text-slate-900' : 'text-white'
+                                    }`}
+                                >
                                     لوحة إدارة الإنتاج الهندسي — {currentUser?.fullName}
                                 </h1>
                             </div>
@@ -366,21 +411,21 @@ export default function AdminDashboard() {
                         <div className="flex flex-wrap items-center gap-2.5">
                             <Link
                                 to="/studio?type=crash_course"
-                                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5"
+                                className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-['Alexandria',sans-serif] font-black text-xs flex items-center gap-1.5 shadow-xs"
                             >
                                 <Compass className="w-4 h-4" />
                                 <span>+ كراش كورس Forge</span>
                             </Link>
                             <Link
                                 to="/studio?type=deck"
-                                className="px-4 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 font-black text-xs flex items-center gap-1.5"
+                                className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-['Alexandria',sans-serif] font-black text-xs flex items-center gap-1.5 shadow-xs"
                             >
                                 <Layers className="w-4 h-4" />
                                 <span>+ كورس تطبيقي Deck</span>
                             </Link>
                             <Link
                                 to="/studio?type=article"
-                                className="px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1.5"
+                                className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-['Alexandria',sans-serif] font-black text-xs flex items-center gap-1.5 shadow-xs"
                             >
                                 <Plus className="w-4 h-4" />
                                 <span>+ مقال Pulse</span>
@@ -390,41 +435,113 @@ export default function AdminDashboard() {
 
                     {/* الإحصائيات */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-emerald-500/20">
-                            <span className="text-xs text-emerald-400 font-bold">
+                        <div
+                            className={`p-4 rounded-2xl border transition-colors ${
+                                isLight
+                                    ? 'bg-slate-50/90 border-emerald-200/80'
+                                    : 'bg-[#0B1120] border-emerald-500/20'
+                            }`}
+                        >
+                            <span
+                                className={`text-xs font-bold ${
+                                    isLight ? 'text-emerald-700' : 'text-emerald-400'
+                                }`}
+                            >
                                 كراش كورساتي (Forge)
                             </span>
-                            <p className="text-2xl font-black text-white mt-1">
+                            <p
+                                className={`text-2xl font-black font-mono mt-1 ${
+                                    isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                            >
                                 {myForgeCourses.length}
                             </p>
                         </div>
-                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-purple-500/20">
-                            <span className="text-xs text-purple-400 font-bold">
+                        <div
+                            className={`p-4 rounded-2xl border transition-colors ${
+                                isLight
+                                    ? 'bg-slate-50/90 border-purple-200/80'
+                                    : 'bg-[#0B1120] border-purple-500/20'
+                            }`}
+                        >
+                            <span
+                                className={`text-xs font-bold ${
+                                    isLight ? 'text-purple-700' : 'text-purple-400'
+                                }`}
+                            >
                                 كورساتي التطبيقية (Decks)
                             </span>
-                            <p className="text-2xl font-black text-white mt-1">
+                            <p
+                                className={`text-2xl font-black font-mono mt-1 ${
+                                    isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                            >
                                 {myDecks.length}
                             </p>
                         </div>
-                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-cyan-500/20">
-                            <span className="text-xs text-cyan-400 font-bold">
+                        <div
+                            className={`p-4 rounded-2xl border transition-colors ${
+                                isLight
+                                    ? 'bg-slate-50/90 border-cyan-200/80'
+                                    : 'bg-[#0B1120] border-cyan-500/20'
+                            }`}
+                        >
+                            <span
+                                className={`text-xs font-bold ${
+                                    isLight ? 'text-cyan-700' : 'text-cyan-400'
+                                }`}
+                            >
                                 مقالاتي (Pulse)
                             </span>
-                            <p className="text-2xl font-black text-white mt-1">
+                            <p
+                                className={`text-2xl font-black font-mono mt-1 ${
+                                    isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                            >
                                 {myPulseArticles.length}
                             </p>
                         </div>
-                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-slate-800">
-                            <span className="text-xs text-blue-400 font-bold">أنظمتي</span>
-                            <p className="text-2xl font-black text-white mt-1">
+                        <div
+                            className={`p-4 rounded-2xl border transition-colors ${
+                                isLight
+                                    ? 'bg-slate-50/90 border-slate-200/90'
+                                    : 'bg-[#0B1120] border-slate-800'
+                            }`}
+                        >
+                            <span
+                                className={`text-xs font-bold ${
+                                    isLight ? 'text-blue-700' : 'text-blue-400'
+                                }`}
+                            >
+                                أنظمتي
+                            </span>
+                            <p
+                                className={`text-2xl font-black font-mono mt-1 ${
+                                    isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                            >
                                 {mySystems.length}
                             </p>
                         </div>
-                        <div className="p-4 rounded-2xl bg-[#0B1120] border border-slate-800">
-                            <span className="text-xs text-amber-400 font-bold">
+                        <div
+                            className={`p-4 rounded-2xl border transition-colors ${
+                                isLight
+                                    ? 'bg-slate-50/90 border-slate-200/90'
+                                    : 'bg-[#0B1120] border-slate-800'
+                            }`}
+                        >
+                            <span
+                                className={`text-xs font-bold ${
+                                    isLight ? 'text-amber-700' : 'text-amber-400'
+                                }`}
+                            >
                                 إجمالي التراخيص B2B
                             </span>
-                            <p className="text-2xl font-black text-white mt-1">
+                            <p
+                                className={`text-2xl font-black font-mono mt-1 ${
+                                    isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                            >
                                 {stats.totalLicenses || 0}
                             </p>
                         </div>
@@ -437,26 +554,44 @@ export default function AdminDashboard() {
                     <div
                         className={`p-4 rounded-2xl border flex items-center gap-3 font-bold text-sm ${
                             toast.type === 'error'
-                                ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                                ? isLight
+                                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                                : isLight
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                                 : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                         }`}
                     >
                         {toast.type === 'error' ? (
-                            <AlertCircle className="w-5 h-5 text-rose-400" />
+                            <AlertCircle
+                                className={`w-5 h-5 ${isLight ? 'text-rose-600' : 'text-rose-400'}`}
+                            />
                         ) : (
-                            <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                            <CheckCircle2
+                                className={`w-5 h-5 ${
+                                    isLight ? 'text-emerald-600' : 'text-emerald-400'
+                                }`}
+                            />
                         )}
                         <span>{toast.text}</span>
                     </div>
                 )}
 
                 {/* التبويبات */}
-                <div className="flex flex-wrap items-center gap-2 bg-[#0B1120] p-3 rounded-2xl border border-slate-800">
+                <div
+                    className={`flex flex-wrap items-center gap-2 p-3 rounded-2xl border transition-colors ${
+                        isLight
+                          ? 'bg-white border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                          : 'bg-[#0B1120] border-slate-800'
+                    }`}
+                >
                     <button
                         onClick={() => setActiveTab('forge')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                        className={`px-4 py-2 rounded-xl text-xs font-['Alexandria',sans-serif] font-black flex items-center gap-2 cursor-pointer transition-colors ${
                             activeTab === 'forge'
                                 ? 'bg-emerald-500 text-slate-950'
+                                : isLight
+                                ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                 : 'text-slate-400 hover:text-white'
                         }`}
                     >
@@ -466,9 +601,11 @@ export default function AdminDashboard() {
 
                     <button
                         onClick={() => setActiveTab('decks')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                        className={`px-4 py-2 rounded-xl text-xs font-['Alexandria',sans-serif] font-black flex items-center gap-2 cursor-pointer transition-colors ${
                             activeTab === 'decks'
-                                ? 'bg-purple-500 text-slate-950'
+                                ? 'bg-purple-600 text-white'
+                                : isLight
+                                ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                 : 'text-slate-400 hover:text-white'
                         }`}
                     >
@@ -478,9 +615,11 @@ export default function AdminDashboard() {
 
                     <button
                         onClick={() => setActiveTab('articles')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                        className={`px-4 py-2 rounded-xl text-xs font-['Alexandria',sans-serif] font-black flex items-center gap-2 cursor-pointer transition-colors ${
                             activeTab === 'articles'
-                                ? 'bg-cyan-500 text-slate-950'
+                                ? 'bg-cyan-600 text-white'
+                                : isLight
+                                ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                 : 'text-slate-400 hover:text-white'
                         }`}
                     >
@@ -490,9 +629,11 @@ export default function AdminDashboard() {
 
                     <button
                         onClick={() => setActiveTab('systems')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                        className={`px-4 py-2 rounded-xl text-xs font-['Alexandria',sans-serif] font-black flex items-center gap-2 cursor-pointer transition-colors ${
                             activeTab === 'systems'
-                                ? 'bg-blue-500 text-slate-950'
+                                ? 'bg-blue-600 text-white'
+                                : isLight
+                                ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                 : 'text-slate-400 hover:text-white'
                         }`}
                     >
@@ -502,9 +643,11 @@ export default function AdminDashboard() {
 
                     <button
                         onClick={() => setActiveTab('users')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                        className={`px-4 py-2 rounded-xl text-xs font-['Alexandria',sans-serif] font-black flex items-center gap-2 cursor-pointer transition-colors ${
                             activeTab === 'users'
                                 ? 'bg-amber-500 text-slate-950'
+                                : isLight
+                                ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                                 : 'text-slate-400 hover:text-white'
                         }`}
                     >
@@ -517,13 +660,23 @@ export default function AdminDashboard() {
                 {activeTab === 'forge' && (
                     <section className="space-y-4">
                         {myForgeCourses.length === 0 ? (
-                            <div className="p-10 rounded-3xl bg-[#0B1120] border border-slate-800 text-center space-y-3">
-                                <p className="text-slate-400 text-sm font-bold">
+                            <div
+                                className={`p-10 rounded-3xl border text-center space-y-3 ${
+                                    isLight
+                                        ? 'bg-white border-slate-200/90 shadow-xs'
+                                        : 'bg-[#0B1120] border-slate-800'
+                                }`}
+                            >
+                                <p
+                                    className={`text-sm font-bold ${
+                                        isLight ? 'text-slate-600' : 'text-slate-400'
+                                    }`}
+                                >
                                     لم تقم بنشر أي كراش كورس في Forge بعد.
                                 </p>
                                 <Link
                                     to="/studio?type=crash_course"
-                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs"
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-['Alexandria',sans-serif] font-black text-xs"
                                 >
                                     <Plus className="w-4 h-4" />
                                     <span>ابدأ بناء كراش كورس</span>
@@ -533,25 +686,48 @@ export default function AdminDashboard() {
                             myForgeCourses.map((course) => (
                                 <div
                                     key={course._id}
-                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                    className={`p-5 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                                        isLight
+                                            ? 'bg-white border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                                            : 'bg-[#0B1120] border-slate-800'
+                                    }`}
                                 >
                                     <div className="flex items-start gap-4 flex-1 min-w-0">
                                         <CoverThumbnail
                                             src={course.coverImage}
                                             alt={course.articleTitle}
                                             fallbackIcon={Compass}
-                                            accentClass="text-emerald-400 border-emerald-500/20"
+                                            isLight={isLight}
+                                            accentClass={
+                                                isLight
+                                                    ? 'text-emerald-700 border-emerald-200'
+                                                    : 'text-emerald-400 border-emerald-500/20'
+                                            }
                                         />
                                         <div className="space-y-1.5 min-w-0 flex-1">
-                                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-bold">
+                                            <span
+                                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                                    isLight
+                                                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                                        : 'bg-emerald-500/15 text-emerald-300'
+                                                }`}
+                                            >
                                                 {course.studioType === 'roadmap_steps'
                                                     ? 'خارطة تنفيذ'
                                                     : 'نظام SaaS'}
                                             </span>
-                                            <h3 className="text-lg font-black text-white">
+                                            <h3
+                                                className={`heading-xeriv font-['Alexandria',sans-serif] text-lg font-black ${
+                                                    isLight ? 'text-slate-900' : 'text-white'
+                                                }`}
+                                            >
                                                 {course.articleTitle}
                                             </h3>
-                                            <p className="text-xs text-slate-400 line-clamp-2">
+                                            <p
+                                                className={`text-xs line-clamp-2 ${
+                                                    isLight ? 'text-slate-600' : 'text-slate-400'
+                                                }`}
+                                            >
                                                 {course.articleExcerpt}
                                             </p>
                                         </div>
@@ -559,7 +735,11 @@ export default function AdminDashboard() {
                                     <div className="flex items-center gap-2 shrink-0">
                                         <Link
                                             to={`/forge/${course._id}`}
-                                            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+                                            className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors ${
+                                                isLight
+                                                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                                                    : 'bg-slate-900 border-slate-700 text-slate-200'
+                                            }`}
                                         >
                                             <ExternalLink className="w-3.5 h-3.5" />
                                             <span>معاينة</span>
@@ -572,7 +752,11 @@ export default function AdminDashboard() {
                                                     { state: { editItem: course } }
                                                 )
                                             }
-                                            className="px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-black flex items-center gap-1.5"
+                                            className={`px-3.5 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+                                                isLight
+                                                    ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
+                                                    : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                            }`}
                                         >
                                             <Edit3 className="w-3.5 h-3.5" />
                                             <span>تعديل</span>
@@ -586,7 +770,11 @@ export default function AdminDashboard() {
                                                     course.articleTitle
                                                 )
                                             }
-                                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400"
+                                            className={`p-2 rounded-xl border cursor-pointer ${
+                                                isLight
+                                                    ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600'
+                                                    : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                                            }`}
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -601,13 +789,23 @@ export default function AdminDashboard() {
                 {activeTab === 'decks' && (
                     <section className="space-y-4">
                         {myDecks.length === 0 ? (
-                            <div className="p-10 rounded-3xl bg-[#0B1120] border border-slate-800 text-center space-y-3">
-                                <p className="text-slate-400 text-sm font-bold">
+                            <div
+                                className={`p-10 rounded-3xl border text-center space-y-3 ${
+                                    isLight
+                                        ? 'bg-white border-slate-200/90 shadow-xs'
+                                        : 'bg-[#0B1120] border-slate-800'
+                                }`}
+                            >
+                                <p
+                                    className={`text-sm font-bold ${
+                                        isLight ? 'text-slate-600' : 'text-slate-400'
+                                    }`}
+                                >
                                     لم تقم بنشر أي كورس تطبيقي (Deck) بعد.
                                 </p>
                                 <Link
                                     to="/studio?type=deck"
-                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-500 text-slate-950 font-black text-xs"
+                                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-600 text-white font-['Alexandria',sans-serif] font-black text-xs"
                                 >
                                     <Plus className="w-4 h-4" />
                                     <span>إنشاء كورس تطبيقي</span>
@@ -617,7 +815,11 @@ export default function AdminDashboard() {
                             myDecks.map((deck) => (
                                 <div
                                     key={deck._id}
-                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                    className={`p-5 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                                        isLight
+                                            ? 'bg-white border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                                            : 'bg-[#0B1120] border-slate-800'
+                                    }`}
                                 >
                                     <div className="flex items-start gap-4 flex-1 min-w-0">
                                         <CoverThumbnail
@@ -628,11 +830,22 @@ export default function AdminDashboard() {
                                             }
                                             alt={deck.articleTitle || deck.title}
                                             fallbackIcon={Layers}
-                                            accentClass="text-purple-400 border-purple-500/20"
+                                            isLight={isLight}
+                                            accentClass={
+                                                isLight
+                                                    ? 'text-purple-700 border-purple-200'
+                                                    : 'text-purple-400 border-purple-500/20'
+                                            }
                                         />
                                         <div className="space-y-1.5 min-w-0 flex-1">
                                             <div className="flex items-center gap-2">
-                                                <span className="px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 text-[11px] font-bold">
+                                                <span
+                                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                                        isLight
+                                                            ? 'bg-purple-50 text-purple-800 border border-purple-200'
+                                                            : 'bg-purple-500/15 text-purple-300'
+                                                    }`}
+                                                >
                                                     {deck.modulesCount ||
                                                         deck.course?.modules?.length ||
                                                         deck.slides?.length ||
@@ -642,16 +855,28 @@ export default function AdminDashboard() {
                                                 {deck.triggerKeyword && (
                                                     <span
                                                         dir="ltr"
-                                                        className="text-xs font-mono text-cyan-400"
+                                                        className={`text-xs font-mono ${
+                                                            isLight
+                                                                ? 'text-cyan-700'
+                                                                : 'text-cyan-400'
+                                                        }`}
                                                     >
                                                         #{deck.triggerKeyword}
                                                     </span>
                                                 )}
                                             </div>
-                                            <h3 className="text-lg font-black text-white">
+                                            <h3
+                                                className={`heading-xeriv font-['Alexandria',sans-serif] text-lg font-black ${
+                                                    isLight ? 'text-slate-900' : 'text-white'
+                                                }`}
+                                            >
                                                 {deck.articleTitle || deck.title}
                                             </h3>
-                                            <p className="text-xs text-slate-400 line-clamp-2">
+                                            <p
+                                                className={`text-xs line-clamp-2 ${
+                                                    isLight ? 'text-slate-600' : 'text-slate-400'
+                                                }`}
+                                            >
                                                 {deck.articleExcerpt || deck.excerpt}
                                             </p>
                                         </div>
@@ -659,7 +884,11 @@ export default function AdminDashboard() {
                                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                                         <Link
                                             to={`/decks/${deck._id}`}
-                                            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+                                            className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors ${
+                                                isLight
+                                                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                                                    : 'bg-slate-900 border-slate-700 text-slate-200'
+                                            }`}
                                         >
                                             <ExternalLink className="w-3.5 h-3.5" />
                                             <span>معاينة</span>
@@ -671,7 +900,11 @@ export default function AdminDashboard() {
                                                     state: { editItem: deck }
                                                 })
                                             }
-                                            className="px-3.5 py-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-300 text-xs font-black flex items-center gap-1.5"
+                                            className={`px-3.5 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+                                                isLight
+                                                    ? 'bg-purple-50 hover:bg-purple-100 border-purple-200 text-purple-800'
+                                                    : 'bg-purple-500/15 border-purple-500/30 text-purple-300'
+                                            }`}
                                         >
                                             <Edit3 className="w-3.5 h-3.5" />
                                             <span>تعديل</span>
@@ -680,7 +913,11 @@ export default function AdminDashboard() {
                                             type="button"
                                             disabled={busyId === deck._id}
                                             onClick={() => handleEnrichDeck(deck._id)}
-                                            className="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold flex items-center gap-1"
+                                            className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                                                isLight
+                                                    ? 'bg-cyan-50 hover:bg-cyan-100 border-cyan-200 text-cyan-800'
+                                                    : 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
+                                            }`}
                                         >
                                             <RefreshCw
                                                 className={`w-3.5 h-3.5 ${
@@ -698,7 +935,11 @@ export default function AdminDashboard() {
                                                     deck.articleTitle || deck.title
                                                 )
                                             }
-                                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400"
+                                            className={`p-2 rounded-xl border cursor-pointer ${
+                                                isLight
+                                                    ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600'
+                                                    : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                                            }`}
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -713,8 +954,18 @@ export default function AdminDashboard() {
                 {activeTab === 'articles' && (
                     <section className="space-y-4">
                         {myPulseArticles.length === 0 ? (
-                            <div className="p-10 rounded-3xl bg-[#0B1120] border border-slate-800 text-center">
-                                <p className="text-slate-400 text-sm font-bold">
+                            <div
+                                className={`p-10 rounded-3xl border text-center ${
+                                    isLight
+                                        ? 'bg-white border-slate-200/90 shadow-xs'
+                                        : 'bg-[#0B1120] border-slate-800'
+                                }`}
+                            >
+                                <p
+                                    className={`text-sm font-bold ${
+                                        isLight ? 'text-slate-600' : 'text-slate-400'
+                                    }`}
+                                >
                                     لا توجد مقالات منشورة في حسابك بعد.
                                 </p>
                             </div>
@@ -722,23 +973,44 @@ export default function AdminDashboard() {
                             myPulseArticles.map((art) => (
                                 <div
                                     key={art._id}
-                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                                    className={`p-5 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                                        isLight
+                                            ? 'bg-white border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                                            : 'bg-[#0B1120] border-slate-800'
+                                    }`}
                                 >
                                     <div className="flex items-start gap-4 flex-1 min-w-0">
                                         <CoverThumbnail
                                             src={art.coverImage}
                                             alt={art.articleTitle}
                                             fallbackIcon={BookOpen}
-                                            accentClass="text-cyan-400 border-cyan-500/20"
+                                            isLight={isLight}
+                                            accentClass={
+                                                isLight
+                                                    ? 'text-cyan-700 border-cyan-200'
+                                                    : 'text-cyan-400 border-cyan-500/20'
+                                            }
                                         />
                                         <div className="space-y-1.5 min-w-0 flex-1">
-                                            <span className="text-xs font-bold text-cyan-400">
+                                            <span
+                                                className={`text-xs font-bold ${
+                                                    isLight ? 'text-cyan-700' : 'text-cyan-400'
+                                                }`}
+                                            >
                                                 {art.category}
                                             </span>
-                                            <h3 className="text-lg font-black text-white">
+                                            <h3
+                                                className={`heading-xeriv font-['Alexandria',sans-serif] text-lg font-black ${
+                                                    isLight ? 'text-slate-900' : 'text-white'
+                                                }`}
+                                            >
                                                 {art.articleTitle}
                                             </h3>
-                                            <p className="text-xs text-slate-400 line-clamp-2">
+                                            <p
+                                                className={`text-xs line-clamp-2 ${
+                                                    isLight ? 'text-slate-600' : 'text-slate-400'
+                                                }`}
+                                            >
                                                 {art.articleExcerpt}
                                             </p>
                                         </div>
@@ -746,7 +1018,11 @@ export default function AdminDashboard() {
                                     <div className="flex items-center gap-2 shrink-0">
                                         <Link
                                             to={`/article/${art._id}`}
-                                            className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1"
+                                            className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1 transition-colors ${
+                                                isLight
+                                                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                                                    : 'bg-slate-900 border-slate-700 text-slate-200'
+                                            }`}
                                         >
                                             <ExternalLink className="w-3.5 h-3.5" />
                                             <span>معاينة</span>
@@ -759,7 +1035,11 @@ export default function AdminDashboard() {
                                                     { state: { editItem: art } }
                                                 )
                                             }
-                                            className="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-black flex items-center gap-1.5"
+                                            className={`px-3.5 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+                                                isLight
+                                                    ? 'bg-cyan-50 hover:bg-cyan-100 border-cyan-200 text-cyan-800'
+                                                    : 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300'
+                                            }`}
                                         >
                                             <Edit3 className="w-3.5 h-3.5" />
                                             <span>تعديل</span>
@@ -770,7 +1050,11 @@ export default function AdminDashboard() {
                                             onClick={() =>
                                                 handleDeleteArticle(art._id, art.articleTitle)
                                             }
-                                            className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400"
+                                            className={`p-2 rounded-xl border cursor-pointer ${
+                                                isLight
+                                                    ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-600'
+                                                    : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                                            }`}
                                         >
                                             <Trash2 className="w-4 h-4" />
                                         </button>
@@ -799,7 +1083,7 @@ export default function AdminDashboard() {
                                     });
                                     setShowSystemModal(true);
                                 }}
-                                className="px-4 py-2 rounded-xl bg-blue-500 text-slate-950 font-black text-xs flex items-center gap-1.5"
+                                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-['Alexandria',sans-serif] font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
                             >
                                 <Plus className="w-4 h-4" />
                                 <span>+ إضافة نظام برمجي</span>
@@ -810,10 +1094,18 @@ export default function AdminDashboard() {
                             {mySystems.map((sys) => (
                                 <div
                                     key={sys._id}
-                                    className="p-5 rounded-2xl bg-[#0B1120] border border-slate-800 space-y-2"
+                                    className={`p-5 rounded-2xl border space-y-2 transition-colors ${
+                                        isLight
+                                            ? 'bg-white border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                                            : 'bg-[#0B1120] border-slate-800'
+                                    }`}
                                 >
                                     <div className="flex items-start justify-between">
-                                        <h3 className="font-black text-white text-base">
+                                        <h3
+                                            className={`font-['Alexandria',sans-serif] font-black text-base ${
+                                                isLight ? 'text-slate-900' : 'text-white'
+                                            }`}
+                                        >
                                             {sys.title}
                                         </h3>
                                         <div className="flex gap-1.5">
@@ -833,7 +1125,11 @@ export default function AdminDashboard() {
                                                     });
                                                     setShowSystemModal(true);
                                                 }}
-                                                className="p-1.5 rounded-lg bg-slate-800 text-cyan-300"
+                                                className={`p-1.5 rounded-lg cursor-pointer ${
+                                                    isLight
+                                                        ? 'bg-slate-100 hover:bg-slate-200 text-cyan-700'
+                                                        : 'bg-slate-800 text-cyan-300'
+                                                }`}
                                             >
                                                 <Edit3 className="w-4 h-4" />
                                             </button>
@@ -842,14 +1138,28 @@ export default function AdminDashboard() {
                                                 onClick={() =>
                                                     handleDeleteSystem(sys._id, sys.title)
                                                 }
-                                                className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400"
+                                                className={`p-1.5 rounded-lg cursor-pointer ${
+                                                    isLight
+                                                        ? 'bg-rose-50 hover:bg-rose-100 text-rose-600'
+                                                        : 'bg-rose-500/10 text-rose-400'
+                                                }`}
                                             >
                                                 <Trash2 className="w-4 h-4" />
                                             </button>
                                         </div>
                                     </div>
-                                    <p className="text-xs text-slate-400">{sys.desc}</p>
-                                    <p className="text-xs text-emerald-400 font-bold">
+                                    <p
+                                        className={`text-xs ${
+                                            isLight ? 'text-slate-600' : 'text-slate-400'
+                                        }`}
+                                    >
+                                        {sys.desc}
+                                    </p>
+                                    <p
+                                        className={`text-xs font-bold ${
+                                            isLight ? 'text-emerald-700' : 'text-emerald-400'
+                                        }`}
+                                    >
                                         {sys.results}
                                     </p>
                                 </div>
@@ -864,11 +1174,25 @@ export default function AdminDashboard() {
                         {users.map((u) => (
                             <div
                                 key={u._id}
-                                className="p-4 rounded-2xl bg-[#0B1120] border border-slate-800 flex flex-wrap items-center justify-between gap-4"
+                                className={`p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-4 transition-colors ${
+                                    isLight
+                                        ? 'bg-white border-slate-200/90 shadow-[0_6px_20px_rgba(15,23,42,0.03)]'
+                                        : 'bg-[#0B1120] border-slate-800'
+                                }`}
                             >
                                 <div>
-                                    <h4 className="font-black text-white text-sm">{u.fullName}</h4>
-                                    <p className="text-xs text-slate-400">
+                                    <h4
+                                        className={`font-['Alexandria',sans-serif] font-black text-sm ${
+                                            isLight ? 'text-slate-900' : 'text-white'
+                                        }`}
+                                    >
+                                        {u.fullName}
+                                    </h4>
+                                    <p
+                                        className={`text-xs ${
+                                            isLight ? 'text-slate-600' : 'text-slate-400'
+                                        }`}
+                                    >
                                         {u.email} • التراخيص: {u.licenses?.length || 0}
                                     </p>
                                 </div>
@@ -878,7 +1202,11 @@ export default function AdminDashboard() {
                                         setLicenseTargetUser(u);
                                         setLicenseSystemName('');
                                     }}
-                                    className="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-black flex items-center gap-1.5"
+                                    className={`px-3.5 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+                                        isLight
+                                            ? 'bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-800'
+                                            : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                    }`}
                                 >
                                     <Key className="w-3.5 h-3.5" />
                                     <span>إصدار ترخيص B2B</span>
@@ -891,12 +1219,20 @@ export default function AdminDashboard() {
 
             {/* نافذة النظام البرمجي */}
             {showSystemModal && (
-                <div className="fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[110] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
                     <form
                         onSubmit={handleSaveSystem}
-                        className="bg-[#0B1120] border border-slate-700 rounded-3xl max-w-lg w-full p-6 space-y-4"
+                        className={`border rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl ${
+                            isLight
+                                ? 'bg-white border-slate-200'
+                                : 'bg-[#0B1120] border-slate-700'
+                        }`}
                     >
-                        <h3 className="font-black text-white text-base">
+                        <h3
+                            className={`font-['Alexandria',sans-serif] font-black text-base ${
+                                isLight ? 'text-slate-900' : 'text-white'
+                            }`}
+                        >
                             {editingSystemId ? 'تعديل النظام البرمجي' : 'إطلاق نظام برمجي'}
                         </h3>
                         <input
@@ -907,7 +1243,11 @@ export default function AdminDashboard() {
                                 setSystemForm({ ...systemForm, title: e.target.value })
                             }
                             placeholder="اسم النظام"
-                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                            className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none ${
+                                isLight
+                                    ? 'bg-slate-50 border-slate-300 text-slate-900 focus:border-blue-600'
+                                    : 'bg-[#060913] border-slate-800 text-white'
+                            }`}
                         />
                         <input
                             type="text"
@@ -917,7 +1257,11 @@ export default function AdminDashboard() {
                                 setSystemForm({ ...systemForm, category: e.target.value })
                             }
                             placeholder="التصنيف"
-                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                            className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none ${
+                                isLight
+                                    ? 'bg-slate-50 border-slate-300 text-slate-900 focus:border-blue-600'
+                                    : 'bg-[#060913] border-slate-800 text-white'
+                            }`}
                         />
                         <textarea
                             rows={3}
@@ -927,7 +1271,11 @@ export default function AdminDashboard() {
                                 setSystemForm({ ...systemForm, desc: e.target.value })
                             }
                             placeholder="الوصف"
-                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                            className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none ${
+                                isLight
+                                    ? 'bg-slate-50 border-slate-300 text-slate-900 focus:border-blue-600'
+                                    : 'bg-[#060913] border-slate-800 text-white'
+                            }`}
                         />
                         <input
                             type="text"
@@ -937,7 +1285,11 @@ export default function AdminDashboard() {
                                 setSystemForm({ ...systemForm, results: e.target.value })
                             }
                             placeholder="النتائج المحققة"
-                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-emerald-300"
+                            className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none ${
+                                isLight
+                                    ? 'bg-emerald-50/70 border-emerald-300 text-emerald-800'
+                                    : 'bg-[#060913] border-slate-800 text-emerald-300'
+                            }`}
                         />
                         <input
                             type="text"
@@ -946,19 +1298,27 @@ export default function AdminDashboard() {
                                 setSystemForm({ ...systemForm, tech: e.target.value })
                             }
                             placeholder="التقنيات"
-                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-slate-300"
+                            className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none ${
+                                isLight
+                                    ? 'bg-slate-50 border-slate-300 text-slate-700'
+                                    : 'bg-[#060913] border-slate-800 text-slate-300'
+                            }`}
                         />
                         <div className="flex justify-end gap-2">
                             <button
                                 type="button"
                                 onClick={() => setShowSystemModal(false)}
-                                className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300"
+                                className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                                    isLight
+                                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                        : 'bg-slate-800 text-slate-300'
+                                }`}
                             >
                                 إلغاء
                             </button>
                             <button
                                 type="submit"
-                                className="px-5 py-2 rounded-xl bg-blue-500 text-slate-950 text-xs font-black"
+                                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-['Alexandria',sans-serif] font-black cursor-pointer"
                             >
                                 حفظ
                             </button>
@@ -969,12 +1329,20 @@ export default function AdminDashboard() {
 
             {/* نافذة إصدار ترخيص */}
             {licenseTargetUser && (
-                <div className="fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[110] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
                     <form
                         onSubmit={handleIssueClientLicense}
-                        className="bg-[#0B1120] border border-slate-700 rounded-3xl max-w-md w-full p-6 space-y-4"
+                        className={`border rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl ${
+                            isLight
+                                ? 'bg-white border-slate-200'
+                                : 'bg-[#0B1120] border-slate-700'
+                        }`}
                     >
-                        <h3 className="font-black text-white text-base">
+                        <h3
+                            className={`font-['Alexandria',sans-serif] font-black text-base ${
+                                isLight ? 'text-slate-900' : 'text-white'
+                            }`}
+                        >
                             إصدار ترخيص لـ {licenseTargetUser.fullName}
                         </h3>
                         <input
@@ -983,19 +1351,27 @@ export default function AdminDashboard() {
                             value={licenseSystemName}
                             onChange={(e) => setLicenseSystemName(e.target.value)}
                             placeholder="اسم النظام البرمجي المرخص..."
-                            className="w-full px-4 py-2.5 rounded-xl bg-[#060913] border border-slate-800 text-sm text-white"
+                            className={`w-full px-4 py-2.5 rounded-xl border text-sm focus:outline-none ${
+                                isLight
+                                    ? 'bg-slate-50 border-slate-300 text-slate-900 focus:border-emerald-600'
+                                    : 'bg-[#060913] border-slate-800 text-white'
+                            }`}
                         />
                         <div className="flex justify-end gap-2">
                             <button
                                 type="button"
                                 onClick={() => setLicenseTargetUser(null)}
-                                className="px-4 py-2 rounded-xl bg-slate-800 text-xs text-slate-300"
+                                className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                                    isLight
+                                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                        : 'bg-slate-800 text-slate-300'
+                                }`}
                             >
                                 إلغاء
                             </button>
                             <button
                                 type="submit"
-                                className="px-5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black"
+                                className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-['Alexandria',sans-serif] font-black cursor-pointer"
                             >
                                 توليد المفتاح
                             </button>

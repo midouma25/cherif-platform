@@ -6,7 +6,8 @@ const FONT_SCALES = [90, 100, 110, 120, 125];
 
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('xeriv_theme') || 'dark';
+    const saved = localStorage.getItem('xeriv_theme');
+    return saved === 'light' || saved === 'dark' ? saved : 'dark';
   });
 
   const [fontScale, setFontScale] = useState(() => {
@@ -16,14 +17,17 @@ export const ThemeProvider = ({ children }) => {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'light') {
-      root.classList.add('light-theme');
-      root.classList.remove('dark');
-    } else {
-      root.classList.remove('light-theme');
-      root.classList.add('dark');
-    }
+    const isLight = theme === 'light';
+
+    root.classList.toggle('light-theme', isLight);
+    root.classList.toggle('dark', !isLight);
+    root.setAttribute('data-theme', theme);
     localStorage.setItem('xeriv_theme', theme);
+
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', isLight ? '#f8fafc' : '#030712');
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -63,7 +67,7 @@ export const ThemeProvider = ({ children }) => {
         decreaseFontScale,
         resetFontScale,
         canIncrease: fontScale < FONT_SCALES[FONT_SCALES.length - 1],
-        canDecrease: fontScale > FONT_SCALES[0],
+        canDecrease: fontScale > FONT_SCALES[0]
       }}
     >
       {children}

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Alexandria:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,12 +6,17 @@
 
 @layer base {
   body {
-    @apply bg-[#030712] text-slate-300 font-sans antialiased overflow-x-hidden;
-    font-family: 'Readex Pro', sans-serif;
+    @apply bg-[#030712] text-slate-300 font-sans antialiased overflow-x-hidden transition-colors duration-300;
+    font-family: 'IBM Plex Sans Arabic', sans-serif;
   }
-  
+
   h1, h2, h3, h4, h5, h6, .heading-xeriv {
-    font-family: 'Alexandria', sans-serif;
+    font-family: 'IBM Plex Sans Arabic', sans-serif;
+    letter-spacing: 0;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 
   ::selection {
@@ -21,308 +26,258 @@
 
 @layer utilities {
   .animate-fade-in-up {
-    animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: fadeInUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
-  
+
   .glass-panel {
     @apply bg-[#0b1120]/80 backdrop-blur-xl border border-slate-800 shadow-2xl;
+  }
+
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #1e293b transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 9999px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #06b6d4;
   }
 }
 
 @keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: #030712; }
-::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; }
-::-webkit-scrollbar-thumb:hover { background: #06b6d4; }
-
-/* ========================================= */
-/* XERIV Light Theme Overrides               */
-/* ========================================= */
-html.light-theme body,
-html.light-theme .bg-\[\#030712\],
-html.light-theme .bg-\[\#030712\]\/50,
-html.light-theme .bg-\[\#030712\]\/90 {
-  background-color: #f8fafc !important;
-  color: #0f172a !important;
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-html.light-theme .bg-\[\#0b1120\],
-html.light-theme .bg-\[\#0b1120\]\/80,
-html.light-theme .bg-\[\#0b1120\]\/90,
-html.light-theme .bg-\[\#0b1120\]\/50,
-html.light-theme .bg-\[\#0B1120\] {
-  background-color: #ffffff !important;
+::-webkit-scrollbar-track {
+  background: #030712;
 }
 
-html.light-theme .bg-\[\#080d1a\],
-html.light-theme .bg-\[\#080D1B\],
-html.light-theme .bg-\[\#060913\],
-html.light-theme .bg-\[\#050a16\],
-html.light-theme .bg-\[\#050914\],
-html.light-theme .bg-slate-900,
-html.light-theme .bg-slate-900\/80,
-html.light-theme .bg-slate-900\/50,
-html.light-theme .bg-slate-900\/40,
-html.light-theme .bg-slate-950\/60 {
-  background-color: #f1f5f9 !important;
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 10px;
 }
 
-/* تحويل النصوص البيضاء والرمادية الفاتحة مع الحفاظ على نص الأزرار الملونة */
-html.light-theme .text-white:not(.bg-cyan-600):not(.bg-indigo-600):not(.bg-emerald-600):not(.bg-rose-600):not(.bg-blue-600) {
-  color: #0f172a !important;
+::-webkit-scrollbar-thumb:hover {
+  background: #06b6d4;
 }
 
-html.light-theme .bg-cyan-600,
-html.light-theme .bg-cyan-600 *,
-html.light-theme .bg-indigo-600,
-html.light-theme .bg-indigo-600 * {
-  color: #ffffff !important;
-}
-
-html.light-theme .text-slate-200,
-html.light-theme .text-slate-300 {
-  color: #334155 !important;
-}
-
-html.light-theme .text-slate-400,
-html.light-theme .text-slate-500 {
-  color: #475569 !important;
-}
-
-/* ضبط الحدود والتباين اللوني للعناوين والشارات */
-html.light-theme .border-slate-800,
-html.light-theme .border-slate-800\/90,
-html.light-theme .border-slate-800\/80,
-html.light-theme .border-slate-800\/70,
-html.light-theme .border-slate-800\/60,
-html.light-theme .border-slate-800\/50,
-html.light-theme .border-slate-700,
-html.light-theme .border-slate-700\/80 {
-  border-color: #e2e8f0 !important;
-}
-
-html.light-theme .text-cyan-400 {
-  color: #0891b2 !important;
-}
-html.light-theme .text-indigo-400 {
-  color: #4f46e5 !important;
-}
-html.light-theme .text-emerald-400 {
-  color: #059669 !important;
-}
-html.light-theme .text-amber-400 {
-  color: #d97706 !important;
-}
-html.light-theme .text-purple-400 {
-  color: #9333ea !important;
-}
-
-/* تكييف تدرج وفيديو الهيرو في الوضع المضيء */
-html.light-theme video {
-  opacity: 0.12 !important;
-  mix-blend-mode: multiply !important;
-}
-html.light-theme .from-\[\#030712\]\/90 {
-  --tw-gradient-from: rgba(248, 250, 252, 0.92) !important;
-}
-html.light-theme .via-\[\#030712\]\/55 {
-  --tw-gradient-via: rgba(248, 250, 252, 0.75) !important;
-}
-html.light-theme .to-\[\#030712\] {
-  --tw-gradient-to: #f8fafc !important;
-}
-
-/* ========================================================= */
-/* XERIV Sovereign Light Theme (Architectural Slate Palette) */
-/* ========================================================= */
+/* ===================================================================== */
+/* XERIV Architectural Daylight Base & Non-Destructive Legacy Fallback   */
+/* ===================================================================== */
 html.light-theme {
   color-scheme: light;
 }
 
-/* 1. الخلفية الأساسية للصفحة (رمادي لؤلؤي مريح للعين بدل الأبيض الصارخ) */
-html.light-theme body,
-html.light-theme .bg-\[\#030712\] {
-  background-color: #f4f6fa !important;
-  color: #1e293b !important;
+html.light-theme body {
+  background-color: #f8fafc;
+  color: #1e293b;
 }
 
-/* 2. خلفيات الأقسام الثانوية والبطاقات البارزة */
-html.light-theme .bg-\[\#050a16\],
-html.light-theme .bg-\[\#050914\],
-html.light-theme .bg-\[\#060913\] {
-  background-color: #edf1f7 !important;
+html.light-theme ::selection {
+  background-color: rgba(8, 145, 178, 0.2);
+  color: #083344;
 }
 
-html.light-theme .bg-\[\#0b1120\],
-html.light-theme .bg-\[\#0B1120\],
-html.light-theme .bg-\[\#0b1120\]\/80,
-html.light-theme .bg-\[\#0b1120\]\/90,
-html.light-theme .bg-\[\#0b1120\]\/50 {
-  background-color: #ffffff !important;
-  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.04) !important;
+html.light-theme::-webkit-scrollbar-track {
+  background: #f1f5f9;
 }
 
-/* الإبقاء على بطاقة الكود xeriv-core بلون داكن أنيق لوضوح الأكواد */
-html.light-theme .bg-\[\#080d1a\],
-html.light-theme .bg-\[\#080D1B\] {
-  background-color: #0f172a !important;
-  color: #e2e8f0 !important;
-}
-html.light-theme .bg-\[\#080d1a\] .bg-\[\#0b1120\] {
-  background-color: #1e293b !important;
-}
-html.light-theme .bg-\[\#080d1a\] .text-white {
-  color: #f8fafc !important;
-}
-html.light-theme .bg-\[\#080d1a\] .text-slate-400 {
-  color: #94a3b8 !important;
+html.light-theme::-webkit-scrollbar-thumb,
+html.light-theme .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
 }
 
-/* 3. الأسطح الداخلية وحقول الإدخال */
-html.light-theme .bg-slate-900,
-html.light-theme .bg-slate-900\/80,
-html.light-theme .bg-slate-900\/50,
-html.light-theme .bg-slate-900\/40,
-html.light-theme .bg-\[\#030712\]\/50 {
-  background-color: #f1f5f9 !important;
+html.light-theme::-webkit-scrollbar-thumb:hover,
+html.light-theme .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #0891b2;
 }
 
-/* 4. تدرج العناوين والنصوص (تباين حاد وواضح) */
-html.light-theme .text-white:not(.bg-cyan-600):not(.bg-indigo-600):not(.bg-emerald-600):not(.bg-rose-600):not(.bg-blue-600):not(.bg-slate-900) {
-  color: #0b1120 !important;
+html.light-theme .custom-scrollbar {
+  scrollbar-color: #cbd5e1 transparent;
 }
 
-html.light-theme .bg-cyan-600,
-html.light-theme .bg-cyan-600 *,
-html.light-theme .bg-indigo-600,
-html.light-theme .bg-indigo-600 *,
-html.light-theme .bg-emerald-600,
-html.light-theme .bg-emerald-600 * {
-  color: #ffffff !important;
-}
-
-html.light-theme .text-slate-200 {
-  color: #1e293b !important;
-}
-html.light-theme .text-slate-300 {
-  color: #334155 !important;
-}
-html.light-theme .text-slate-400 {
-  color: #475569 !important;
-}
-html.light-theme .text-slate-500 {
-  color: #64748b !important;
-}
-
-/* 5. الحدود الفاصلة الدقيقة */
-html.light-theme .border-slate-800,
-html.light-theme .border-slate-800\/90,
-html.light-theme .border-slate-800\/80,
-html.light-theme .border-slate-800\/70,
-html.light-theme .border-slate-800\/60,
-html.light-theme .border-slate-800\/50,
-html.light-theme .border-slate-700,
-html.light-theme .border-slate-700\/80 {
-  border-color: #dde4ee !important;
-}
-
-/* 6. ألوان الأجنحة والشارات (درجات غنية ومقروءة على الخلفية الفاتحة) */
-html.light-theme .text-cyan-400,
-html.light-theme .text-cyan-500 {
-  color: #0e7490 !important;
-}
-html.light-theme .text-cyan-300\/80,
-html.light-theme .text-cyan-200\/70 {
-  color: #0e7490 !important;
-}
-html.light-theme .bg-cyan-950\/40,
-html.light-theme .bg-cyan-950\/30 {
-  background-color: #ecfeff !important;
-}
-html.light-theme .border-cyan-900\/50 {
-  border-color: #a5f3fc !important;
-}
-
-html.light-theme .text-indigo-400 {
-  color: #4338ca !important;
-}
-html.light-theme .text-indigo-300,
-html.light-theme .text-indigo-300\/80 {
-  color: #4338ca !important;
-}
-html.light-theme .bg-indigo-950\/40 {
-  background-color: #eef2ff !important;
-}
-html.light-theme .border-indigo-900\/50 {
-  border-color: #c7d2fe !important;
-}
-
-html.light-theme .text-amber-400 {
-  color: #b45309 !important;
-}
-html.light-theme .text-amber-300\/80 {
-  color: #b45309 !important;
-}
-html.light-theme .bg-amber-950\/40 {
-  background-color: #fffbeb !important;
-}
-html.light-theme .border-amber-900\/50 {
-  border-color: #fde68a !important;
-}
-
-html.light-theme .text-purple-400 {
-  color: #7e22ce !important;
-}
-html.light-theme .text-purple-300\/80 {
-  color: #7e22ce !important;
-}
-html.light-theme .bg-purple-950\/40 {
-  background-color: #faf5ff !important;
-}
-html.light-theme .border-purple-900\/50 {
-  border-color: #e9d5ff !important;
-}
-
-html.light-theme .text-emerald-400 {
-  color: #047857 !important;
-}
-html.light-theme .text-emerald-300\/80 {
-  color: #047857 !important;
-}
-html.light-theme .bg-emerald-950\/40 {
-  background-color: #ecfdf5 !important;
-}
-html.light-theme .border-emerald-900\/50 {
-  border-color: #a7f3d0 !important;
-}
-
-/* 7. تكييف قسم الهيرو وشريط التنقل العلوي في الوضع المضيء */
-html.light-theme nav {
-  background-color: rgba(255, 255, 255, 0.85) !important;
-  border-bottom-color: #e2e8f0 !important;
-}
-
+/* حماية الفيديو والمشغلات من أي تشويه لوني في الوضع المضيء */
 html.light-theme video {
-  opacity: 0.08 !important;
-  filter: invert(1) contrast(1.1);
-  mix-blend-mode: multiply !important;
+  filter: none;
+  mix-blend-mode: normal;
 }
 
-html.light-theme .from-\[\#030712\]\/90 {
-  --tw-gradient-from: rgba(244, 246, 250, 0.94) !important;
-}
-html.light-theme .via-\[\#030712\]\/55 {
-  --tw-gradient-via: rgba(244, 246, 250, 0.78) !important;
-}
-html.light-theme .to-\[\#030712\] {
-  --tw-gradient-to: #f4f6fa !important;
+html.light-theme .glass-panel {
+  background-color: rgba(255, 255, 255, 0.88);
+  border-color: #e2e8f0;
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
 }
 
-/* 8. تكييف بطاقة الدعوة النهائية في LandingPage */
-html.light-theme .from-\[\#0b1120\].via-\[\#0d172a\].to-\[\#081224\] {
-  background-image: linear-gradient(to bottom right, #ffffff, #f0f9ff, #eef2ff) !important;
+/* تحويل الخلفيات الداكنة في الصفحات الداخلية مع استثناء المحررات والعناصر المحمية */
+:where(html.light-theme) .bg-\[\#030712\]:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#04070F\]:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#050810\]:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#050914\]:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#060913\]:not(.xeriv-terminal):not(.xeriv-preserve-dark) {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+:where(html.light-theme) .bg-\[\#030712\]\/90:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#030712\]\/85:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#030712\]\/80:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#050810\]\/80:not(.xeriv-preserve-dark) {
+  background-color: rgba(248, 250, 252, 0.92);
+}
+
+:where(html.light-theme) .bg-\[\#030712\]\/50:not(.xeriv-preserve-dark) {
+  background-color: rgba(241, 245, 249, 0.85);
+}
+
+:where(html.light-theme) .bg-\[\#0b1120\]:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#0B1120\]:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#070d19\]:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#080D1B\]:not(.xeriv-terminal):not(.xeriv-preserve-dark) {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+:where(html.light-theme) .bg-\[\#0b1120\]\/90:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#0b1120\]\/85:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#0b1120\]\/80:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#0b1120\]\/60:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#0b1120\]\/50:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-\[\#070D19\]\/85:not(.xeriv-preserve-dark) {
+  background-color: rgba(255, 255, 255, 0.92);
+}
+
+:where(html.light-theme) .bg-slate-950:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-950\/85:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-950\/80:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-950\/75:not(.xeriv-preserve-dark) {
+  background-color: #f1f5f9;
+}
+
+:where(html.light-theme) .bg-slate-900:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/95:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/90:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/80:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/70:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/60:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/50:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/40:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-900\/20:not(.xeriv-preserve-dark) {
+  background-color: #f1f5f9;
+}
+
+:where(html.light-theme) .bg-slate-800:not(.xeriv-terminal):not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-800\/80:not(.xeriv-preserve-dark),
+:where(html.light-theme) .bg-slate-800\/50:not(.xeriv-preserve-dark) {
+  background-color: #e2e8f0;
+}
+
+/* تحويل التدرجات الداكنة للبطاقات والصفحات */
+:where(html.light-theme) .from-\[\#0b1120\] {
+  --tw-gradient-from: #ffffff var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(255 255 255 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+:where(html.light-theme) .to-\[\#071324\],
+:where(html.light-theme) .to-\[\#0a192f\] {
+  --tw-gradient-to: #f0f9ff var(--tw-gradient-to-position);
+}
+
+/* ضبط تباين النصوص في الوضع المضيء مع حماية الأزرار الملونة ومحررات الكود */
+:where(html.light-theme) .text-white:not(.xeriv-terminal *):not(.xeriv-preserve-dark):not(.xeriv-preserve-dark *):not(.bg-cyan-600):not(.bg-cyan-500):not(.bg-indigo-600):not(.bg-indigo-500):not(.bg-blue-600):not(.bg-emerald-600):not(.bg-rose-600) {
+  color: #0f172a;
+}
+
+:where(html.light-theme) .text-slate-100:not(.xeriv-terminal *):not(.xeriv-preserve-dark):not(.xeriv-preserve-dark *) {
+  color: #0f172a;
+}
+
+:where(html.light-theme) .text-slate-200:not(.xeriv-terminal *):not(.xeriv-preserve-dark):not(.xeriv-preserve-dark *) {
+  color: #1e293b;
+}
+
+:where(html.light-theme) .text-slate-300:not(.xeriv-terminal *):not(.xeriv-preserve-dark):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-slate-300\/90:not(.xeriv-terminal *):not(.xeriv-preserve-dark):not(.xeriv-preserve-dark *) {
+  color: #334155;
+}
+
+:where(html.light-theme) .text-slate-400:not(.xeriv-terminal *):not(.xeriv-preserve-dark):not(.xeriv-preserve-dark *) {
+  color: #475569;
+}
+
+:where(html.light-theme) .text-slate-500:not(.xeriv-terminal *):not(.xeriv-preserve-dark):not(.xeriv-preserve-dark *) {
+  color: #64748b;
+}
+
+:where(html.light-theme) .text-cyan-300:not(.xeriv-terminal *):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-cyan-400:not(.xeriv-terminal *):not(.xeriv-preserve-dark *) {
+  color: #0e7490;
+}
+
+:where(html.light-theme) .text-indigo-300:not(.xeriv-terminal *):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-indigo-400:not(.xeriv-terminal *):not(.xeriv-preserve-dark *) {
+  color: #4338ca;
+}
+
+:where(html.light-theme) .text-emerald-300:not(.xeriv-terminal *):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-emerald-400:not(.xeriv-terminal *):not(.xeriv-preserve-dark *) {
+  color: #047857;
+}
+
+:where(html.light-theme) .text-amber-100:not(.xeriv-terminal *):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-amber-200:not(.xeriv-terminal *):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-amber-300:not(.xeriv-terminal *):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-amber-400:not(.xeriv-terminal *):not(.xeriv-preserve-dark *) {
+  color: #b45309;
+}
+
+:where(html.light-theme) .text-rose-300:not(.xeriv-terminal *):not(.xeriv-preserve-dark *),
+:where(html.light-theme) .text-rose-400:not(.xeriv-terminal *):not(.xeriv-preserve-dark *) {
+  color: #be123c;
+}
+
+/* ضبط الحدود والفواصل في الوضع المضيء */
+:where(html.light-theme) .border-slate-800:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-800\/90:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-800\/80:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-800\/70:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-800\/60:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-800\/50:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-700:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-700\/90:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-700\/80:not(.xeriv-terminal),
+:where(html.light-theme) .border-slate-700\/50:not(.xeriv-terminal),
+:where(html.light-theme) .border-white\/\[0\.08\]:not(.xeriv-preserve-dark),
+:where(html.light-theme) .border-white\/10:not(.xeriv-preserve-dark),
+:where(html.light-theme) .border-white\/15:not(.xeriv-preserve-dark) {
+  border-color: #e2e8f0;
+}
+
+:where(html.light-theme) .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0;
 }
