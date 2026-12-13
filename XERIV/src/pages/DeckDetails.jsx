@@ -34,6 +34,7 @@ import {
   Compass,
   Image as ImageIcon
 } from 'lucide-react';
+import { useTheme } from '../contexts/ThemeContext';
 
 const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5001').replace(/\/api\/?$/, '');
 
@@ -77,13 +78,13 @@ const normalizeInternalRoute = (url, prefix, fallback) => {
   return `${prefix}/${trimmed}`;
 };
 
-const renderHighlightedText = (text) => {
+const renderHighlightedText = (text, isLight = false) => {
   if (!text || typeof text !== 'string') return null;
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="text-white font-black">
+        <strong key={idx} className={isLight ? 'text-slate-900 font-black' : 'text-white font-black'}>
           {part.slice(2, -2)}
         </strong>
       );
@@ -92,7 +93,11 @@ const renderHighlightedText = (text) => {
       return (
         <span
           key={idx}
-          className="inline-block text-cyan-300 font-black bg-cyan-500/10 border border-cyan-500/30 px-2 py-0.5 rounded-md mx-0.5"
+          className={`inline-block font-black border px-2 py-0.5 rounded-md mx-0.5 ${
+            isLight
+              ? 'text-cyan-800 bg-cyan-50 border-cyan-200'
+              : 'text-cyan-300 bg-cyan-500/10 border-cyan-500/30'
+          }`}
         >
           {part.slice(1, -1)}
         </span>
@@ -136,7 +141,7 @@ const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
   const totalNumber = String(total).padStart(2, '0');
 
   return (
-    <div className="relative w-full aspect-[4/5] bg-gradient-to-br from-[#070D19] via-[#050912] to-[#020408] p-7 flex flex-col justify-between overflow-hidden select-none">
+    <div className="relative w-full aspect-[4/5] bg-gradient-to-br from-[#070D19] via-[#050912] to-[#020408] p-7 flex flex-col justify-between overflow-hidden select-none font-['Readex_Pro',sans-serif]">
       <div
         className="absolute inset-0 opacity-20 pointer-events-none"
         style={{
@@ -184,7 +189,7 @@ const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
         <div className="w-14 h-1 bg-gradient-to-l from-cyan-400 to-emerald-400 rounded-full" />
 
         <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-medium">
-          {renderHighlightedText(slide?.text || '')}
+          {renderHighlightedText(slide?.text || '', false)}
         </p>
       </div>
 
@@ -201,6 +206,9 @@ const SynthesizedTacticalCard = ({ slide, index, total, title, category }) => {
 const DeckDetails = () => {
   const { slug, id } = useParams();
   const deckParam = id || slug;
+
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
 
   const [deck, setDeck] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -483,13 +491,30 @@ const DeckDetails = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#030712] pt-28 pb-20 px-4 sm:px-8" dir="rtl">
+      <div
+        className={`min-h-screen pt-28 pb-20 px-4 sm:px-8 font-['Readex_Pro',sans-serif] transition-colors duration-300 ${
+          isLight ? 'bg-[#F4F6FA]' : 'bg-[#030712]'
+        }`}
+        dir="rtl"
+      >
         <div className="max-w-7xl mx-auto space-y-6 animate-pulse">
-          <div className="h-10 w-64 bg-slate-900 rounded-xl" />
-          <div className="h-36 w-full bg-slate-900/80 rounded-3xl border border-slate-800" />
+          <div className={`h-10 w-64 rounded-xl ${isLight ? 'bg-slate-200' : 'bg-slate-900'}`} />
+          <div
+            className={`h-36 w-full rounded-3xl border ${
+              isLight ? 'bg-white border-slate-200' : 'bg-slate-900/80 border-slate-800'
+            }`}
+          />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-4 h-[520px] bg-slate-900/70 rounded-3xl border border-slate-800" />
-            <div className="lg:col-span-8 h-[520px] bg-slate-900/70 rounded-3xl border border-slate-800" />
+            <div
+              className={`lg:col-span-4 h-[520px] rounded-3xl border ${
+                isLight ? 'bg-white border-slate-200' : 'bg-slate-900/70 border-slate-800'
+              }`}
+            />
+            <div
+              className={`lg:col-span-8 h-[520px] rounded-3xl border ${
+                isLight ? 'bg-white border-slate-200' : 'bg-slate-900/70 border-slate-800'
+              }`}
+            />
           </div>
         </div>
       </div>
@@ -498,15 +523,22 @@ const DeckDetails = () => {
 
   if (notFound || !deck || totalItems === 0) {
     return (
-      <div className="min-h-screen bg-[#030712] pt-32 px-6 text-center space-y-5" dir="rtl">
-        <AlertCircle size={46} className="mx-auto text-rose-400" />
-        <h2 className="text-2xl font-black text-white">هذا الكورس أو الدليل غير موجود أو تم حذفه</h2>
-        <p className="text-slate-400 text-sm max-w-md mx-auto">
+      <div
+        className={`min-h-screen pt-32 px-6 text-center space-y-5 font-['Readex_Pro',sans-serif] transition-colors duration-300 ${
+          isLight ? 'bg-[#F4F6FA] text-slate-800' : 'bg-[#030712] text-slate-100'
+        }`}
+        dir="rtl"
+      >
+        <AlertCircle size={46} className="mx-auto text-rose-500" />
+        <h2 className={`text-2xl font-black ${isLight ? 'text-slate-900' : 'text-white'}`}>
+          هذا الكورس أو الدليل غير موجود أو تم حذفه
+        </h2>
+        <p className={`text-sm max-w-md mx-auto ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
           تأكد من صحة الرابط أو ارجع إلى مكتبة الكورسات والأدلة التطبيقية لتصفح أحدث المسارات المنشورة.
         </p>
         <Link
           to="/decks"
-          className="inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-6 py-3 rounded-xl text-sm transition-all"
+          className="inline-flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black px-6 py-3 rounded-xl text-sm transition-all shadow-md"
         >
           <ArrowRight size={16} /> العودة إلى المكتبة التطبيقية
         </Link>
@@ -647,28 +679,52 @@ const DeckDetails = () => {
 
     return (
       <div
-        className="min-h-screen bg-[#030712] text-slate-100 pt-24 pb-24 px-4 sm:px-8 relative overflow-hidden"
+        className={`min-h-screen pt-24 pb-24 px-4 sm:px-8 relative overflow-hidden font-['Readex_Pro',sans-serif] transition-colors duration-300 selection:bg-cyan-500/30 ${
+          isLight
+            ? 'bg-[#F4F6FA] text-slate-800 selection:text-cyan-900'
+            : 'bg-[#030712] text-slate-100 selection:text-cyan-200'
+        }`}
         dir="rtl"
       >
-        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[950px] h-[360px] bg-emerald-500/5 blur-[140px] rounded-full" />
+        <div
+          className={`pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[950px] h-[360px] blur-[140px] rounded-full ${
+            isLight ? 'bg-emerald-500/8' : 'bg-emerald-500/5'
+          }`}
+        />
 
         <div className="max-w-7xl mx-auto space-y-8 relative z-10">
           {/* 1. شريط التنقل العلوي */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-4 border-b pb-5 ${
+              isLight ? 'border-slate-200/90' : 'border-slate-800/80'
+            }`}
+          >
             <Link
               to="/decks"
-              className="text-xs font-bold text-slate-400 hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
+              className={`text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                isLight
+                  ? 'text-slate-600 hover:text-emerald-700'
+                  : 'text-slate-400 hover:text-emerald-400'
+              }`}
             >
               <ArrowRight size={15} /> العودة إلى مكتبة الكورسات والأدلة
             </Link>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="bg-slate-900/90 border border-slate-800 p-1 rounded-xl flex items-center gap-1">
+              <div
+                className={`border p-1 rounded-xl flex items-center gap-1 ${
+                  isLight
+                    ? 'bg-white border-slate-200 shadow-xs'
+                    : 'bg-slate-900/90 border-slate-800'
+                }`}
+              >
                 <button
                   onClick={() => setViewMode('focus')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                     viewMode === 'focus'
                       ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                      : isLight
+                      ? 'text-slate-600 hover:text-slate-900'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -676,9 +732,11 @@ const DeckDetails = () => {
                 </button>
                 <button
                   onClick={() => setViewMode('grid')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                     viewMode === 'grid'
                       ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                      : isLight
+                      ? 'text-slate-600 hover:text-slate-900'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -688,61 +746,131 @@ const DeckDetails = () => {
 
               <button
                 onClick={handleCopyFullBrief}
-                className="bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-xs font-bold text-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+                className={`border text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                  isLight
+                    ? 'bg-white border-slate-200 hover:border-emerald-400 text-slate-700 shadow-xs'
+                    : 'bg-slate-900/90 border-slate-800 hover:border-emerald-500/40 text-slate-200'
+                }`}
               >
-                {copiedBrief ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+                {copiedBrief ? (
+                  <Check size={14} className={isLight ? 'text-emerald-600' : 'text-emerald-400'} />
+                ) : (
+                  <Copy size={14} />
+                )}
                 {copiedBrief ? 'تم نسخ الكورس كاملاً' : 'نسخ المنهج والأكواد'}
               </button>
 
               <button
                 onClick={handleShareLink}
-                className="bg-slate-900/90 border border-slate-800 hover:border-cyan-500/40 text-xs font-bold text-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+                className={`border text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                  isLight
+                    ? 'bg-white border-slate-200 hover:border-cyan-400 text-slate-700 shadow-xs'
+                    : 'bg-slate-900/90 border-slate-800 hover:border-cyan-500/40 text-slate-200'
+                }`}
               >
-                {copiedLink ? <CheckCircle2 size={14} className="text-emerald-400" /> : <Share2 size={14} />}
+                {copiedLink ? (
+                  <CheckCircle2
+                    size={14}
+                    className={isLight ? 'text-emerald-600' : 'text-emerald-400'}
+                  />
+                ) : (
+                  <Share2 size={14} />
+                )}
                 {copiedLink ? 'تم النسخ' : 'مشاركة'}
               </button>
             </div>
           </div>
 
           {/* 2. بطاقة الترحيب وتحقيق الوعد (Hero & Promise Banner) */}
-          <div className="bg-gradient-to-l from-slate-900/95 via-slate-900/75 to-[#060D19] border border-slate-800/90 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
+          <div
+            className={`border rounded-3xl p-6 md:p-8 space-y-6 transition-colors ${
+              isLight
+                ? 'bg-white border-slate-200/90 shadow-[0_12px_32px_rgba(15,23,42,0.05)]'
+                : 'bg-gradient-to-l from-slate-900/95 via-slate-900/75 to-[#060D19] border-slate-800/90 shadow-2xl'
+            }`}
+          >
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
               <div className="space-y-3.5 max-w-3xl flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black border ${
+                      isLight
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                    }`}
+                  >
                     <Sparkles size={12} /> {course.courseModeLabel || 'مسار تطبيقي من الصفر'}
                   </span>
                   {triggerKeyword && (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-amber-500/15 border border-amber-500/35 text-amber-300">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black border ${
+                        isLight
+                          ? 'bg-amber-50 border-amber-200 text-amber-800'
+                          : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                      }`}
+                    >
                       💬 كلمة التفعيل: "{triggerKeyword}"
                     </span>
                   )}
-                  <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950 border border-slate-800 text-cyan-400">
+                  <span
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                      isLight
+                        ? 'bg-cyan-50 border-cyan-200 text-cyan-800'
+                        : 'bg-slate-950 border-slate-800 text-cyan-400'
+                    }`}
+                  >
                     {course.hero?.difficulty || 'من الصفر المطلق إلى الاحتراف'}
                   </span>
                 </div>
 
-                <h1 className="text-2xl sm:text-4xl font-black text-white leading-tight tracking-tight">
+                <h1
+                  className={`text-2xl sm:text-4xl font-black leading-tight tracking-tight ${
+                    isLight ? 'text-slate-900' : 'text-white'
+                  }`}
+                >
                   {deckTitle.replace(/\*/g, '')}
                 </h1>
 
                 {deckExcerpt && (
-                  <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+                  <p
+                    className={`text-sm sm:text-base leading-relaxed max-w-2xl ${
+                      isLight ? 'text-slate-600' : 'text-slate-300'
+                    }`}
+                  >
                     {deckExcerpt.replace(/\*/g, '')}
                   </p>
                 )}
 
                 {course.hero?.promiseBanner && (
-                  <div className="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 text-xs sm:text-sm text-cyan-200 leading-relaxed">
+                  <div
+                    className={`p-3.5 rounded-2xl border text-xs sm:text-sm leading-relaxed ${
+                      isLight
+                        ? 'bg-cyan-50/80 border-cyan-200 text-cyan-950'
+                        : 'bg-cyan-950/30 border-cyan-500/30 text-cyan-200'
+                    }`}
+                  >
                     🎯 {course.hero.promiseBanner}
                   </div>
                 )}
 
                 {course.hero?.targetOutcome && (
-                  <div className="p-3.5 rounded-2xl bg-emerald-950/30 border border-emerald-500/30 text-xs sm:text-sm text-emerald-200 flex items-start gap-2.5">
-                    <Target size={18} className="text-emerald-400 shrink-0 mt-0.5" />
+                  <div
+                    className={`p-3.5 rounded-2xl border text-xs sm:text-sm flex items-start gap-2.5 ${
+                      isLight
+                        ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+                        : 'bg-emerald-950/30 border-emerald-500/30 text-emerald-200'
+                    }`}
+                  >
+                    <Target
+                      size={18}
+                      className={`shrink-0 mt-0.5 ${
+                        isLight ? 'text-emerald-600' : 'text-emerald-400'
+                      }`}
+                    />
                     <div>
-                      <strong className="text-emerald-300">المخرج النهائي الملموس الذي ستبنيه بيدك: </strong>
+                      <strong className={isLight ? 'text-emerald-800' : 'text-emerald-300'}>
+                        المخرج النهائي الملموس الذي ستبنيه بيدك:{' '}
+                      </strong>
                       <span>{course.hero.targetOutcome}</span>
                     </div>
                   </div>
@@ -754,7 +882,11 @@ const DeckDetails = () => {
                 {hasValidCoverImage && (
                   <div
                     onClick={() => setLightboxSrc(deckCoverImage)}
-                    className="group relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 cursor-pointer shadow-lg aspect-video lg:aspect-[16/10]"
+                    className={`group relative rounded-2xl overflow-hidden border cursor-pointer shadow-lg aspect-video lg:aspect-[16/10] ${
+                      isLight
+                        ? 'border-slate-200 bg-slate-100'
+                        : 'border-slate-800 bg-slate-950'
+                    }`}
                   >
                     <img
                       src={deckCoverImage}
@@ -773,25 +905,56 @@ const DeckDetails = () => {
                   </div>
                 )}
 
-                <div className="flex-1 bg-slate-950/95 border border-slate-800 rounded-2xl p-5 space-y-4">
+                <div
+                  className={`flex-1 border rounded-2xl p-5 space-y-4 ${
+                    isLight
+                      ? 'bg-slate-50/90 border-slate-200'
+                      : 'bg-slate-950/95 border-slate-800'
+                  }`}
+                >
                   <div className="space-y-1">
                     <div className="text-[11px] text-slate-500 font-bold">إشراف وهندسة المسار</div>
-                    <div className="text-sm font-black text-white">
+                    <div
+                      className={`text-sm font-black ${
+                        isLight ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
                       {deck.authorName || 'م. غربي محمد الشريف'}
                     </div>
-                    <div className="text-[11px] text-emerald-400">
+                    <div
+                      className={`text-[11px] font-bold ${
+                        isLight ? 'text-emerald-700' : 'text-emerald-400'
+                      }`}
+                    >
                       {course.hero?.estimatedTime || `${courseModules.length} وحدات تطبيقية`}
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                  <div
+                    className={`pt-3 border-t space-y-2 ${
+                      isLight ? 'border-slate-200' : 'border-slate-800/80'
+                    }`}
+                  >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-400 font-bold">تقدمك في الكورس</span>
-                      <span className="font-mono font-black text-emerald-400">
+                      <span
+                        className={`font-bold ${isLight ? 'text-slate-600' : 'text-slate-400'}`}
+                      >
+                        تقدمك في الكورس
+                      </span>
+                      <span
+                        dir="ltr"
+                        className={`font-mono font-black ${
+                          isLight ? 'text-emerald-700' : 'text-emerald-400'
+                        }`}
+                      >
                         {completedModules.length}/{courseModules.length} ({progressPercent}%)
                       </span>
                     </div>
-                    <div className="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                    <div
+                      className={`w-full h-2.5 rounded-full overflow-hidden ${
+                        isLight ? 'bg-slate-200' : 'bg-slate-900'
+                      }`}
+                    >
                       <div
                         className="h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-300"
                         style={{ width: `${progressPercent}%` }}
@@ -804,13 +967,21 @@ const DeckDetails = () => {
 
             {/* شريط البداية من الصفر ومحطات الإتقان */}
             {(course.prerequisitesFromZero?.length > 0 || course.masteryMilestones?.length > 0) && (
-              <div className="pt-4 border-t border-slate-800/80">
+              <div
+                className={`pt-4 border-t ${
+                  isLight ? 'border-slate-200' : 'border-slate-800/80'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setShowZeroRoadmap((v) => !v)}
-                  className="text-xs font-black text-slate-300 hover:text-white flex items-center gap-2 mb-3"
+                  className={`text-xs font-black flex items-center gap-2 mb-3 cursor-pointer ${
+                    isLight
+                      ? 'text-slate-700 hover:text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
                 >
-                  <Compass size={15} className="text-cyan-400" />
+                  <Compass size={15} className={isLight ? 'text-cyan-600' : 'text-cyan-400'} />
                   <span>
                     {showZeroRoadmap
                       ? 'إخفاء متطلبات البداية من الصفر ومخرجات الإتقان ▲'
@@ -821,14 +992,34 @@ const DeckDetails = () => {
                 {showZeroRoadmap && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {course.prerequisitesFromZero?.length > 0 && (
-                      <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 space-y-2">
-                        <div className="text-xs font-black text-cyan-400">
+                      <div
+                        className={`border rounded-2xl p-4 space-y-2 ${
+                          isLight
+                            ? 'bg-slate-50/90 border-slate-200'
+                            : 'bg-slate-950/70 border-slate-800/90'
+                        }`}
+                      >
+                        <div
+                          className={`text-xs font-black ${
+                            isLight ? 'text-cyan-700' : 'text-cyan-400'
+                          }`}
+                        >
                           🟢 نقطة الانطلاق (بدون خبرة مسبقة):
                         </div>
-                        <ul className="space-y-1.5 text-xs text-slate-300">
+                        <ul
+                          className={`space-y-1.5 text-xs ${
+                            isLight ? 'text-slate-700' : 'text-slate-300'
+                          }`}
+                        >
                           {course.prerequisitesFromZero.map((item, i) => (
                             <li key={i} className="flex items-start gap-2">
-                              <span className="text-cyan-400 font-bold">•</span>
+                              <span
+                                className={`font-bold ${
+                                  isLight ? 'text-cyan-600' : 'text-cyan-400'
+                                }`}
+                              >
+                                •
+                              </span>
                               <span>{item}</span>
                             </li>
                           ))}
@@ -837,14 +1028,33 @@ const DeckDetails = () => {
                     )}
 
                     {course.masteryMilestones?.length > 0 && (
-                      <div className="bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 space-y-2">
-                        <div className="text-xs font-black text-emerald-400">
+                      <div
+                        className={`border rounded-2xl p-4 space-y-2 ${
+                          isLight
+                            ? 'bg-slate-50/90 border-slate-200'
+                            : 'bg-slate-950/70 border-slate-800/90'
+                        }`}
+                      >
+                        <div
+                          className={`text-xs font-black ${
+                            isLight ? 'text-emerald-700' : 'text-emerald-400'
+                          }`}
+                        >
                           🏆 ما ستتقنه وتمتلكه بنهاية الكورس:
                         </div>
-                        <ul className="space-y-1.5 text-xs text-slate-300">
+                        <ul
+                          className={`space-y-1.5 text-xs ${
+                            isLight ? 'text-slate-700' : 'text-slate-300'
+                          }`}
+                        >
                           {course.masteryMilestones.map((item, i) => (
                             <li key={i} className="flex items-start gap-2">
-                              <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                              <CheckCircle2
+                                size={14}
+                                className={`shrink-0 mt-0.5 ${
+                                  isLight ? 'text-emerald-600' : 'text-emerald-400'
+                                }`}
+                              />
                               <span>{item}</span>
                             </li>
                           ))}
@@ -869,19 +1079,33 @@ const DeckDetails = () => {
                       setActiveIdx(idx);
                       setViewMode('focus');
                     }}
-                    className={`cursor-pointer rounded-3xl p-6 border transition-all flex flex-col justify-between space-y-4 shadow-xl hover:-translate-y-1 ${
+                    className={`cursor-pointer rounded-3xl p-6 border transition-all flex flex-col justify-between space-y-4 hover:-translate-y-1 ${
                       isDone
-                        ? 'bg-emerald-950/20 border-emerald-500/40'
-                        : 'bg-slate-900/75 border-slate-800 hover:border-cyan-500/50'
+                        ? isLight
+                          ? 'bg-emerald-50/70 border-emerald-300 shadow-[0_8px_24px_rgba(16,185,129,0.08)]'
+                          : 'bg-emerald-950/20 border-emerald-500/40 shadow-xl'
+                        : isLight
+                        ? 'bg-white border-slate-200 hover:border-cyan-400 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                        : 'bg-slate-900/75 border-slate-800 hover:border-cyan-500/50 shadow-xl'
                     }`}
                   >
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-cyan-400">
+                        <span
+                          className={`font-mono text-xs font-black px-2.5 py-1 rounded-lg border ${
+                            isLight
+                              ? 'bg-cyan-50 border-cyan-200 text-cyan-800'
+                              : 'bg-slate-950 border-slate-800 text-cyan-400'
+                          }`}
+                        >
                           الوحدة {String(mod.moduleNumber || idx + 1).padStart(2, '0')}
                         </span>
                         {isDone ? (
-                          <span className="text-[11px] font-black text-emerald-400 flex items-center gap-1">
+                          <span
+                            className={`text-[11px] font-black flex items-center gap-1 ${
+                              isLight ? 'text-emerald-700' : 'text-emerald-400'
+                            }`}
+                          >
                             <CheckCircle2 size={14} /> مكتملة
                           </span>
                         ) : (
@@ -891,21 +1115,49 @@ const DeckDetails = () => {
                         )}
                       </div>
 
-                      <h3 className="text-lg font-black text-white leading-snug">{mod.title}</h3>
-                      <p className="text-xs text-slate-300 leading-relaxed">{mod.goal}</p>
+                      <h3
+                        className={`text-lg font-black leading-snug ${
+                          isLight ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
+                        {mod.title}
+                      </h3>
+                      <p
+                        className={`text-xs leading-relaxed ${
+                          isLight ? 'text-slate-600' : 'text-slate-300'
+                        }`}
+                      >
+                        {mod.goal}
+                      </p>
 
                       {mod.deliverableSummary && (
-                        <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-[11px] text-emerald-300">
+                        <div
+                          className={`p-3 rounded-xl border text-[11px] ${
+                            isLight
+                              ? 'bg-slate-50 border-slate-200 text-emerald-800'
+                              : 'bg-slate-950/80 border-slate-800/80 text-emerald-300'
+                          }`}
+                        >
                           <strong>المخرج العملي:</strong> {mod.deliverableSummary}
                         </div>
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs font-bold">
-                      <span className="text-purple-300 font-mono text-[11px]">
+                    <div
+                      className={`pt-3 border-t flex items-center justify-between text-xs font-bold ${
+                        isLight ? 'border-slate-200' : 'border-slate-800/80'
+                      }`}
+                    >
+                      <span
+                        className={`font-mono text-[11px] ${
+                          isLight ? 'text-purple-700' : 'text-purple-300'
+                        }`}
+                      >
                         {mod.practicalAsset?.assetType || 'PRACTICAL'}
                       </span>
-                      <span className="text-cyan-400">ابدأ الوحدة ◄</span>
+                      <span className={isLight ? 'text-cyan-700' : 'text-cyan-400'}>
+                        ابدأ الوحدة ◄
+                      </span>
                     </div>
                   </div>
                 );
@@ -915,13 +1167,31 @@ const DeckDetails = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               {/* العمود الأيمن: فهرس وحدات الكورس + الشريحة المرجعية */}
               <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
-                <div className="bg-slate-900/85 border border-slate-800 rounded-3xl p-4 space-y-3 shadow-xl">
+                <div
+                  className={`border rounded-3xl p-4 space-y-3 ${
+                    isLight
+                      ? 'bg-white border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                      : 'bg-slate-900/85 border-slate-800 shadow-xl'
+                  }`}
+                >
                   <div className="flex items-center justify-between px-2 pt-1">
-                    <span className="text-xs font-black text-white flex items-center gap-2">
-                      <Layers size={15} className="text-emerald-400" />
+                    <span
+                      className={`text-xs font-black flex items-center gap-2 ${
+                        isLight ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
+                      <Layers
+                        size={15}
+                        className={isLight ? 'text-emerald-600' : 'text-emerald-400'}
+                      />
                       فهرس الوحدات التطبيقية
                     </span>
-                    <span className="text-[11px] font-mono text-slate-400">
+                    <span
+                      dir="ltr"
+                      className={`text-[11px] font-mono ${
+                        isLight ? 'text-slate-600' : 'text-slate-400'
+                      }`}
+                    >
                       {safeActiveIdx + 1} / {courseModules.length}
                     </span>
                   </div>
@@ -934,27 +1204,48 @@ const DeckDetails = () => {
                         <button
                           key={mod.moduleNumber || idx}
                           onClick={() => setActiveIdx(idx)}
-                          className={`w-full text-right p-3 rounded-2xl border transition-all flex items-start gap-3 ${
+                          className={`w-full text-right p-3 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer ${
                             isActive
-                              ? 'bg-emerald-500/15 border-emerald-500/50 text-white shadow-md'
+                              ? isLight
+                                ? 'bg-emerald-50/90 border-emerald-400 text-slate-900 shadow-xs'
+                                : 'bg-emerald-500/15 border-emerald-500/50 text-white shadow-md'
                               : isDone
-                              ? 'bg-slate-950/60 border-emerald-500/25 text-slate-300 hover:border-emerald-500/40'
+                              ? isLight
+                                ? 'bg-slate-50 border-emerald-200 text-slate-700 hover:border-emerald-300'
+                                : 'bg-slate-950/60 border-emerald-500/25 text-slate-300 hover:border-emerald-500/40'
+                              : isLight
+                              ? 'bg-slate-50/60 border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
                               : 'bg-slate-950/80 border-slate-800/90 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                           }`}
                         >
                           <div className="mt-0.5 shrink-0">
                             {isDone ? (
-                              <CheckCircle2 size={17} className="text-emerald-400" />
+                              <CheckCircle2
+                                size={17}
+                                className={isLight ? 'text-emerald-600' : 'text-emerald-400'}
+                              />
                             ) : (
                               <Circle
                                 size={17}
-                                className={isActive ? 'text-emerald-400' : 'text-slate-600'}
+                                className={
+                                  isActive
+                                    ? isLight
+                                      ? 'text-emerald-600'
+                                      : 'text-emerald-400'
+                                    : isLight
+                                    ? 'text-slate-400'
+                                    : 'text-slate-600'
+                                }
                               />
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-mono text-cyan-400 font-bold">
+                              <span
+                                className={`text-[10px] font-mono font-bold ${
+                                  isLight ? 'text-cyan-700' : 'text-cyan-400'
+                                }`}
+                              >
                                 الوحدة 0{mod.moduleNumber || idx + 1}
                               </span>
                               {mod.duration && (
@@ -973,13 +1264,27 @@ const DeckDetails = () => {
 
                 {/* الشريحة البصرية المرجعية من المنشور */}
                 {(hasLinkedImage || linkedSlide) && (
-                  <div className="bg-slate-900/70 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
-                    <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between text-[11px] font-bold text-slate-400">
+                  <div
+                    className={`border rounded-3xl overflow-hidden ${
+                      isLight
+                        ? 'bg-white border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                        : 'bg-slate-900/70 border-slate-800 shadow-xl'
+                    }`}
+                  >
+                    <div
+                      className={`px-4 py-2.5 border-b flex items-center justify-between text-[11px] font-bold ${
+                        isLight
+                          ? 'border-slate-200 bg-slate-50/80 text-slate-600'
+                          : 'border-slate-800 text-slate-400'
+                      }`}
+                    >
                       <span>الشريحة المرجعية من المنشور</span>
                       {hasLinkedImage && (
                         <button
                           onClick={() => setLightboxSrc(linkedImage)}
-                          className="text-cyan-400 hover:underline flex items-center gap-1"
+                          className={`hover:underline flex items-center gap-1 cursor-pointer ${
+                            isLight ? 'text-cyan-700' : 'text-cyan-400'
+                          }`}
                         >
                           <Maximize2 size={12} /> تكبير
                         </button>
@@ -1008,29 +1313,71 @@ const DeckDetails = () => {
 
               {/* العمود الأيسر: مساحة التعلم والتطبيق للوحدة النشطة */}
               <div className="lg:col-span-8 space-y-6">
-                <div className="bg-slate-900/85 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-7 shadow-2xl">
+                <div
+                  className={`border rounded-3xl p-6 md:p-8 space-y-7 transition-colors ${
+                    isLight
+                      ? 'bg-white border-slate-200/90 shadow-[0_12px_32px_rgba(15,23,42,0.05)]'
+                      : 'bg-slate-900/85 border-slate-800 shadow-2xl'
+                  }`}
+                >
                   {/* رأس الوحدة */}
-                  <div className="space-y-3 border-b border-slate-800/80 pb-5">
+                  <div
+                    className={`space-y-3 border-b pb-5 ${
+                      isLight ? 'border-slate-200' : 'border-slate-800/80'
+                    }`}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-2 text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full">
-                        الوحدة 0{activeModule.moduleNumber || safeActiveIdx + 1} من {courseModules.length}
+                      <span
+                        className={`inline-flex items-center gap-2 text-xs font-black border px-3 py-1 rounded-full ${
+                          isLight
+                            ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                            : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                        }`}
+                      >
+                        الوحدة 0{activeModule.moduleNumber || safeActiveIdx + 1} من{' '}
+                        {courseModules.length}
                       </span>
-                      <span className="text-xs font-mono text-slate-400">
+                      <span className="text-xs font-mono text-slate-500">
                         {activeModule.duration || 'تطبيق عملي'}
                       </span>
                     </div>
 
-                    <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
+                    <h2
+                      className={`text-2xl md:text-3xl font-black leading-snug ${
+                        isLight ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
                       {activeModule.title}
                     </h2>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-                      <span className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
-                        <strong className="text-cyan-400">الهدف:</strong> {activeModule.goal}
+                    <div
+                      className={`flex flex-wrap items-center gap-3 text-xs ${
+                        isLight ? 'text-slate-700' : 'text-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`border px-3 py-1.5 rounded-xl ${
+                          isLight
+                            ? 'bg-slate-50 border-slate-200'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <strong className={isLight ? 'text-cyan-700' : 'text-cyan-400'}>
+                          الهدف:
+                        </strong>{' '}
+                        {activeModule.goal}
                       </span>
                       {activeModule.deliverableSummary && (
-                        <span className="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl">
-                          <strong className="text-emerald-400">المخرج:</strong>{' '}
+                        <span
+                          className={`border px-3 py-1.5 rounded-xl ${
+                            isLight
+                              ? 'bg-emerald-50/70 border-emerald-200'
+                              : 'bg-slate-950 border-slate-800'
+                          }`}
+                        >
+                          <strong className={isLight ? 'text-emerald-700' : 'text-emerald-400'}>
+                            المخرج:
+                          </strong>{' '}
                           {activeModule.deliverableSummary}
                         </span>
                       )}
@@ -1040,26 +1387,55 @@ const DeckDetails = () => {
                   {/* الطبقة 1: الشرح من الصفر المطلق */}
                   {activeModule.zeroToHeroConcept && (
                     <div className="space-y-3">
-                      <div className="flex items-center gap-2 text-sm font-black text-cyan-400">
+                      <div
+                        className={`flex items-center gap-2 text-sm font-black ${
+                          isLight ? 'text-cyan-700' : 'text-cyan-400'
+                        }`}
+                      >
                         <Lightbulb size={17} />
                         <span>1. الفهم من الصفر المطلق (Zero-to-Hero Concept)</span>
                       </div>
 
-                      <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-3.5">
-                        <p className="text-sm sm:text-[15px] text-slate-200 leading-loose">
-                          {renderHighlightedText(activeModule.zeroToHeroConcept.simpleExplanation)}
+                      <div
+                        className={`border rounded-2xl p-5 space-y-3.5 ${
+                          isLight
+                            ? 'bg-slate-50/90 border-slate-200'
+                            : 'bg-slate-950/80 border-slate-800'
+                        }`}
+                      >
+                        <p
+                          className={`text-sm sm:text-[15px] leading-loose ${
+                            isLight ? 'text-slate-700' : 'text-slate-200'
+                          }`}
+                        >
+                          {renderHighlightedText(
+                            activeModule.zeroToHeroConcept.simpleExplanation,
+                            isLight
+                          )}
                         </p>
 
                         {activeModule.zeroToHeroConcept.realWorldAnalogy && (
-                          <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/30 text-xs sm:text-sm text-indigo-200 leading-relaxed">
+                          <div
+                            className={`p-3.5 rounded-xl border text-xs sm:text-sm leading-relaxed ${
+                              isLight
+                                ? 'bg-indigo-50/80 border-indigo-200 text-indigo-950'
+                                : 'bg-indigo-950/30 border-indigo-500/30 text-indigo-200'
+                            }`}
+                          >
                             <strong>💡 تشبيه واقعي يرسّخ الفكرة: </strong>
                             {activeModule.zeroToHeroConcept.realWorldAnalogy}
                           </div>
                         )}
 
                         {activeModule.zeroToHeroConcept.whyItMatters && (
-                          <div className="text-xs text-slate-400">
-                            <strong className="text-emerald-400">لماذا هذه الخطوة أساسية؟ </strong>
+                          <div
+                            className={`text-xs ${
+                              isLight ? 'text-slate-600' : 'text-slate-400'
+                            }`}
+                          >
+                            <strong className={isLight ? 'text-emerald-700' : 'text-emerald-400'}>
+                              لماذا هذه الخطوة أساسية؟{' '}
+                            </strong>
                             {activeModule.zeroToHeroConcept.whyItMatters}
                           </div>
                         )}
@@ -1070,20 +1446,40 @@ const DeckDetails = () => {
                   {/* الطبقة 2: التجهيز والأدوات */}
                   {activeModule.prerequisitesAndSetup && (
                     <div className="space-y-3">
-                      <div className="flex items-center gap-2 text-sm font-black text-amber-400">
+                      <div
+                        className={`flex items-center gap-2 text-sm font-black ${
+                          isLight ? 'text-amber-700' : 'text-amber-400'
+                        }`}
+                      >
                         <Wrench size={16} />
                         <span>2. التجهيز والأدوات المطلوبة للبدء</span>
                       </div>
 
-                      <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-5 space-y-3">
+                      <div
+                        className={`border rounded-2xl p-5 space-y-3 ${
+                          isLight
+                            ? 'bg-slate-50/90 border-slate-200'
+                            : 'bg-slate-950/80 border-slate-800'
+                        }`}
+                      >
                         {Array.isArray(activeModule.prerequisitesAndSetup.toolsNeeded) &&
                           activeModule.prerequisitesAndSetup.toolsNeeded.length > 0 && (
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs text-slate-400 font-bold">الأدوات:</span>
+                              <span
+                                className={`text-xs font-bold ${
+                                  isLight ? 'text-slate-600' : 'text-slate-400'
+                                }`}
+                              >
+                                الأدوات:
+                              </span>
                               {activeModule.prerequisitesAndSetup.toolsNeeded.map((tool, tIdx) => (
                                 <span
                                   key={tIdx}
-                                  className="text-xs font-bold bg-slate-900 border border-slate-700 text-slate-200 px-2.5 py-1 rounded-lg"
+                                  className={`text-xs font-bold border px-2.5 py-1 rounded-lg ${
+                                    isLight
+                                      ? 'bg-white border-slate-200 text-slate-800'
+                                      : 'bg-slate-900 border-slate-700 text-slate-200'
+                                  }`}
                                 >
                                   {tool}
                                 </span>
@@ -1093,7 +1489,11 @@ const DeckDetails = () => {
 
                         {activeModule.prerequisitesAndSetup.setupCommandOrAction && (
                           <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px] text-slate-400">
+                            <div
+                              className={`flex items-center justify-between text-[11px] ${
+                                isLight ? 'text-slate-600' : 'text-slate-400'
+                              }`}
+                            >
                               <span>أمر التجهيز أو الإجراء التحضيري:</span>
                               <button
                                 onClick={() =>
@@ -1102,7 +1502,9 @@ const DeckDetails = () => {
                                     `setup_${safeActiveIdx}`
                                   )
                                 }
-                                className="text-cyan-400 hover:underline flex items-center gap-1"
+                                className={`hover:underline flex items-center gap-1 font-bold cursor-pointer ${
+                                  isLight ? 'text-cyan-700' : 'text-cyan-400'
+                                }`}
                               >
                                 {copiedKey === `setup_${safeActiveIdx}` ? (
                                   <>
@@ -1117,7 +1519,7 @@ const DeckDetails = () => {
                             </div>
                             <pre
                               dir="ltr"
-                              className="p-3 rounded-xl bg-[#03060C] border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto whitespace-pre-wrap"
+                              className="p-3 rounded-xl bg-[#050914] border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto whitespace-pre-wrap shadow-sm"
                             >
                               {activeModule.prerequisitesAndSetup.setupCommandOrAction}
                             </pre>
@@ -1132,7 +1534,11 @@ const DeckDetails = () => {
                                 <span
                                   key={fIdx}
                                   dir="ltr"
-                                  className="text-[11px] font-mono bg-purple-500/10 border border-purple-500/30 text-purple-300 px-2 py-0.5 rounded"
+                                  className={`text-[11px] font-mono border px-2 py-0.5 rounded ${
+                                    isLight
+                                      ? 'bg-purple-50 border-purple-200 text-purple-800'
+                                      : 'bg-purple-500/10 border-purple-500/30 text-purple-300'
+                                  }`}
                                 >
                                   {f}
                                 </span>
@@ -1148,13 +1554,22 @@ const DeckDetails = () => {
                     activeModule.stepByStepExecution.length > 0 && (
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2 text-sm font-black text-emerald-400">
+                          <div
+                            className={`flex items-center gap-2 text-sm font-black ${
+                              isLight ? 'text-emerald-700' : 'text-emerald-400'
+                            }`}
+                          >
                             <Activity size={17} />
                             <span>
                               3. التنفيذ العملي خطوة بخطوة (اضغط على كل خطوة عند إنجازها)
                             </span>
                           </div>
-                          <span className="text-[11px] font-mono text-slate-400">
+                          <span
+                            dir="ltr"
+                            className={`text-[11px] font-mono ${
+                              isLight ? 'text-slate-600' : 'text-slate-400'
+                            }`}
+                          >
                             {(completedSteps[safeActiveIdx] || []).length} /{' '}
                             {activeModule.stepByStepExecution.length}
                           </span>
@@ -1169,15 +1584,28 @@ const DeckDetails = () => {
                                 onClick={() => toggleStepComplete(safeActiveIdx, sIdx)}
                                 className={`cursor-pointer p-4 rounded-2xl border transition-all flex items-start gap-3.5 ${
                                   stepDone
-                                    ? 'bg-emerald-950/20 border-emerald-500/40'
+                                    ? isLight
+                                      ? 'bg-emerald-50/75 border-emerald-300'
+                                      : 'bg-emerald-950/20 border-emerald-500/40'
+                                    : isLight
+                                    ? 'bg-slate-50/80 border-slate-200 hover:border-slate-300'
                                     : 'bg-slate-950/85 border-slate-800 hover:border-slate-700'
                                 }`}
                               >
                                 <div className="mt-0.5 shrink-0">
                                   {stepDone ? (
-                                    <CheckCircle2 size={20} className="text-emerald-400" />
+                                    <CheckCircle2
+                                      size={20}
+                                      className={isLight ? 'text-emerald-600' : 'text-emerald-400'}
+                                    />
                                   ) : (
-                                    <span className="w-6 h-6 rounded-lg bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-mono text-xs font-black flex items-center justify-center">
+                                    <span
+                                      className={`w-6 h-6 rounded-lg border font-mono text-xs font-black flex items-center justify-center ${
+                                        isLight
+                                          ? 'bg-cyan-50 border-cyan-200 text-cyan-800'
+                                          : 'bg-cyan-500/15 border-cyan-500/35 text-cyan-300'
+                                      }`}
+                                    >
                                       {st.stepNumber || sIdx + 1}
                                     </span>
                                   )}
@@ -1187,17 +1615,31 @@ const DeckDetails = () => {
                                   <div
                                     className={`text-sm font-black ${
                                       stepDone
-                                        ? 'text-emerald-300 line-through opacity-80'
+                                        ? isLight
+                                          ? 'text-emerald-800 line-through opacity-80'
+                                          : 'text-emerald-300 line-through opacity-80'
+                                        : isLight
+                                        ? 'text-slate-900'
                                         : 'text-white'
                                     }`}
                                   >
                                     {st.title}
                                   </div>
-                                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                                    {renderHighlightedText(st.instruction)}
+                                  <p
+                                    className={`text-xs sm:text-sm leading-relaxed ${
+                                      isLight ? 'text-slate-700' : 'text-slate-300'
+                                    }`}
+                                  >
+                                    {renderHighlightedText(st.instruction, isLight)}
                                   </p>
                                   {st.expectedResult && (
-                                    <div className="text-[11px] text-cyan-300 bg-cyan-950/30 border border-cyan-500/25 px-3 py-1.5 rounded-lg inline-block">
+                                    <div
+                                      className={`text-[11px] border px-3 py-1.5 rounded-lg inline-block ${
+                                        isLight
+                                          ? 'text-cyan-900 bg-cyan-50 border-cyan-200'
+                                          : 'text-cyan-300 bg-cyan-950/30 border-cyan-500/25'
+                                      }`}
+                                    >
                                       <strong>النتيجة المتوقعة:</strong> {st.expectedResult}
                                     </div>
                                   )}
@@ -1213,7 +1655,11 @@ const DeckDetails = () => {
                   {activeModule.practicalAsset?.content && (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-sm font-black text-purple-300">
+                        <div
+                          className={`flex items-center gap-2 text-sm font-black ${
+                            isLight ? 'text-purple-700' : 'text-purple-300'
+                          }`}
+                        >
                           <Code2 size={17} />
                           <span>
                             4. {activeModule.practicalAsset.title || 'الأصل التطبيقي الكامل'}
@@ -1221,7 +1667,11 @@ const DeckDetails = () => {
                           {activeModule.practicalAsset.filename && (
                             <span
                               dir="ltr"
-                              className="text-xs font-mono bg-purple-500/15 border border-purple-500/30 text-purple-200 px-2.5 py-0.5 rounded-lg"
+                              className={`text-xs font-mono border px-2.5 py-0.5 rounded-lg ${
+                                isLight
+                                  ? 'bg-purple-50 border-purple-200 text-purple-800'
+                                  : 'bg-purple-500/15 border-purple-500/30 text-purple-200'
+                              }`}
                             >
                               {activeModule.practicalAsset.filename}
                             </span>
@@ -1233,7 +1683,11 @@ const DeckDetails = () => {
                             onClick={() =>
                               handleDownloadAsset(activeModule.practicalAsset, safeActiveIdx)
                             }
-                            className="text-xs font-bold text-slate-200 hover:text-white bg-slate-950 border border-slate-700 hover:border-purple-500/50 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+                            className={`text-xs font-bold border px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                              isLight
+                                ? 'text-slate-700 hover:text-slate-950 bg-slate-50 border-slate-200 hover:border-purple-400'
+                                : 'text-slate-200 hover:text-white bg-slate-950 border-slate-700 hover:border-purple-500/50'
+                            }`}
                           >
                             <Download size={13} /> تحميل الملف
                           </button>
@@ -1244,7 +1698,7 @@ const DeckDetails = () => {
                                 `asset_${safeActiveIdx}`
                               )
                             }
-                            className="text-xs font-black text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all"
+                            className="text-xs font-black text-slate-950 bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
                           >
                             {copiedKey === `asset_${safeActiveIdx}` ? (
                               <>
@@ -1261,21 +1715,41 @@ const DeckDetails = () => {
 
                       <pre
                         dir={assetIsCode ? 'ltr' : 'auto'}
-                        className="p-5 rounded-2xl bg-[#03050A] border border-slate-800 text-xs sm:text-[13px] font-mono text-cyan-100 overflow-x-auto leading-relaxed whitespace-pre-wrap max-h-[460px]"
+                        className="p-5 rounded-2xl bg-[#050914] border border-slate-800 text-xs sm:text-[13px] font-mono text-cyan-100 overflow-x-auto leading-relaxed whitespace-pre-wrap max-h-[460px] shadow-md"
                       >
                         {activeModule.practicalAsset.content}
                       </pre>
 
                       {Array.isArray(activeModule.practicalAsset.keyTakeaways) &&
                         activeModule.practicalAsset.keyTakeaways.length > 0 && (
-                          <div className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 space-y-1.5">
-                            <div className="text-xs font-black text-purple-300">
+                          <div
+                            className={`border rounded-2xl p-4 space-y-1.5 ${
+                              isLight
+                                ? 'bg-slate-50 border-slate-200'
+                                : 'bg-slate-950/70 border-slate-800/80'
+                            }`}
+                          >
+                            <div
+                              className={`text-xs font-black ${
+                                isLight ? 'text-purple-700' : 'text-purple-300'
+                              }`}
+                            >
                               📌 نقاط هندسية مهمة في هذا الأصل:
                             </div>
-                            <ul className="space-y-1 text-xs text-slate-300">
+                            <ul
+                              className={`space-y-1 text-xs ${
+                                isLight ? 'text-slate-700' : 'text-slate-300'
+                              }`}
+                            >
                               {activeModule.practicalAsset.keyTakeaways.map((kt, kIdx) => (
                                 <li key={kIdx} className="flex items-start gap-2">
-                                  <span className="text-purple-400 font-bold">•</span>
+                                  <span
+                                    className={`font-bold ${
+                                      isLight ? 'text-purple-600' : 'text-purple-400'
+                                    }`}
+                                  >
+                                    •
+                                  </span>
                                   <span>{kt}</span>
                                 </li>
                               ))}
@@ -1288,35 +1762,88 @@ const DeckDetails = () => {
                   {/* الطبقة 5: اختبار التحقق الميداني وسؤال الفهم التفاعلي */}
                   {activeModule.verificationTest && (
                     <div className="space-y-3">
-                      <div className="flex items-center gap-2 text-sm font-black text-cyan-300">
+                      <div
+                        className={`flex items-center gap-2 text-sm font-black ${
+                          isLight ? 'text-cyan-700' : 'text-cyan-300'
+                        }`}
+                      >
                         <ShieldCheck size={17} />
                         <span>
                           5. {activeModule.verificationTest.title || 'اختبار التحقق الميداني'}
                         </span>
                       </div>
 
-                      <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-2xl p-5 space-y-4">
+                      <div
+                        className={`border rounded-2xl p-5 space-y-4 ${
+                          isLight
+                            ? 'bg-cyan-50/50 border-cyan-200'
+                            : 'bg-cyan-950/20 border-cyan-500/30'
+                        }`}
+                      >
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-                          <div className="bg-slate-950/80 border border-slate-800 p-3.5 rounded-xl space-y-1">
-                            <div className="font-black text-cyan-400">كيف تختبر عملك الآن؟</div>
-                            <p className="text-slate-200 leading-relaxed">
+                          <div
+                            className={`border p-3.5 rounded-xl space-y-1 ${
+                              isLight
+                                ? 'bg-white border-slate-200'
+                                : 'bg-slate-950/80 border-slate-800'
+                            }`}
+                          >
+                            <div
+                              className={`font-black ${
+                                isLight ? 'text-cyan-700' : 'text-cyan-400'
+                              }`}
+                            >
+                              كيف تختبر عملك الآن؟
+                            </div>
+                            <p
+                              className={`leading-relaxed ${
+                                isLight ? 'text-slate-700' : 'text-slate-200'
+                              }`}
+                            >
                               {activeModule.verificationTest.howToTest}
                             </p>
                           </div>
-                          <div className="bg-slate-950/80 border border-slate-800 p-3.5 rounded-xl space-y-1">
-                            <div className="font-black text-emerald-400">
+                          <div
+                            className={`border p-3.5 rounded-xl space-y-1 ${
+                              isLight
+                                ? 'bg-white border-slate-200'
+                                : 'bg-slate-950/80 border-slate-800'
+                            }`}
+                          >
+                            <div
+                              className={`font-black ${
+                                isLight ? 'text-emerald-700' : 'text-emerald-400'
+                              }`}
+                            >
                               المخرج الصحيح المتوقع:
                             </div>
-                            <p className="text-slate-200 leading-relaxed">
+                            <p
+                              className={`leading-relaxed ${
+                                isLight ? 'text-slate-700' : 'text-slate-200'
+                              }`}
+                            >
                               {activeModule.verificationTest.expectedOutput}
                             </p>
                           </div>
                         </div>
 
                         {activeModule.verificationTest.quickQuizQuestion && (
-                          <div className="pt-3 border-t border-cyan-500/20 space-y-2.5">
-                            <div className="flex items-start gap-2 text-xs sm:text-sm font-bold text-white">
-                              <HelpCircle size={17} className="text-amber-400 shrink-0 mt-0.5" />
+                          <div
+                            className={`pt-3 border-t space-y-2.5 ${
+                              isLight ? 'border-cyan-200' : 'border-cyan-500/20'
+                            }`}
+                          >
+                            <div
+                              className={`flex items-start gap-2 text-xs sm:text-sm font-bold ${
+                                isLight ? 'text-slate-900' : 'text-white'
+                              }`}
+                            >
+                              <HelpCircle
+                                size={17}
+                                className={`shrink-0 mt-0.5 ${
+                                  isLight ? 'text-amber-600' : 'text-amber-400'
+                                }`}
+                              />
                               <span>
                                 سؤال تثبيت المعلومة:{' '}
                                 {activeModule.verificationTest.quickQuizQuestion}
@@ -1324,7 +1851,13 @@ const DeckDetails = () => {
                             </div>
 
                             {revealedQuizzes[safeActiveIdx] ? (
-                              <div className="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-xs sm:text-sm text-emerald-200">
+                              <div
+                                className={`p-3.5 rounded-xl border text-xs sm:text-sm ${
+                                  isLight
+                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                                    : 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
+                                }`}
+                              >
                                 <strong>✅ الإجابة النموذجية: </strong>
                                 {activeModule.verificationTest.quickQuizAnswer}
                               </div>
@@ -1337,7 +1870,11 @@ const DeckDetails = () => {
                                     [safeActiveIdx]: true
                                   }))
                                 }
-                                className="text-xs font-black text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+                                className={`text-xs font-black border px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                                  isLight
+                                    ? 'text-amber-800 bg-amber-50 hover:bg-amber-100 border-amber-300'
+                                    : 'text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35'
+                                }`}
                               >
                                 <Eye size={14} /> إظهار الإجابة النموذجية
                               </button>
@@ -1350,20 +1887,41 @@ const DeckDetails = () => {
 
                   {/* الطبقة 6: فخ المبتدئين وحل المحترفين */}
                   {activeModule.masteryPitfall && (
-                    <div className="bg-amber-950/20 border border-amber-500/30 rounded-2xl p-5 flex items-start gap-3.5">
-                      <AlertTriangle size={20} className="text-amber-400 shrink-0 mt-0.5" />
+                    <div
+                      className={`border rounded-2xl p-5 flex items-start gap-3.5 ${
+                        isLight
+                          ? 'bg-amber-50/75 border-amber-200'
+                          : 'bg-amber-950/20 border-amber-500/30'
+                      }`}
+                    >
+                      <AlertTriangle
+                        size={20}
+                        className={`shrink-0 mt-0.5 ${
+                          isLight ? 'text-amber-600' : 'text-amber-400'
+                        }`}
+                      />
                       <div className="space-y-1.5 text-xs sm:text-sm">
-                        <div className="font-black text-amber-300">
+                        <div
+                          className={`font-black ${
+                            isLight ? 'text-amber-900' : 'text-amber-300'
+                          }`}
+                        >
                           ⚠️ فخ شائع يقع فيه المبتدئون: {activeModule.masteryPitfall.commonMistake}
                         </div>
                         {activeModule.masteryPitfall.whyItHappens && (
-                          <p className="text-amber-100/80">
+                          <p
+                            className={isLight ? 'text-amber-900/85' : 'text-amber-100/80'}
+                          >
                             <strong>لماذا يحدث؟ </strong>
                             {activeModule.masteryPitfall.whyItHappens}
                           </p>
                         )}
                         {activeModule.masteryPitfall.proSolution && (
-                          <p className="text-emerald-300 font-bold">
+                          <p
+                            className={`font-bold ${
+                              isLight ? 'text-emerald-800' : 'text-emerald-300'
+                            }`}
+                          >
                             <strong>✅ حل المحترفين: </strong>
                             {activeModule.masteryPitfall.proSolution}
                           </p>
@@ -1373,20 +1931,30 @@ const DeckDetails = () => {
                   )}
 
                   {/* شريط التنقل وإتمام الوحدة */}
-                  <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+                  <div
+                    className={`pt-4 border-t flex flex-wrap items-center justify-between gap-3 ${
+                      isLight ? 'border-slate-200' : 'border-slate-800/80'
+                    }`}
+                  >
                     <button
                       onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
                       disabled={safeActiveIdx === 0}
-                      className="px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 hover:border-slate-600 disabled:opacity-30 flex items-center gap-1.5 transition-all"
+                      className={`px-4 py-2.5 rounded-xl border text-xs font-bold disabled:opacity-30 flex items-center gap-1.5 transition-all cursor-pointer ${
+                        isLight
+                          ? 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                      }`}
                     >
                       <ChevronRight size={15} /> الوحدة السابقة
                     </button>
 
                     <button
                       onClick={() => toggleModuleComplete(safeActiveIdx)}
-                      className={`px-6 py-3 rounded-xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all shadow-lg ${
+                      className={`px-6 py-3 rounded-xl font-black text-xs sm:text-sm flex items-center gap-2 transition-all shadow-lg cursor-pointer ${
                         isCurrentModuleDone
-                          ? 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300'
+                          ? isLight
+                            ? 'bg-emerald-50 border border-emerald-300 text-emerald-800 shadow-emerald-500/5'
+                            : 'bg-emerald-500/20 border border-emerald-500/50 text-emerald-300'
                           : 'bg-gradient-to-l from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950'
                       }`}
                     >
@@ -1404,25 +1972,47 @@ const DeckDetails = () => {
                 <div
                   className={`rounded-3xl p-6 md:p-7 border space-y-5 transition-all ${
                     isAllCompleted
-                      ? 'bg-gradient-to-l from-emerald-950/50 via-slate-900 to-[#060C18] border-emerald-500/50 shadow-[0_0_40px_rgba(16,185,129,0.15)]'
+                      ? isLight
+                        ? 'bg-gradient-to-l from-emerald-50 via-white to-cyan-50/50 border-emerald-300 shadow-lg'
+                        : 'bg-gradient-to-l from-emerald-950/50 via-slate-900 to-[#060C18] border-emerald-500/50 shadow-[0_0_40px_rgba(16,185,129,0.15)]'
+                      : isLight
+                      ? 'bg-white border-slate-200 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
                       : 'bg-gradient-to-l from-slate-900/90 to-[#060C18] border-slate-800'
                   }`}
                 >
                   <div className="flex items-start gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
+                    <div
+                      className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
+                        isLight
+                          ? 'bg-amber-50 border-amber-200 text-amber-600'
+                          : 'bg-amber-500/15 border-amber-500/35 text-amber-400'
+                      }`}
+                    >
                       <Award size={24} />
                     </div>
                     <div className="space-y-1">
-                      <div className="text-xs font-black text-amber-400 uppercase">
+                      <div
+                        className={`text-xs font-black uppercase ${
+                          isLight ? 'text-amber-700' : 'text-amber-400'
+                        }`}
+                      >
                         {isAllCompleted
                           ? '🎉 تهانينا! لقد أتممت جميع وحدات الكورس التطبيقي'
                           : 'الخطوة التالية بعد التطبيق العملي'}
                       </div>
-                      <h3 className="text-lg font-black text-white">
+                      <h3
+                        className={`text-lg font-black ${
+                          isLight ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
                         {course.finalGraduation?.headline ||
                           'واصل البناء والتوسع داخل منظومة XERIV'}
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      <p
+                        className={`text-xs sm:text-sm leading-relaxed ${
+                          isLight ? 'text-slate-600' : 'text-slate-300'
+                        }`}
+                      >
                         {course.finalGraduation?.summary ||
                           'يمكنك الآن توسيع مشروعك عبر مختبر XERIV Forge أو قراءة التحليلات المعمقة في XERIV Pulse.'}
                       </p>
@@ -1440,7 +2030,11 @@ const DeckDetails = () => {
 
                     <Link
                       to={pulseTarget}
-                      className="bg-slate-950 hover:bg-slate-900 border border-cyan-500/40 text-cyan-300 font-bold text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 transition-all"
+                      className={`border font-bold text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 transition-all ${
+                        isLight
+                          ? 'bg-slate-50 hover:bg-slate-100 border-cyan-300 text-cyan-800'
+                          : 'bg-slate-950 hover:bg-slate-900 border-cyan-500/40 text-cyan-300'
+                      }`}
                     >
                       <BookOpen size={18} />
                       <span>استكشاف مقالات XERIV Pulse</span>
@@ -1459,7 +2053,7 @@ const DeckDetails = () => {
           >
             <button
               onClick={() => setLightboxSrc('')}
-              className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors"
+              className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -1487,27 +2081,51 @@ const DeckDetails = () => {
 
   return (
     <div
-      className="min-h-screen bg-[#030712] text-slate-100 pt-24 pb-24 px-4 sm:px-8 relative overflow-hidden"
+      className={`min-h-screen pt-24 pb-24 px-4 sm:px-8 relative overflow-hidden font-['Readex_Pro',sans-serif] transition-colors duration-300 selection:bg-cyan-500/30 ${
+        isLight
+          ? 'bg-[#F4F6FA] text-slate-800 selection:text-cyan-900'
+          : 'bg-[#030712] text-slate-100 selection:text-cyan-200'
+      }`}
       dir="rtl"
     >
-      <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[900px] h-[340px] bg-cyan-500/5 blur-[130px] rounded-full" />
+      <div
+        className={`pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 w-[900px] h-[340px] blur-[130px] rounded-full ${
+          isLight ? 'bg-cyan-500/8' : 'bg-cyan-500/5'
+        }`}
+      />
 
       <div className="max-w-7xl mx-auto space-y-8 relative z-10">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-4 border-b pb-5 ${
+            isLight ? 'border-slate-200/90' : 'border-slate-800/80'
+          }`}
+        >
           <Link
             to="/decks"
-            className="text-xs font-bold text-slate-400 hover:text-cyan-400 flex items-center gap-1.5 transition-colors"
+            className={`text-xs font-bold flex items-center gap-1.5 transition-colors ${
+              isLight
+                ? 'text-slate-600 hover:text-cyan-700'
+                : 'text-slate-400 hover:text-cyan-400'
+            }`}
           >
             <ArrowRight size={15} /> العودة إلى غرفة الأدلة البصرية
           </Link>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="bg-slate-900/90 border border-slate-800 p-1 rounded-xl flex items-center gap-1">
+            <div
+              className={`border p-1 rounded-xl flex items-center gap-1 ${
+                isLight
+                  ? 'bg-white border-slate-200 shadow-xs'
+                  : 'bg-slate-900/90 border-slate-800'
+              }`}
+            >
               <button
                 onClick={() => setViewMode('focus')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                   viewMode === 'focus'
                     ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : isLight
+                    ? 'text-slate-600 hover:text-slate-900'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -1515,9 +2133,11 @@ const DeckDetails = () => {
               </button>
               <button
                 onClick={() => setViewMode('grid')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer ${
                   viewMode === 'grid'
                     ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : isLight
+                    ? 'text-slate-600 hover:text-slate-900'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -1528,7 +2148,11 @@ const DeckDetails = () => {
             <button
               onClick={() => triggerDeepEnrichment(deck._id || deckParam, true)}
               disabled={enriching}
-              className="bg-slate-900/90 border border-cyan-500/30 hover:border-cyan-400 text-xs font-black text-cyan-300 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all disabled:opacity-50"
+              className={`border text-xs font-black px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer ${
+                isLight
+                  ? 'bg-cyan-50 border-cyan-200 hover:border-cyan-400 text-cyan-800'
+                  : 'bg-slate-900/90 border-cyan-500/30 hover:border-cyan-400 text-cyan-300'
+              }`}
             >
               <RefreshCw size={13} className={enriching ? 'animate-spin' : ''} />
               {enriching ? 'جاري التعميق...' : 'تعميق بالذكاء الاصطناعي'}
@@ -1536,46 +2160,97 @@ const DeckDetails = () => {
 
             <button
               onClick={handleCopyFullBrief}
-              className="bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 text-xs font-bold text-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+              className={`border text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                isLight
+                  ? 'bg-white border-slate-200 hover:border-emerald-400 text-slate-700 shadow-xs'
+                  : 'bg-slate-900/90 border-slate-800 hover:border-emerald-500/40 text-slate-200'
+              }`}
             >
-              {copiedBrief ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
+              {copiedBrief ? (
+                <Check size={14} className={isLight ? 'text-emerald-600' : 'text-emerald-400'} />
+              ) : (
+                <Copy size={14} />
+              )}
               {copiedBrief ? 'تم نسخ الملف الكامل' : 'نسخ الملف الهندسي'}
             </button>
 
             <button
               onClick={handleShareLink}
-              className="bg-slate-900/90 border border-slate-800 hover:border-cyan-500/40 text-xs font-bold text-slate-200 px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all"
+              className={`border text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer ${
+                isLight
+                  ? 'bg-white border-slate-200 hover:border-cyan-400 text-slate-700 shadow-xs'
+                  : 'bg-slate-900/90 border-slate-800 hover:border-cyan-500/40 text-slate-200'
+              }`}
             >
-              {copiedLink ? <CheckCircle2 size={14} className="text-emerald-400" /> : <Share2 size={14} />}
+              {copiedLink ? (
+                <CheckCircle2
+                  size={14}
+                  className={isLight ? 'text-emerald-600' : 'text-emerald-400'}
+                />
+              ) : (
+                <Share2 size={14} />
+              )}
               {copiedLink ? 'تم النسخ' : 'مشاركة'}
             </button>
           </div>
         </div>
 
-        <div className="bg-gradient-to-l from-slate-900/90 via-slate-900/60 to-[#060B16] border border-slate-800/90 rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-2xl">
+        <div
+          className={`border rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 transition-colors ${
+            isLight
+              ? 'bg-white border-slate-200/90 shadow-[0_12px_32px_rgba(15,23,42,0.05)]'
+              : 'bg-gradient-to-l from-slate-900/90 via-slate-900/60 to-[#060B16] border-slate-800/90 shadow-2xl'
+          }`}
+        >
           <div className="space-y-3 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black border ${
+                  isLight
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                }`}
+              >
                 <Terminal size={12} /> TACTICAL PLAYBOOK • {totalItems} PHASES
               </span>
               {deck.category && (
-                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-slate-950 border border-slate-800 text-cyan-400">
+                <span
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                    isLight
+                      ? 'bg-cyan-50 border-cyan-200 text-cyan-800'
+                      : 'bg-slate-950 border-slate-800 text-cyan-400'
+                  }`}
+                >
                   {deck.category}
                 </span>
               )}
               {triggerKeyword && (
-                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                <span
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                    isLight
+                      ? 'bg-amber-50 border-amber-200 text-amber-800'
+                      : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                  }`}
+                >
                   💬 "{triggerKeyword}"
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-4xl font-black text-white leading-tight tracking-tight">
+            <h1
+              className={`text-2xl sm:text-4xl font-black leading-tight tracking-tight ${
+                isLight ? 'text-slate-900' : 'text-white'
+              }`}
+            >
               {deckTitle.replace(/\*/g, '')}
             </h1>
 
             {deckExcerpt && (
-              <p className="text-sm text-slate-400 leading-relaxed max-w-2xl">
+              <p
+                className={`text-sm leading-relaxed max-w-2xl ${
+                  isLight ? 'text-slate-600' : 'text-slate-400'
+                }`}
+              >
                 {deckExcerpt.replace(/\*/g, '')}
               </p>
             )}
@@ -1585,7 +2260,11 @@ const DeckDetails = () => {
             {hasValidCoverImage && (
               <div
                 onClick={() => setLightboxSrc(deckCoverImage)}
-                className="group relative rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 cursor-pointer shadow-lg aspect-video"
+                className={`group relative rounded-2xl overflow-hidden border cursor-pointer shadow-lg aspect-video ${
+                  isLight
+                    ? 'border-slate-200 bg-slate-100'
+                    : 'border-slate-800 bg-slate-950'
+                }`}
               >
                 <img
                   src={deckCoverImage}
@@ -1602,14 +2281,32 @@ const DeckDetails = () => {
               </div>
             )}
 
-            <div className="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+            <div
+              className={`border rounded-2xl p-4 space-y-2.5 ${
+                isLight
+                  ? 'bg-slate-50/90 border-slate-200'
+                  : 'bg-slate-950/90 border-slate-800'
+              }`}
+            >
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-400 font-bold">نسبة الاستيعاب</span>
-                <span className="font-mono font-black text-cyan-400">
-                  {safeActiveIdx + 1}/{totalItems} ({Math.round(((safeActiveIdx + 1) / totalItems) * 100)}%)
+                <span className={`font-bold ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                  نسبة الاستيعاب
+                </span>
+                <span
+                  dir="ltr"
+                  className={`font-mono font-black ${
+                    isLight ? 'text-cyan-700' : 'text-cyan-400'
+                  }`}
+                >
+                  {safeActiveIdx + 1}/{totalItems} (
+                  {Math.round(((safeActiveIdx + 1) / totalItems) * 100)}%)
                 </span>
               </div>
-              <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+              <div
+                className={`w-full h-2 rounded-full overflow-hidden ${
+                  isLight ? 'bg-slate-200' : 'bg-slate-900'
+                }`}
+              >
                 <div
                   className="h-full bg-gradient-to-l from-cyan-400 to-emerald-400 transition-all duration-300"
                   style={{ width: `${((safeActiveIdx + 1) / totalItems) * 100}%` }}
@@ -1620,7 +2317,13 @@ const DeckDetails = () => {
         </div>
 
         {enrichError && (
-          <div className="bg-amber-950/30 border border-amber-500/30 rounded-2xl px-5 py-3 text-xs font-bold text-amber-300">
+          <div
+            className={`border rounded-2xl px-5 py-3 text-xs font-bold ${
+              isLight
+                ? 'bg-amber-50 border-amber-200 text-amber-900'
+                : 'bg-amber-950/30 border-amber-500/30 text-amber-300'
+            }`}
+          >
             {enrichError}
           </div>
         )}
@@ -1638,10 +2341,14 @@ const DeckDetails = () => {
                     setActiveIdx(idx);
                     setViewMode('focus');
                   }}
-                  className={`cursor-pointer rounded-3xl overflow-hidden border transition-all flex flex-col justify-between shadow-xl hover:-translate-y-1 ${
+                  className={`cursor-pointer rounded-3xl overflow-hidden border transition-all flex flex-col justify-between hover:-translate-y-1 ${
                     idx === safeActiveIdx
-                      ? 'bg-cyan-950/20 border-cyan-500/50'
-                      : 'bg-slate-900/75 border-slate-800 hover:border-cyan-500/40'
+                      ? isLight
+                        ? 'bg-cyan-50/60 border-cyan-400 shadow-md'
+                        : 'bg-cyan-950/20 border-cyan-500/50 shadow-xl'
+                      : isLight
+                      ? 'bg-white border-slate-200 hover:border-cyan-400 shadow-[0_8px_24px_rgba(15,23,42,0.04)]'
+                      : 'bg-slate-900/75 border-slate-800 hover:border-cyan-500/40 shadow-xl'
                   }`}
                 >
                   {validImg ? (
@@ -1661,11 +2368,21 @@ const DeckDetails = () => {
                     />
                   )}
 
-                  <div className="p-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                    <span className="font-black text-white truncate max-w-[200px]">
+                  <div
+                    className={`p-4 border-t flex items-center justify-between text-xs ${
+                      isLight ? 'border-slate-200' : 'border-slate-800/80'
+                    }`}
+                  >
+                    <span
+                      className={`font-black truncate max-w-[200px] ${
+                        isLight ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
                       {(s?.title || `المرحلة ${idx + 1}`).replace(/\*/g, '')}
                     </span>
-                    <span className="text-cyan-400 font-bold shrink-0">عرض التفاصيل ◄</span>
+                    <span className={`font-bold shrink-0 ${isLight ? 'text-cyan-700' : 'text-cyan-400'}`}>
+                      عرض التفاصيل ◄
+                    </span>
                   </div>
                 </div>
               );
@@ -1674,7 +2391,13 @@ const DeckDetails = () => {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center space-y-4">
-              <div className="relative w-full max-w-[440px] rounded-3xl overflow-hidden border border-slate-800 shadow-2xl bg-[#05070A]">
+              <div
+                className={`relative w-full max-w-[440px] rounded-3xl overflow-hidden border shadow-2xl ${
+                  isLight
+                    ? 'border-slate-200 bg-white'
+                    : 'border-slate-800 bg-[#05070A]'
+                }`}
+              >
                 {hasValidImage ? (
                   <>
                     <img
@@ -1686,7 +2409,7 @@ const DeckDetails = () => {
                     />
                     <button
                       onClick={() => setLightboxSrc(currentImage)}
-                      className="absolute top-3 left-3 px-2.5 py-1.5 rounded-xl bg-slate-950/85 border border-slate-700 text-[11px] font-bold text-cyan-300 flex items-center gap-1 hover:border-cyan-400 transition-colors"
+                      className="absolute top-3 left-3 px-2.5 py-1.5 rounded-xl bg-slate-950/85 border border-slate-700 text-[11px] font-bold text-cyan-300 flex items-center gap-1 hover:border-cyan-400 transition-colors cursor-pointer"
                     >
                       <Maximize2 size={12} /> تكبير
                     </button>
@@ -1704,7 +2427,7 @@ const DeckDetails = () => {
                 <button
                   onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
                   disabled={safeActiveIdx === 0}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20 cursor-pointer"
                 >
                   <ChevronRight size={20} />
                 </button>
@@ -1712,7 +2435,7 @@ const DeckDetails = () => {
                 <button
                   onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1))}
                   disabled={safeActiveIdx === totalItems - 1}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-xl bg-slate-950/85 border border-slate-700 text-white flex items-center justify-center disabled:opacity-20 cursor-pointer"
                 >
                   <ChevronLeft size={20} />
                 </button>
@@ -1720,60 +2443,116 @@ const DeckDetails = () => {
             </div>
 
             <div className="lg:col-span-7 space-y-6">
-              <div className="bg-slate-900/75 border border-slate-800 rounded-3xl p-6 md:p-8 space-y-6 shadow-xl">
+              <div
+                className={`border rounded-3xl p-6 md:p-8 space-y-6 transition-colors ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 shadow-[0_12px_32px_rgba(15,23,42,0.05)]'
+                    : 'bg-slate-900/75 border-slate-800 shadow-xl'
+                }`}
+              >
                 {currentSlide && (
                   <>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-mono font-black text-cyan-400 bg-cyan-500/10 border border-cyan-500/30 px-3 py-1 rounded-full">
+                      <span
+                        className={`text-xs font-mono font-black border px-3 py-1 rounded-full ${
+                          isLight
+                            ? 'text-cyan-800 bg-cyan-50 border-cyan-200'
+                            : 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30'
+                        }`}
+                      >
                         المرحلة {String(safeActiveIdx + 1).padStart(2, '0')} من{' '}
                         {String(totalItems).padStart(2, '0')}
                       </span>
                     </div>
 
-                    <h2 className="text-2xl md:text-3xl font-black text-white leading-snug">
+                    <h2
+                      className={`text-2xl md:text-3xl font-black leading-snug ${
+                        isLight ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
                       {(currentSlide.title || `المرحلة ${safeActiveIdx + 1}`).replace(/\*/g, '')}
                     </h2>
 
                     {currentSlide.text && (
-                      <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 text-sm text-slate-300 leading-relaxed">
-                        {renderHighlightedText(currentSlide.text)}
+                      <div
+                        className={`p-4 rounded-2xl border text-sm leading-relaxed ${
+                          isLight
+                            ? 'bg-slate-50 border-slate-200 text-slate-700'
+                            : 'bg-slate-950/90 border-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {renderHighlightedText(currentSlide.text, isLight)}
                       </div>
                     )}
 
                     {deepDive?.deepExplanation && (
                       <div className="space-y-2">
-                        <div className="text-xs font-black text-cyan-400 flex items-center gap-1.5">
+                        <div
+                          className={`text-xs font-black flex items-center gap-1.5 ${
+                            isLight ? 'text-cyan-700' : 'text-cyan-400'
+                          }`}
+                        >
                           <Lightbulb size={15} /> التحليل الهندسي المعمّق
                         </div>
-                        <p className="text-sm text-slate-200 leading-loose bg-slate-950/60 border border-slate-800 p-4 rounded-2xl">
-                          {renderHighlightedText(deepDive.deepExplanation)}
+                        <p
+                          className={`text-sm leading-loose border p-4 rounded-2xl ${
+                            isLight
+                              ? 'text-slate-700 bg-slate-50/90 border-slate-200'
+                              : 'text-slate-200 bg-slate-950/60 border-slate-800'
+                          }`}
+                        >
+                          {renderHighlightedText(deepDive.deepExplanation, isLight)}
                         </p>
                       </div>
                     )}
 
                     {deepDive?.realWorldScenario && (
-                      <div className="p-4 rounded-2xl bg-indigo-950/30 border border-indigo-500/30 text-xs sm:text-sm text-indigo-200 leading-relaxed">
+                      <div
+                        className={`p-4 rounded-2xl border text-xs sm:text-sm leading-relaxed ${
+                          isLight
+                            ? 'bg-indigo-50/80 border-indigo-200 text-indigo-950'
+                            : 'bg-indigo-950/30 border-indigo-500/30 text-indigo-200'
+                        }`}
+                      >
                         <strong>💡 سيناريو تطبيقي واقعي: </strong>
-                        {renderHighlightedText(deepDive.realWorldScenario)}
+                        {renderHighlightedText(deepDive.realWorldScenario, isLight)}
                       </div>
                     )}
 
                     {Array.isArray(deepDive?.actionableSteps) &&
                       deepDive.actionableSteps.length > 0 && (
                         <div className="space-y-2.5">
-                          <div className="text-xs font-black text-emerald-400 flex items-center gap-1.5">
+                          <div
+                            className={`text-xs font-black flex items-center gap-1.5 ${
+                              isLight ? 'text-emerald-700' : 'text-emerald-400'
+                            }`}
+                          >
                             <Activity size={15} /> خطوات التنفيذ العملية
                           </div>
-                          <ul className="space-y-2 bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+                          <ul
+                            className={`space-y-2 border rounded-2xl p-4 ${
+                              isLight
+                                ? 'bg-slate-50/90 border-slate-200'
+                                : 'bg-slate-950/70 border-slate-800'
+                            }`}
+                          >
                             {deepDive.actionableSteps.map((st, k) => (
                               <li
                                 key={k}
-                                className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200"
+                                className={`flex items-start gap-2.5 text-xs sm:text-sm ${
+                                  isLight ? 'text-slate-700' : 'text-slate-200'
+                                }`}
                               >
-                                <span className="w-5 h-5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5">
+                                <span
+                                  className={`w-5 h-5 rounded-md border font-mono text-[11px] font-black flex items-center justify-center shrink-0 mt-0.5 ${
+                                    isLight
+                                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                  }`}
+                                >
                                   {k + 1}
                                 </span>
-                                <span>{renderHighlightedText(String(st))}</span>
+                                <span>{renderHighlightedText(String(st), isLight)}</span>
                               </li>
                             ))}
                           </ul>
@@ -1783,14 +2562,22 @@ const DeckDetails = () => {
                     {deepDive?.blueprintCode && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-black text-purple-300">
+                          <span
+                            className={`text-xs font-black ${
+                              isLight ? 'text-purple-700' : 'text-purple-300'
+                            }`}
+                          >
                             {deepDive.blueprintTitle || 'قالب التطبيق'}
                           </span>
                           <button
                             onClick={() =>
                               handleCopySnippet(deepDive.blueprintCode, `legacy_${safeActiveIdx}`)
                             }
-                            className="text-xs text-cyan-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg flex items-center gap-1"
+                            className={`text-xs border px-2.5 py-1 rounded-lg flex items-center gap-1 font-bold cursor-pointer ${
+                              isLight
+                                ? 'text-cyan-800 bg-cyan-50 border-cyan-200 hover:bg-cyan-100'
+                                : 'text-cyan-300 bg-slate-950 border-slate-800'
+                            }`}
                           >
                             {copiedKey === `legacy_${safeActiveIdx}` ? (
                               <>
@@ -1805,7 +2592,7 @@ const DeckDetails = () => {
                         </div>
                         <pre
                           dir="ltr"
-                          className="p-4 rounded-2xl bg-[#04070E] border border-slate-800 text-xs font-mono text-cyan-200 overflow-x-auto whitespace-pre-wrap"
+                          className="p-4 rounded-2xl bg-[#050914] border border-slate-800 text-xs font-mono text-cyan-200 overflow-x-auto whitespace-pre-wrap shadow-md"
                         >
                           {deepDive.blueprintCode}
                         </pre>
@@ -1813,19 +2600,38 @@ const DeckDetails = () => {
                     )}
 
                     {deepDive?.proPitfall && (
-                      <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 text-xs sm:text-sm text-amber-200 flex items-start gap-2.5">
-                        <AlertTriangle size={18} className="text-amber-400 shrink-0 mt-0.5" />
-                        <span>{renderHighlightedText(deepDive.proPitfall)}</span>
+                      <div
+                        className={`p-4 rounded-2xl border text-xs sm:text-sm flex items-start gap-2.5 ${
+                          isLight
+                            ? 'bg-amber-50/75 border-amber-200 text-amber-950'
+                            : 'bg-amber-950/20 border-amber-500/30 text-amber-200'
+                        }`}
+                      >
+                        <AlertTriangle
+                          size={18}
+                          className={`shrink-0 mt-0.5 ${
+                            isLight ? 'text-amber-600' : 'text-amber-400'
+                          }`}
+                        />
+                        <span>{renderHighlightedText(deepDive.proPitfall, isLight)}</span>
                       </div>
                     )}
                   </>
                 )}
 
-                <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-3">
+                <div
+                  className={`pt-4 border-t flex items-center justify-between gap-3 ${
+                    isLight ? 'border-slate-200' : 'border-slate-800/80'
+                  }`}
+                >
                   <button
                     onClick={() => setActiveIdx((prev) => Math.max(prev - 1, 0))}
                     disabled={safeActiveIdx === 0}
-                    className="px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-300 hover:border-slate-600 disabled:opacity-30 flex items-center gap-1.5 transition-all"
+                    className={`px-4 py-2.5 rounded-xl border text-xs font-bold disabled:opacity-30 flex items-center gap-1.5 transition-all cursor-pointer ${
+                      isLight
+                        ? 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-300'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                    }`}
                   >
                     <ChevronRight size={15} /> الشريحة السابقة
                   </button>
@@ -1833,7 +2639,7 @@ const DeckDetails = () => {
                   <button
                     onClick={() => setActiveIdx((prev) => Math.min(prev + 1, totalItems - 1))}
                     disabled={safeActiveIdx === totalItems - 1}
-                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black disabled:opacity-30 flex items-center gap-1.5 transition-all"
+                    className="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black disabled:opacity-30 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
                   >
                     الشريحة التالية <ChevronLeft size={15} />
                   </button>
@@ -1852,7 +2658,11 @@ const DeckDetails = () => {
 
                 <Link
                   to={pulseTarget}
-                  className="bg-slate-950 hover:bg-slate-900 border border-cyan-500/40 text-cyan-300 font-bold text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 transition-all"
+                  className={`border font-bold text-xs sm:text-sm py-4 px-5 rounded-2xl flex items-center justify-center gap-2.5 transition-all ${
+                    isLight
+                      ? 'bg-white hover:bg-slate-50 border-cyan-300 text-cyan-800 shadow-xs'
+                      : 'bg-slate-950 hover:bg-slate-900 border-cyan-500/40 text-cyan-300'
+                  }`}
                 >
                   <BookOpen size={18} />
                   <span>استكشاف مقالات XERIV Pulse</span>
@@ -1870,7 +2680,7 @@ const DeckDetails = () => {
         >
           <button
             onClick={() => setLightboxSrc('')}
-            className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors"
+            className="absolute top-6 left-6 w-11 h-11 rounded-full bg-slate-900 border border-slate-700 text-white flex items-center justify-center hover:border-cyan-400 transition-colors cursor-pointer"
           >
             <X size={20} />
           </button>
