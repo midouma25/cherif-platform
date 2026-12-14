@@ -289,10 +289,13 @@ const Systems = () => {
       {/* 1. غرفة العمليات وخارطة التطوير (Sora-Grade Asymmetric Hero)          */}
       {/* ===================================================================== */}
       <section
-        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 ${
-          isLight ? 'border-b border-slate-200/80' : ''
+        data-theme="dark"
+        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 bg-[#030712] border-b ${
+          isLight ? 'border-slate-200/80' : 'border-white/[0.07]'
         }`}
+        style={{ backgroundColor: '#030712' }}
       >
+        {/* الفيديو الخلفي الحي بوضوح كامل في كلا الوضعين دون أي ضباب أبيض */}
         <XerivDynamicSlot
           slotId="systems_hero"
           variant="background"
@@ -303,10 +306,19 @@ const Systems = () => {
           }`}
         />
 
-        {/* أقنعة الحواف السوداء في الوضع الليلي فقط (محذوفة تماماً في الوضع المضيء) */}
+        {/* تدرج خفيف خلف منطقة النص الأيمن لضمان قراءة فائقة الوضوح فوق إضاءة المشهد */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: isLight
+              ? 'linear-gradient(to left, rgba(3, 7, 18, 0.72) 0%, rgba(3, 7, 18, 0.28) 52%, transparent 100%)'
+              : 'linear-gradient(to left, rgba(3, 7, 18, 0.88) 0%, rgba(3, 7, 18, 0.42) 55%, transparent 100%)'
+          }}
+        />
+
+        {/* أقنعة الحواف السوداء في الوضع الليلي فقط */}
         {!isLight && (
           <>
-            <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/88 via-[#030712]/42 to-transparent pointer-events-none" />
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
             <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/65 to-transparent pointer-events-none" />
           </>
@@ -314,62 +326,46 @@ const Systems = () => {
 
         <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* الجانب الأيمن (7 أعمدة): رسالة تجارية مختصرة */}
-          <div
-            className={`lg:col-span-7 space-y-6 text-right transition-all ${
-              isLight
-                ? 'bg-white/82 backdrop-blur-2xl border border-white/95 ring-1 ring-inset ring-white rounded-[2rem] p-6 sm:p-8 shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
-                : ''
-            }`}
-          >
+          <div className="lg:col-span-7 space-y-6 text-right">
             <div className="flex flex-wrap items-center gap-2.5">
               <div
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-widest uppercase backdrop-blur-xl ${
-                  isLight
-                    ? 'bg-cyan-50/90 border-cyan-200 text-cyan-800 shadow-sm'
-                    : 'bg-[#030712]/65 border-cyan-400/40 text-cyan-300'
-                }`}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-widest uppercase backdrop-blur-xl bg-[#030712]/80 border-cyan-400/45 text-cyan-300"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(34, 211, 238, 0.45)',
+                  color: '#67E8F9'
+                }}
               >
-                <Cpu size={14} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
+                <Cpu size={14} className="text-cyan-400" />
                 <span>XERIV SYSTEMS // B2B INFRASTRUCTURE</span>
               </div>
 
               <div
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold backdrop-blur-xl ${
-                  isLight
-                    ? 'bg-amber-50/95 border-amber-300 text-amber-900 shadow-sm'
-                    : 'bg-[#030712]/65 border-amber-400/45 text-amber-300'
-                }`}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-bold backdrop-blur-xl bg-[#030712]/80 border-amber-400/45 text-amber-300"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(251, 191, 36, 0.45)',
+                  color: '#FCD34D'
+                }}
               >
-                <span className={`w-2 h-2 rounded-full animate-ping ${isLight ? 'bg-amber-600' : 'bg-amber-400'}`} />
+                <span className="w-2 h-2 rounded-full animate-ping bg-amber-400" />
                 <span>Pre-Release</span>
               </div>
             </div>
 
             <h1
-              className={`heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] ${
-                isLight
-                  ? 'text-slate-950'
-                  : 'text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]'
-              }`}
+              className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.95)]"
+              style={{ color: '#FFFFFF' }}
             >
               أنظمة تشغيل مؤسسية
-              <span
-                className={`block mt-1 text-transparent bg-clip-text bg-gradient-to-l ${
-                  isLight
-                    ? 'from-slate-900 via-cyan-800 to-sky-700'
-                    : 'from-white via-cyan-200 to-sky-400'
-                }`}
-              >
+              <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-l from-white via-cyan-200 to-sky-400">
                 تُدار بالذكاء وتعمل بلا توقف
               </span>
             </h1>
 
             <p
-              className={`text-sm sm:text-base md:text-lg max-w-xl leading-[1.8] ${
-                isLight
-                  ? 'text-slate-700 font-medium'
-                  : 'text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
-              }`}
+              className="text-sm sm:text-base md:text-lg max-w-xl leading-[1.8] text-slate-200 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.95)]"
+              style={{ color: '#E2E8F0' }}
             >
               نبني محركات ERP ونقاط بيع ومنصات تداول خوارزمية عالية الاعتمادية — مصممة لرفع كفاءة الشركات وحماية سيادة بياناتها بالكامل
             </p>
@@ -377,33 +373,36 @@ const Systems = () => {
             {/* مؤشرات المعايير الهندسية */}
             <div className="flex flex-wrap items-center gap-2.5">
               <span
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold ${
-                  isLight
-                    ? 'bg-white/95 border-slate-200 text-slate-800 shadow-sm'
-                    : 'bg-[#030712]/65 border-white/15 text-slate-100'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold bg-[#030712]/80 border-white/20 text-slate-100"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(255, 255, 255, 0.2)',
+                  color: '#F1F5F9'
+                }}
               >
-                <Zap size={14} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
+                <Zap size={14} className="text-cyan-400" />
                 استجابة &lt; 0.1s
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold ${
-                  isLight
-                    ? 'bg-white/95 border-slate-200 text-slate-800 shadow-sm'
-                    : 'bg-[#030712]/65 border-white/15 text-slate-100'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold bg-[#030712]/80 border-white/20 text-slate-100"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(255, 255, 255, 0.2)',
+                  color: '#F1F5F9'
+                }}
               >
-                <Shield size={14} className={isLight ? 'text-emerald-700' : 'text-emerald-400'} />
+                <Shield size={14} className="text-emerald-400" />
                 معمارية Offline-First
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold ${
-                  isLight
-                    ? 'bg-amber-50/95 border-amber-300 text-amber-900 shadow-sm'
-                    : 'bg-[#030712]/65 border-amber-400/35 text-amber-200'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold bg-[#030712]/80 border-amber-400/40 text-amber-200"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(251, 191, 36, 0.4)',
+                  color: '#FDE68A'
+                }}
               >
-                <Wrench size={14} className={isLight ? 'text-amber-700' : 'text-amber-400'} />
+                <Wrench size={14} className="text-amber-400" />
                 سيادة كاملة للبيانات
               </span>
             </div>
@@ -414,11 +413,8 @@ const Systems = () => {
                 onClick={() =>
                   document.getElementById('systems-arsenal')?.scrollIntoView({ behavior: 'smooth' })
                 }
-                className={`px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer ${
-                  isLight
-                    ? 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_10px_25px_rgba(15,23,42,0.18)]'
-                    : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-[0_0_35px_rgba(34,211,238,0.4)]'
-                }`}
+                className="px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-[0_0_35px_rgba(34,211,238,0.4)]"
+                style={{ backgroundColor: '#22D3EE', color: '#020617' }}
               >
                 <span>استكشف الأنظمة ({products.length})</span>
                 <ChevronDown size={17} />
@@ -427,13 +423,14 @@ const Systems = () => {
               <button
                 type="button"
                 onClick={() => openEarlyAccessModal('XERIV ERP & POS System', 'early_access')}
-                className={`px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all backdrop-blur-xl cursor-pointer ${
-                  isLight
-                    ? 'bg-white/95 hover:bg-white text-slate-900 border border-amber-400 hover:border-amber-500 shadow-sm'
-                    : 'bg-[#030712]/70 hover:bg-[#070D19]/90 text-white border border-amber-400/50 hover:border-amber-300'
-                }`}
+                className="px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all backdrop-blur-xl cursor-pointer bg-[#030712]/85 hover:bg-[#070D19] text-white border border-amber-400/50 hover:border-amber-300"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                  borderColor: 'rgba(251, 191, 36, 0.5)',
+                  color: '#FFFFFF'
+                }}
               >
-                <Sparkles size={16} className={isLight ? 'text-amber-600' : 'text-amber-400'} />
+                <Sparkles size={16} className="text-amber-400" />
                 <span>احجز الوصول المبكر</span>
               </button>
             </div>
@@ -442,72 +439,71 @@ const Systems = () => {
           {/* الجانب الأيسر (5 أعمدة): محاكي متابعة تقدم البناء الهندسي */}
           <div className="lg:col-span-5">
             <div
-              className={`backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all ${
-                isLight
-                  ? 'bg-white/88 border-white/95 ring-1 ring-inset ring-white shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
-                  : 'bg-[#050A15]/68 border-cyan-400/30 shadow-[0_25px_70px_rgba(0,0,0,0.75)]'
-              }`}
+              className="backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all bg-[#050A15]/85 border-cyan-400/40 shadow-[0_25px_75px_rgba(0,0,0,0.8)]"
+              style={{
+                backgroundColor: 'rgba(5, 10, 21, 0.86)',
+                borderColor: 'rgba(34, 211, 238, 0.4)'
+              }}
             >
-              <div
-                className={`absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent ${
-                  isLight ? 'via-cyan-600' : 'via-amber-400'
-                } to-transparent`}
-              />
+              <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
 
               <div
-                className={`flex items-center justify-between border-b pb-3.5 ${
-                  isLight ? 'border-slate-200' : 'border-white/10'
-                }`}
+                className="flex items-center justify-between border-b pb-3.5 border-white/15"
+                style={{ borderColor: 'rgba(255, 255, 255, 0.15)' }}
               >
                 <div className="flex items-center gap-2">
-                  <Gauge size={16} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
+                  <Gauge size={16} className="text-cyan-400" />
                   <span
-                    className={`text-xs font-mono font-bold uppercase ${
-                      isLight ? 'text-slate-950' : 'text-white'
-                    }`}
+                    className="text-xs font-mono font-bold uppercase text-white"
                     dir="ltr"
+                    style={{ color: '#FFFFFF' }}
                   >
                     BUILD MONITOR
                   </span>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${
-                    isLight
-                      ? 'text-amber-800 bg-amber-50 border-amber-200'
-                      : 'text-amber-300 bg-amber-500/15 border-amber-400/35'
-                  }`}
+                  className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border text-amber-300 bg-amber-500/15 border-amber-400/40"
+                  style={{
+                    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                    borderColor: 'rgba(251, 191, 36, 0.4)',
+                    color: '#FCD34D'
+                  }}
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${isLight ? 'bg-amber-600' : 'bg-amber-400'}`} />
+                  <span className="w-1.5 h-1.5 rounded-full animate-pulse bg-amber-400" />
                   IN_DEVELOPMENT
                 </span>
               </div>
 
               {/* أزرار التبديل بين الأنظمة */}
               <div
-                className={`grid grid-cols-3 gap-2 p-1.5 rounded-2xl border ${
-                  isLight
-                    ? 'bg-slate-100 border-slate-200'
-                    : 'bg-[#030712]/70 border-white/10'
-                }`}
+                className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl border bg-[#030712]/85 border-white/15"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                  borderColor: 'rgba(255, 255, 255, 0.15)'
+                }}
               >
-                {HERO_INSPECTOR_NODES.map((node, idx) => (
-                  <button
-                    key={node.id}
-                    type="button"
-                    onClick={() => setActiveNodeIdx(idx)}
-                    className={`py-2 px-2 rounded-xl text-[11px] font-mono font-bold transition-all cursor-pointer ${
-                      activeNodeIdx === idx
-                        ? isLight
-                          ? 'bg-slate-950 text-white shadow-sm'
-                          : 'bg-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.35)]'
-                        : isLight
-                          ? 'text-slate-600 hover:text-slate-950'
+                {HERO_INSPECTOR_NODES.map((node, idx) => {
+                  const isActive = activeNodeIdx === idx;
+                  return (
+                    <button
+                      key={node.id}
+                      type="button"
+                      onClick={() => setActiveNodeIdx(idx)}
+                      className={`py-2 px-2 rounded-xl text-[11px] font-mono font-bold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.35)]'
                           : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {node.id.toUpperCase()}
-                  </button>
-                ))}
+                      }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: '#22D3EE', color: '#020617' }
+                          : { color: '#CBD5E1' }
+                      }
+                    >
+                      {node.id.toUpperCase()}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* بيانات النظام المختار */}
@@ -515,28 +511,27 @@ const Systems = () => {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p
-                      className={`text-[10px] font-mono font-bold ${
-                        isLight ? 'text-cyan-700' : 'text-cyan-300'
-                      }`}
+                      className="text-[10px] font-mono font-bold text-cyan-300"
                       dir="ltr"
+                      style={{ color: '#67E8F9' }}
                     >
                       {selectedNode.code}
                     </p>
                     <h3
-                      className={`text-lg font-bold mt-0.5 ${
-                        isLight ? 'text-slate-950' : 'text-white'
-                      }`}
+                      className="text-lg font-bold mt-0.5 text-white"
                       dir="ltr"
+                      style={{ color: '#FFFFFF' }}
                     >
                       {selectedNode.name}
                     </h3>
                   </div>
                   <span
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border shrink-0 ${
-                      isLight
-                        ? 'text-amber-800 bg-amber-50 border-amber-200'
-                        : 'text-amber-300 bg-amber-950/60 border-amber-400/35'
-                    }`}
+                    className="text-[11px] font-bold px-2.5 py-1 rounded-lg border shrink-0 text-amber-300 bg-amber-950/65 border-amber-400/40"
+                    style={{
+                      backgroundColor: 'rgba(69, 26, 3, 0.65)',
+                      borderColor: 'rgba(251, 191, 36, 0.4)',
+                      color: '#FCD34D'
+                    }}
                   >
                     {selectedNode.progress}% مكتمل
                   </span>
@@ -546,32 +541,28 @@ const Systems = () => {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
                     <span
-                      className={`flex items-center gap-1 ${
-                        isLight ? 'text-slate-700 font-medium' : 'text-slate-200'
-                      }`}
+                      className="flex items-center gap-1 text-slate-200"
+                      style={{ color: '#E2E8F0' }}
                     >
-                      <Clock size={12} className={isLight ? 'text-amber-600' : 'text-amber-400'} />{' '}
+                      <Clock size={12} className="text-amber-400" />{' '}
                       {selectedNode.stage}
                     </span>
                     <span
-                      className={`font-mono font-bold ${
-                        isLight ? 'text-amber-700' : 'text-amber-300'
-                      }`}
+                      className="font-mono font-bold text-amber-300"
+                      style={{ color: '#FCD34D' }}
                     >
                       {selectedNode.progress}%
                     </span>
                   </div>
                   <div
-                    className={`w-full h-2 rounded-full overflow-hidden border ${
-                      isLight
-                        ? 'bg-slate-100 border-slate-200'
-                        : 'bg-[#030712]/80 border-white/10'
-                    }`}
+                    className="w-full h-2 rounded-full overflow-hidden border bg-[#030712]/90 border-white/15"
+                    style={{
+                      backgroundColor: 'rgba(3, 7, 18, 0.9)',
+                      borderColor: 'rgba(255, 255, 255, 0.15)'
+                    }}
                   >
                     <div
-                      className={`h-full bg-gradient-to-l rounded-full transition-all duration-500 ${
-                        isLight ? 'from-amber-500 to-cyan-600' : 'from-amber-400 to-cyan-400'
-                      }`}
+                      className="h-full bg-gradient-to-l rounded-full transition-all duration-500 from-amber-400 to-cyan-400"
                       style={{ width: `${selectedNode.progress}%` }}
                     />
                   </div>
@@ -579,33 +570,41 @@ const Systems = () => {
 
                 <div className="grid grid-cols-2 gap-3" dir="ltr">
                   <div
-                    className={`border rounded-2xl p-3.5 ${
-                      isLight
-                        ? 'bg-slate-50 border-slate-200'
-                        : 'bg-[#030712]/65 border-white/10'
-                    }`}
+                    className="border rounded-2xl p-3.5 bg-[#030712]/80 border-white/15"
+                    style={{
+                      backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                      borderColor: 'rgba(255, 255, 255, 0.15)'
+                    }}
                   >
-                    <span className="text-[10px] font-mono text-slate-500 block">TARGET LATENCY</span>
                     <span
-                      className={`text-base font-bold font-mono mt-0.5 block ${
-                        isLight ? 'text-cyan-700' : 'text-cyan-300'
-                      }`}
+                      className="text-[10px] font-mono text-slate-400 block"
+                      style={{ color: '#94A3B8' }}
+                    >
+                      TARGET LATENCY
+                    </span>
+                    <span
+                      className="text-base font-bold font-mono mt-0.5 block text-cyan-300"
+                      style={{ color: '#67E8F9' }}
                     >
                       {selectedNode.latency}
                     </span>
                   </div>
                   <div
-                    className={`border rounded-2xl p-3.5 ${
-                      isLight
-                        ? 'bg-slate-50 border-slate-200'
-                        : 'bg-[#030712]/65 border-white/10'
-                    }`}
+                    className="border rounded-2xl p-3.5 bg-[#030712]/80 border-white/15"
+                    style={{
+                      backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                      borderColor: 'rgba(255, 255, 255, 0.15)'
+                    }}
                   >
-                    <span className="text-[10px] font-mono text-slate-500 block">THROUGHPUT</span>
                     <span
-                      className={`text-sm font-bold font-mono mt-1 block ${
-                        isLight ? 'text-slate-950' : 'text-white'
-                      }`}
+                      className="text-[10px] font-mono text-slate-400 block"
+                      style={{ color: '#94A3B8' }}
+                    >
+                      THROUGHPUT
+                    </span>
+                    <span
+                      className="text-sm font-bold font-mono mt-1 block text-white"
+                      style={{ color: '#FFFFFF' }}
                     >
                       {selectedNode.throughput}
                     </span>
@@ -616,19 +615,21 @@ const Systems = () => {
                   {selectedNode.metrics.map((m, i) => (
                     <div
                       key={i}
-                      className={`border rounded-xl p-3 text-right ${
-                        isLight
-                          ? 'bg-cyan-50/70 border-cyan-200'
-                          : 'bg-cyan-950/35 border-cyan-400/25'
-                      }`}
+                      className="border rounded-xl p-3 text-right bg-cyan-950/45 border-cyan-400/30"
+                      style={{
+                        backgroundColor: 'rgba(8, 51, 68, 0.45)',
+                        borderColor: 'rgba(34, 211, 238, 0.3)'
+                      }}
                     >
-                      <span className={`text-[10px] block ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+                      <span
+                        className="text-[10px] block text-slate-300"
+                        style={{ color: '#CBD5E1' }}
+                      >
                         {m.label}
                       </span>
                       <span
-                        className={`text-xs font-bold mt-0.5 block ${
-                          isLight ? 'text-cyan-800' : 'text-cyan-300'
-                        }`}
+                        className="text-xs font-bold mt-0.5 block text-cyan-300"
+                        style={{ color: '#67E8F9' }}
                       >
                         {m.value}
                       </span>

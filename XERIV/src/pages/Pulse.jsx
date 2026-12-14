@@ -29,41 +29,42 @@ const RADAR_TICKER_ITEMS = [
   'SYSTEM DESIGN // ZERO-DOWNTIME ARCHITECTURE'
 ];
 
-const PulseSpotlightFallback = ({ category, isLight }) => (
+const PulseSpotlightFallback = ({ category }) => (
   <div
-    className={`relative w-full aspect-video rounded-2xl overflow-hidden border flex flex-col justify-between p-5 select-none ${
-      isLight
-        ? 'border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-cyan-50/70'
-        : 'border-indigo-500/30 bg-gradient-to-br from-[#070C1B] via-[#050914] to-[#03060E]'
-    }`}
+    className="relative w-full aspect-video rounded-2xl overflow-hidden border border-indigo-400/35 bg-gradient-to-br from-[#070C1B] via-[#050914] to-[#03060E] flex flex-col justify-between p-5 select-none"
+    style={{
+      backgroundColor: '#050914',
+      borderColor: 'rgba(129, 140, 248, 0.35)'
+    }}
   >
     <div
       className="absolute inset-0 opacity-20 pointer-events-none"
       style={{
-        backgroundImage: isLight
-          ? 'linear-gradient(to right, rgba(79,70,229,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(8,145,178,0.16) 1px, transparent 1px)'
-          : 'linear-gradient(to right, rgba(99,102,241,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.18) 1px, transparent 1px)',
+        backgroundImage:
+          'linear-gradient(to right, rgba(99,102,241,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.18) 1px, transparent 1px)',
         backgroundSize: '28px 28px'
       }}
     />
 
     <div className="relative z-10 flex items-center justify-between" dir="ltr">
       <span
-        className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-mono font-bold ${
-          isLight
-            ? 'bg-white/95 border-indigo-200 text-indigo-700 shadow-sm'
-            : 'bg-slate-950/85 border-indigo-500/35 text-indigo-300'
-        }`}
+        className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-mono font-bold bg-[#030712]/90 border-indigo-400/40 text-indigo-300"
+        style={{
+          backgroundColor: 'rgba(3, 7, 18, 0.9)',
+          borderColor: 'rgba(129, 140, 248, 0.4)',
+          color: '#A5B4FC'
+        }}
       >
-        <Radio size={12} className={`animate-pulse ${isLight ? 'text-cyan-600' : 'text-cyan-400'}`} />
+        <Radio size={12} className="animate-pulse text-cyan-400" />
         XERIV PULSE // LEAD BRIEF
       </span>
       <span
-        className={`text-[10px] font-mono px-2.5 py-1 rounded-lg border ${
-          isLight
-            ? 'text-slate-600 bg-white/90 border-slate-200'
-            : 'text-slate-400 bg-slate-950/75 border-white/10'
-        }`}
+        className="text-[10px] font-mono px-2.5 py-1 rounded-lg border text-slate-300 bg-[#030712]/80 border-white/15"
+        style={{
+          backgroundColor: 'rgba(3, 7, 18, 0.8)',
+          borderColor: 'rgba(255, 255, 255, 0.15)',
+          color: '#CBD5E1'
+        }}
       >
         PULSE_FEATURED
       </span>
@@ -71,34 +72,33 @@ const PulseSpotlightFallback = ({ category, isLight }) => (
 
     <div className="relative z-10 my-auto flex flex-col items-center text-center space-y-2.5 max-w-sm mx-auto">
       <div
-        className={`w-12 h-12 rounded-2xl border flex items-center justify-center ${
-          isLight
-            ? 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm'
-            : 'bg-indigo-500/15 border-indigo-400/35 text-cyan-300 shadow-[0_0_25px_rgba(99,102,241,0.25)]'
-        }`}
+        className="w-12 h-12 rounded-2xl border flex items-center justify-center bg-indigo-500/15 border-indigo-400/40 text-cyan-300 shadow-[0_0_25px_rgba(99,102,241,0.25)]"
+        style={{
+          backgroundColor: 'rgba(99, 102, 241, 0.16)',
+          borderColor: 'rgba(129, 140, 248, 0.4)',
+          color: '#67E8F9'
+        }}
       >
         <Cpu size={24} strokeWidth={1.6} />
       </div>
       <p
-        className={`text-[11px] font-mono uppercase tracking-widest font-bold ${
-          isLight ? 'text-cyan-700' : 'text-cyan-400'
-        }`}
+        className="text-[11px] font-mono uppercase tracking-widest font-bold text-cyan-400"
+        style={{ color: '#22D3EE' }}
       >
         {category || 'SILICON VALLEY ARCHITECTURE BRIEF'}
       </p>
-      <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+      <p className="text-xs leading-relaxed text-slate-300" style={{ color: '#CBD5E1' }}>
         نافذة العرض التحليلي للمقال الرئيسي
       </p>
     </div>
 
     <div
-      className={`relative z-10 flex items-center justify-between text-[10px] font-mono text-slate-500 border-t pt-2.5 ${
-        isLight ? 'border-slate-200' : 'border-white/[0.06]'
-      }`}
+      className="relative z-10 flex items-center justify-between text-[10px] font-mono text-slate-400 border-t pt-2.5 border-white/10"
       dir="ltr"
+      style={{ borderColor: 'rgba(255, 255, 255, 0.1)', color: '#94A3B8' }}
     >
       <span>CDN: CLOUDINARY_STREAM</span>
-      <span className={`font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>
+      <span className="font-bold text-emerald-400" style={{ color: '#34D399' }}>
         ● LIVE RADAR
       </span>
     </div>
@@ -202,11 +202,13 @@ const Pulse = () => {
       {/* 1. الواجهة التحريرية الحية (Clean Editorial Radar Hero)               */}
       {/* ===================================================================== */}
       <section
-        className={`relative w-full overflow-hidden pt-24 pb-16 border-b ${
+        data-theme="dark"
+        className={`relative w-full overflow-hidden pt-24 pb-16 bg-[#030712] border-b ${
           isLight ? 'border-slate-200/80' : 'border-white/[0.07]'
         }`}
+        style={{ backgroundColor: '#030712' }}
       >
-        {/* الفيديو الخلفي الديناميكي بوضوح كامل دون أي ضباب أبيض في الوضع المضيء */}
+        {/* الفيديو الخلفي الديناميكي بوضوح كامل في كلا الوضعين دون أي ضباب أبيض */}
         <XerivDynamicSlot
           slotId="pulse_hero"
           variant="background"
@@ -217,10 +219,19 @@ const Pulse = () => {
           }`}
         />
 
-        {/* أقنعة الحواف السوداء في الوضع الليلي فقط (محذوفة تماماً في الوضع المضيء) */}
+        {/* تدرج خفيف خلف منطقة النص الأيمن لضمان قراءة فائقة الوضوح فوق إضاءة المشهد */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: isLight
+              ? 'linear-gradient(to left, rgba(3, 7, 18, 0.72) 0%, rgba(3, 7, 18, 0.28) 52%, transparent 100%)'
+              : 'linear-gradient(to left, rgba(3, 7, 18, 0.88) 0%, rgba(3, 7, 18, 0.42) 55%, transparent 100%)'
+          }}
+        />
+
+        {/* أقنعة الحواف السوداء في الوضع الليلي فقط */}
         {!isLight && (
           <>
-            <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/88 via-[#030712]/40 to-transparent pointer-events-none" />
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
             <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/65 to-transparent pointer-events-none" />
           </>
@@ -228,34 +239,28 @@ const Pulse = () => {
 
         {/* شريط الرادار الحي العلوي */}
         <div
-          className={`relative z-10 border-y backdrop-blur-xl py-2.5 px-6 mb-10 ${
-            isLight
-              ? 'border-slate-200/90 bg-white/85'
-              : 'border-indigo-400/25 bg-[#030712]/65'
-          }`}
+          className="relative z-10 border-y backdrop-blur-xl py-2.5 px-6 mb-10 border-indigo-400/30 bg-[#030712]/80"
+          style={{
+            backgroundColor: 'rgba(3, 7, 18, 0.8)',
+            borderColor: 'rgba(129, 140, 248, 0.3)'
+          }}
         >
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
             <div
-              className={`flex items-center gap-2 text-xs font-mono font-bold shrink-0 ${
-                isLight ? 'text-indigo-700' : 'text-indigo-300'
-              }`}
+              className="flex items-center gap-2 text-xs font-mono font-bold shrink-0 text-indigo-300"
+              style={{ color: '#A5B4FC' }}
             >
-              <span
-                className={`w-2 h-2 rounded-full animate-ping ${
-                  isLight ? 'bg-indigo-600' : 'bg-indigo-400'
-                }`}
-              />
+              <span className="w-2 h-2 rounded-full animate-ping bg-indigo-400" />
               <span>PULSE RADAR // LIVE</span>
             </div>
             <div
-              className={`flex items-center gap-6 text-[11px] font-mono shrink-0 ${
-                isLight ? 'text-slate-700' : 'text-slate-200/90'
-              }`}
+              className="flex items-center gap-6 text-[11px] font-mono shrink-0 text-slate-200"
               dir="ltr"
+              style={{ color: '#E2E8F0' }}
             >
               {RADAR_TICKER_ITEMS.map((item, idx) => (
                 <span key={idx} className="inline-flex items-center gap-2">
-                  <span className={isLight ? 'text-indigo-600' : 'text-indigo-400'}>◆</span>
+                  <span className="text-indigo-400" style={{ color: '#818CF8' }}>◆</span>
                   <span>{item}</span>
                 </span>
               ))}
@@ -266,49 +271,32 @@ const Pulse = () => {
         {/* التخطيط التحريري المزدوج */}
         <div className="relative z-10 max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* العمود الأيمن (6 أعمدة) */}
-          <div
-            className={`lg:col-span-6 space-y-6 text-right transition-all ${
-              isLight
-                ? 'bg-white/82 backdrop-blur-2xl border border-white/95 ring-1 ring-inset ring-white rounded-[2rem] p-6 sm:p-8 shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
-                : ''
-            }`}
-          >
+          <div className="lg:col-span-6 space-y-6 text-right">
             <div
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl ${
-                isLight
-                  ? 'bg-indigo-50/90 border-indigo-200 text-indigo-800 shadow-sm'
-                  : 'bg-[#030712]/65 border-indigo-400/40 text-indigo-300'
-              }`}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl bg-[#030712]/80 border-indigo-400/45 text-indigo-300"
+              style={{
+                backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                borderColor: 'rgba(129, 140, 248, 0.45)',
+                color: '#A5B4FC'
+              }}
             >
-              <Activity size={14} className={isLight ? 'text-indigo-700' : 'text-indigo-400'} />
+              <Activity size={14} className="text-indigo-400" />
               <span>XERIV PULSE // TECHNICAL INTELLIGENCE</span>
             </div>
 
             <h1
-              className={`heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] ${
-                isLight
-                  ? 'text-slate-950'
-                  : 'text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]'
-              }`}
+              className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.95)]"
+              style={{ color: '#FFFFFF' }}
             >
               نحلل هندسة الأنظمة المعقدة
-              <span
-                className={`block mt-1 text-transparent bg-clip-text bg-gradient-to-l ${
-                  isLight
-                    ? 'from-slate-900 via-indigo-800 to-cyan-700'
-                    : 'from-white via-indigo-200 to-cyan-300'
-                }`}
-              >
+              <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-l from-white via-indigo-200 to-cyan-300">
                 ونرصد تحوّلات الذكاء قبل انتشارها
               </span>
             </h1>
 
             <p
-              className={`text-sm sm:text-base md:text-lg leading-[1.8] ${
-                isLight
-                  ? 'text-slate-700 font-medium'
-                  : 'text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
-              }`}
+              className="text-sm sm:text-base md:text-lg leading-[1.8] text-slate-200 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.95)]"
+              style={{ color: '#E2E8F0' }}
             >
               مرصد تقني للمهندسين وصنّاع القرار: تشريح معماري لبنى الحوسبة الحديثة، وكلاء الذكاء الاصطناعي، وخوارزميات الأداء العالي
             </p>
@@ -317,44 +305,47 @@ const Pulse = () => {
             <div className="relative max-w-xl pt-1">
               <Search
                 size={17}
-                className={`absolute right-4 top-1/2 -translate-y-1/2 ${
-                  isLight ? 'text-indigo-700' : 'text-indigo-300'
-                }`}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-indigo-300"
               />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث في الأبحاث والتحليلات المعمارية..."
-                className={`w-full rounded-2xl pr-12 pl-4 py-3.5 text-sm outline-none backdrop-blur-xl transition-all border ${
-                  isLight
-                    ? 'bg-white/95 border-slate-300 focus:border-indigo-600 text-slate-950 placeholder:text-slate-500 shadow-sm'
-                    : 'bg-[#030712]/70 border-indigo-400/35 focus:border-indigo-400 text-white placeholder:text-slate-400 shadow-[0_10px_35px_rgba(0,0,0,0.45)]'
-                }`}
+                className="w-full rounded-2xl pr-12 pl-4 py-3.5 text-sm outline-none backdrop-blur-xl transition-all border bg-[#030712]/85 border-indigo-400/40 focus:border-indigo-400 text-white placeholder:text-slate-400 shadow-[0_10px_35px_rgba(0,0,0,0.55)]"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                  borderColor: 'rgba(129, 140, 248, 0.4)',
+                  color: '#FFFFFF'
+                }}
               />
             </div>
 
             {/* أزرار التصنيفات */}
             {categories.length > 1 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer backdrop-blur-xl ${
-                      selectedCategory === cat
-                        ? isLight
-                          ? 'bg-slate-950 text-white border-slate-950 shadow-sm'
-                          : 'bg-indigo-500 text-white border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.4)]'
-                        : isLight
-                          ? 'bg-white/95 text-slate-700 border-slate-300 hover:border-indigo-500 hover:text-slate-950'
-                          : 'bg-[#030712]/65 text-slate-200 border-white/15 hover:border-indigo-400/50 hover:text-white'
-                    }`}
-                  >
-                    {cat === 'ALL' ? `جميع الإصدارات (${articles.length})` : cat}
-                  </button>
-                ))}
+                {categories.map((cat) => {
+                  const isSelected = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer backdrop-blur-xl ${
+                        isSelected
+                          ? 'bg-indigo-500 text-white border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.4)]'
+                          : 'bg-[#030712]/80 text-slate-200 border-white/20 hover:border-indigo-400/60 hover:text-white'
+                      }`}
+                      style={{
+                        backgroundColor: isSelected ? '#6366F1' : 'rgba(3, 7, 18, 0.8)',
+                        borderColor: isSelected ? '#818CF8' : 'rgba(255, 255, 255, 0.2)',
+                        color: isSelected ? '#FFFFFF' : '#E2E8F0'
+                      }}
+                    >
+                      {cat === 'ALL' ? `جميع الإصدارات (${articles.length})` : cat}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -363,46 +354,43 @@ const Pulse = () => {
           <div className="lg:col-span-6">
             {loading ? (
               <div
-                className={`h-[400px] rounded-3xl backdrop-blur-2xl border flex flex-col items-center justify-center gap-3 ${
-                  isLight
-                    ? 'bg-white/88 border-white/95 ring-1 ring-inset ring-white text-indigo-700 shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
-                    : 'bg-[#050A15]/68 border-indigo-400/30 text-indigo-300'
-                }`}
+                className="h-[400px] rounded-3xl backdrop-blur-2xl border flex flex-col items-center justify-center gap-3 bg-[#050A15]/85 border-indigo-400/35 text-indigo-300"
+                style={{
+                  backgroundColor: 'rgba(5, 10, 21, 0.86)',
+                  borderColor: 'rgba(129, 140, 248, 0.35)',
+                  color: '#A5B4FC'
+                }}
               >
                 <Loader2 size={36} className="animate-spin" />
                 <span className="text-xs font-mono">SYNCING_LEAD_DISPATCH...</span>
               </div>
             ) : leadArticle ? (
               <article
-                className={`backdrop-blur-2xl border rounded-3xl p-6 transition-all relative overflow-hidden group ${
-                  isLight
-                    ? 'bg-white/88 border-white/95 ring-1 ring-inset ring-white hover:border-indigo-400 shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
-                    : 'bg-[#050A15]/68 border-indigo-400/35 hover:border-indigo-300/70 shadow-[0_25px_70px_rgba(0,0,0,0.75)]'
-                }`}
+                className="backdrop-blur-2xl border rounded-3xl p-6 transition-all relative overflow-hidden group bg-[#050A15]/85 border-indigo-400/40 hover:border-indigo-300/75 shadow-[0_25px_75px_rgba(0,0,0,0.8)]"
+                style={{
+                  backgroundColor: 'rgba(5, 10, 21, 0.86)',
+                  borderColor: 'rgba(129, 140, 248, 0.4)'
+                }}
               >
-                <div
-                  className={`absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent ${
-                    isLight ? 'via-indigo-600' : 'via-indigo-400'
-                  } to-transparent`}
-                />
+                <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-indigo-400 to-transparent" />
 
                 <div className="flex items-center justify-between gap-3 mb-4">
                   <span
-                    className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-xl border ${
-                      isLight
-                        ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                        : 'bg-indigo-500/20 text-indigo-200 border-indigo-400/35'
-                    }`}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1 rounded-xl border bg-indigo-500/20 text-indigo-200 border-indigo-400/40"
+                    style={{
+                      backgroundColor: 'rgba(99, 102, 241, 0.22)',
+                      borderColor: 'rgba(129, 140, 248, 0.4)',
+                      color: '#C7D2FE'
+                    }}
                   >
-                    <Flame size={13} className={isLight ? 'text-amber-600' : 'text-amber-400'} />
+                    <Flame size={13} className="text-amber-400" />
                     <span>التحليل الرئيسي</span>
                   </span>
                   <span
-                    className={`text-[11px] font-mono flex items-center gap-1.5 ${
-                      isLight ? 'text-slate-600' : 'text-slate-300'
-                    }`}
+                    className="text-[11px] font-mono flex items-center gap-1.5 text-slate-300"
+                    style={{ color: '#CBD5E1' }}
                   >
-                    <Clock size={12} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
+                    <Clock size={12} className="text-cyan-400" />
                     {estimateReadMinutes(leadArticle)} دقائق قراءة
                   </span>
                 </div>
@@ -411,52 +399,52 @@ const Pulse = () => {
                   slotId="pulse_featured"
                   variant="showcase"
                   className="w-full aspect-video mb-5"
-                  fallback={<PulseSpotlightFallback category={leadArticle.category} isLight={isLight} />}
+                  fallback={<PulseSpotlightFallback category={leadArticle.category} />}
                 />
 
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-[11px] font-mono">
-                    <span className={`font-bold ${isLight ? 'text-cyan-700' : 'text-cyan-300'}`}>
+                    <span
+                      className="font-bold text-cyan-300"
+                      style={{ color: '#67E8F9' }}
+                    >
                       {leadArticle.category || 'XERIV Exclusive'}
                     </span>
-                    <span className="text-slate-500">{formatDate(leadArticle.createdAt)}</span>
+                    <span className="text-slate-400" style={{ color: '#94A3B8' }}>
+                      {formatDate(leadArticle.createdAt)}
+                    </span>
                   </div>
 
                   <Link to={`/article/${leadArticle._id}`} className="block">
                     <h2
-                      className={`heading-xeriv text-lg sm:text-xl font-bold transition-colors leading-snug line-clamp-2 ${
-                        isLight
-                          ? 'text-slate-950 group-hover:text-indigo-700'
-                          : 'text-white group-hover:text-indigo-200'
-                      }`}
+                      className="heading-xeriv text-lg sm:text-xl font-bold transition-colors leading-snug line-clamp-2 text-white group-hover:text-indigo-200"
+                      style={{ color: '#FFFFFF' }}
                     >
                       {leadArticle.articleTitle}
                     </h2>
                   </Link>
 
                   <p
-                    className={`text-xs sm:text-sm line-clamp-2 leading-relaxed ${
-                      isLight ? 'text-slate-600' : 'text-slate-300/90'
-                    }`}
+                    className="text-xs sm:text-sm line-clamp-2 leading-relaxed text-slate-200"
+                    style={{ color: '#E2E8F0' }}
                   >
                     {leadArticle.articleExcerpt}
                   </p>
 
                   <div
-                    className={`pt-3 border-t flex items-center justify-between ${
-                      isLight ? 'border-slate-200' : 'border-white/10'
-                    }`}
+                    className="pt-3 border-t flex items-center justify-between border-white/15"
+                    style={{ borderColor: 'rgba(255, 255, 255, 0.15)' }}
                   >
-                    <span className="text-[11px] text-slate-500 font-mono">
+                    <span
+                      className="text-[11px] text-slate-400 font-mono"
+                      style={{ color: '#94A3B8' }}
+                    >
                       BY XERIV RESEARCH LAB
                     </span>
                     <Link
                       to={`/article/${leadArticle._id}`}
-                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs transition-all ${
-                        isLight
-                          ? 'bg-slate-950 hover:bg-indigo-700 text-white'
-                          : 'bg-indigo-500 hover:bg-indigo-400 text-white shadow-[0_0_25px_rgba(99,102,241,0.35)]'
-                      }`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-xs transition-all bg-indigo-500 hover:bg-indigo-400 text-white shadow-[0_0_25px_rgba(99,102,241,0.35)]"
+                      style={{ backgroundColor: '#6366F1', color: '#FFFFFF' }}
                     >
                       <span>اقرأ التحليل</span>
                       <ArrowUpLeft size={15} />
@@ -466,17 +454,17 @@ const Pulse = () => {
               </article>
             ) : (
               <div
-                className={`rounded-3xl backdrop-blur-2xl border p-10 text-center space-y-2 ${
-                  isLight
-                    ? 'bg-white/88 border-white/95 ring-1 ring-inset ring-white shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
-                    : 'bg-[#050A15]/68 border-white/15'
-                }`}
+                className="rounded-3xl backdrop-blur-2xl border p-10 text-center space-y-2 bg-[#050A15]/85 border-white/20"
+                style={{
+                  backgroundColor: 'rgba(5, 10, 21, 0.86)',
+                  borderColor: 'rgba(255, 255, 255, 0.2)'
+                }}
               >
-                <Activity
-                  size={36}
-                  className={`mx-auto ${isLight ? 'text-indigo-700' : 'text-indigo-400/70'}`}
-                />
-                <p className={`text-sm font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                <Activity size={36} className="mx-auto text-indigo-400" />
+                <p
+                  className="text-sm font-bold text-white"
+                  style={{ color: '#FFFFFF' }}
+                >
                   المرصد جاهز لاستقبال أول إصدار
                 </p>
               </div>

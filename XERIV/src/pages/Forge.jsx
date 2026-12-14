@@ -263,9 +263,11 @@ const Forge = () => {
       {/* 1. الواجهة الهندسية المنقسمة + طرفية المخططات                         */}
       {/* ===================================================================== */}
       <section
+        data-theme="dark"
         className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 bg-[#030712] border-b ${
           isLight ? 'border-slate-200/80' : 'border-white/[0.07]'
         }`}
+        style={{ backgroundColor: '#030712' }}
       >
         {/* الفيديو الخلفي الحي بوضوح كامل في كلا الوضعين دون أي ضباب أبيض */}
         <XerivDynamicSlot
@@ -278,10 +280,19 @@ const Forge = () => {
           }`}
         />
 
+        {/* تدرج خفيف خلف منطقة النص الأيمن لضمان قراءة فائقة الوضوح فوق إضاءة المشهد */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: isLight
+              ? 'linear-gradient(to left, rgba(3, 7, 18, 0.72) 0%, rgba(3, 7, 18, 0.28) 52%, transparent 100%)'
+              : 'linear-gradient(to left, rgba(3, 7, 18, 0.88) 0%, rgba(3, 7, 18, 0.42) 55%, transparent 100%)'
+          }}
+        />
+
         {/* أقنعة الحواف السوداء في الوضع الليلي فقط (محذوفة تماماً في الوضع المضيء) */}
         {!isLight && (
           <>
-            <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/88 via-[#030712]/40 to-transparent pointer-events-none" />
             <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
             <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/65 to-transparent pointer-events-none" />
           </>
@@ -290,19 +301,32 @@ const Forge = () => {
         <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* العمود الأيمن (6 أعمدة) */}
           <div className="lg:col-span-6 space-y-6 text-right">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl bg-[#030712]/65 border-amber-400/40 text-amber-300">
+            <div
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl bg-[#030712]/80 border-amber-400/45 text-amber-300"
+              style={{
+                backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                borderColor: 'rgba(251, 191, 36, 0.45)',
+                color: '#FCD34D'
+              }}
+            >
               <GraduationCap size={15} className="text-amber-400" />
               <span>XERIV FORGE // PRODUCT BUILD LABS</span>
             </div>
 
-            <h1 className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]">
+            <h1
+              className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.95)]"
+              style={{ color: '#FFFFFF' }}
+            >
               من المخطط الهندسي الخام
               <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-l from-white via-amber-200 to-emerald-400">
                 إلى منتج برمجي جاهز للإطلاق والربح
               </span>
             </h1>
 
-            <p className="text-sm sm:text-base md:text-lg leading-[1.8] text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]">
+            <p
+              className="text-sm sm:text-base md:text-lg leading-[1.8] text-slate-200 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.95)]"
+              style={{ color: '#E2E8F0' }}
+            >
               مختبر بناء مكثّف يزوّدك بالنواة البرمجية الجاهزة، نماذج التسعير، وهندسة النشر لإطلاق منصات SaaS ووكلاء ذكاء اصطناعي
             </p>
 
@@ -311,7 +335,11 @@ const Forge = () => {
               <button
                 type="button"
                 onClick={() => handleSelectTrackAndScroll('business_saas')}
-                className="text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer bg-[#050A15]/68 hover:bg-[#081022]/85 border-amber-400/35 hover:border-amber-300 shadow-[0_12px_35px_rgba(0,0,0,0.45)]"
+                className="text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer bg-[#050A15]/85 hover:bg-[#081022]/95 border-amber-400/40 hover:border-amber-300 shadow-[0_12px_35px_rgba(0,0,0,0.5)]"
+                style={{
+                  backgroundColor: 'rgba(5, 10, 21, 0.84)',
+                  borderColor: 'rgba(251, 191, 36, 0.4)'
+                }}
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <Briefcase size={18} className="text-amber-400" />
@@ -320,10 +348,16 @@ const Forge = () => {
                     className="transition-colors text-slate-300 group-hover:text-amber-300"
                   />
                 </div>
-                <p className="text-sm font-bold text-white">
+                <p
+                  className="text-sm font-bold text-white"
+                  style={{ color: '#FFFFFF' }}
+                >
                   هندسة الأرباح والـ SaaS
                 </p>
-                <p className="text-[11px] mt-0.5 text-slate-300/90">
+                <p
+                  className="text-[11px] mt-0.5 text-slate-300"
+                  style={{ color: '#CBD5E1' }}
+                >
                   بناء منتجات قابلة للتسويق والاشتراك
                 </p>
               </button>
@@ -331,7 +365,11 @@ const Forge = () => {
               <button
                 type="button"
                 onClick={() => handleSelectTrackAndScroll('roadmap_steps')}
-                className="text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer bg-[#050A15]/68 hover:bg-[#081022]/85 border-emerald-400/35 hover:border-emerald-300 shadow-[0_12px_35px_rgba(0,0,0,0.45)]"
+                className="text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer bg-[#050A15]/85 hover:bg-[#081022]/95 border-emerald-400/40 hover:border-emerald-300 shadow-[0_12px_35px_rgba(0,0,0,0.5)]"
+                style={{
+                  backgroundColor: 'rgba(5, 10, 21, 0.84)',
+                  borderColor: 'rgba(52, 211, 153, 0.4)'
+                }}
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <Terminal size={18} className="text-emerald-400" />
@@ -340,10 +378,16 @@ const Forge = () => {
                     className="transition-colors text-slate-300 group-hover:text-emerald-300"
                   />
                 </div>
-                <p className="text-sm font-bold text-white">
+                <p
+                  className="text-sm font-bold text-white"
+                  style={{ color: '#FFFFFF' }}
+                >
                   خرائط التنفيذ التقنية
                 </p>
-                <p className="text-[11px] mt-0.5 text-slate-300/90">
+                <p
+                  className="text-[11px] mt-0.5 text-slate-300"
+                  style={{ color: '#CBD5E1' }}
+                >
                   خطوات معمارية من الصفر للإنتاج
                 </p>
               </button>
@@ -356,6 +400,7 @@ const Forge = () => {
                   document.getElementById('forge-labs')?.scrollIntoView({ behavior: 'smooth' })
                 }
                 className="px-7 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-[0_0_35px_rgba(251,191,36,0.4)]"
+                style={{ backgroundColor: '#FBBF24', color: '#020617' }}
               >
                 <span>استكشف المختبرات ({courses.length})</span>
                 <ChevronDown size={17} />
@@ -365,58 +410,91 @@ const Forge = () => {
 
           {/* العمود الأيسر (6 أعمدة): طرفية معاينة مخططات الإنتاج التفاعلية */}
           <div className="lg:col-span-6">
-            <div className="backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all bg-[#050A15]/68 border-amber-400/35 shadow-[0_25px_75px_rgba(0,0,0,0.75)]">
+            <div
+              className="backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all bg-[#050A15]/85 border-amber-400/40 shadow-[0_25px_75px_rgba(0,0,0,0.8)]"
+              style={{
+                backgroundColor: 'rgba(5, 10, 21, 0.86)',
+                borderColor: 'rgba(251, 191, 36, 0.4)'
+              }}
+            >
               <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
 
               {/* شريط نافذة الطرفية */}
               <div
-                className="flex items-center justify-between border-b pb-3.5 border-white/10"
+                className="flex items-center justify-between border-b pb-3.5 border-white/15"
                 dir="ltr"
+                style={{ borderColor: 'rgba(255, 255, 255, 0.15)' }}
               >
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full bg-rose-500/80" />
                   <span className="w-3 h-3 rounded-full bg-amber-500/80" />
                   <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
-                  <span className="text-xs font-mono ml-2 text-slate-300">
+                  <span
+                    className="text-xs font-mono ml-2 text-slate-300"
+                    style={{ color: '#CBD5E1' }}
+                  >
                     {currentBlueprint.file}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-md border text-amber-300 bg-amber-500/15 border-amber-400/35">
+                <span
+                  className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-md border text-amber-300 bg-amber-500/15 border-amber-400/40"
+                  style={{
+                    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                    borderColor: 'rgba(251, 191, 36, 0.4)',
+                    color: '#FCD34D'
+                  }}
+                >
                   {currentBlueprint.badge}
                 </span>
               </div>
 
               {/* أزرار التبديل بين المخططات */}
               <div
-                className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl border bg-[#030712]/70 border-white/10"
+                className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl border bg-[#030712]/85 border-white/15"
                 dir="ltr"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                  borderColor: 'rgba(255, 255, 255, 0.15)'
+                }}
               >
-                {BLUEPRINT_SIMULATOR_MODES.map((mode, idx) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setActiveBlueprintIdx(idx)}
-                    className={`py-2 px-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
-                      activeBlueprintIdx === idx
-                        ? 'bg-amber-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {mode.tab}
-                  </button>
-                ))}
+                {BLUEPRINT_SIMULATOR_MODES.map((mode, idx) => {
+                  const isActive = activeBlueprintIdx === idx;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setActiveBlueprintIdx(idx)}
+                      className={`py-2 px-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-amber-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                      style={
+                        isActive
+                          ? { backgroundColor: '#FBBF24', color: '#020617' }
+                          : { color: '#CBD5E1' }
+                      }
+                    >
+                      {mode.tab}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* المكدس التقني */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold flex items-center gap-1.5 text-slate-300">
+                  <span
+                    className="font-bold flex items-center gap-1.5 text-slate-300"
+                    style={{ color: '#CBD5E1' }}
+                  >
                     <Code2 size={14} className="text-amber-400" />{' '}
                     المكدس الهندسي المعتمد:
                   </span>
                   <span
                     className="font-mono text-[11px] font-bold text-emerald-300"
                     dir="ltr"
+                    style={{ color: '#6EE7B7' }}
                   >
                     {currentBlueprint.timeToShip}
                   </span>
@@ -426,7 +504,12 @@ const Forge = () => {
                   {currentBlueprint.stack.map((tech) => (
                     <span
                       key={tech}
-                      className="text-xs font-mono px-3 py-1 rounded-lg border text-amber-200 bg-amber-950/50 border-amber-400/30"
+                      className="text-xs font-mono px-3 py-1 rounded-lg border text-amber-200 bg-amber-950/60 border-amber-400/35"
+                      style={{
+                        backgroundColor: 'rgba(69, 26, 3, 0.6)',
+                        borderColor: 'rgba(251, 191, 36, 0.35)',
+                        color: '#FDE68A'
+                      }}
                     >
                       {tech}
                     </span>
@@ -435,8 +518,17 @@ const Forge = () => {
               </div>
 
               {/* مخرجات الكورس */}
-              <div className="border rounded-2xl p-4 space-y-2.5 bg-[#030712]/65 border-white/10">
-                <span className="text-[11px] font-mono block text-slate-300">
+              <div
+                className="border rounded-2xl p-4 space-y-2.5 bg-[#030712]/85 border-white/15"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                  borderColor: 'rgba(255, 255, 255, 0.15)'
+                }}
+              >
+                <span
+                  className="text-[11px] font-mono block text-slate-300"
+                  style={{ color: '#94A3B8' }}
+                >
                   مخرجات التنفيذ داخل المختبر:
                 </span>
                 <ul className="space-y-2">
@@ -444,6 +536,7 @@ const Forge = () => {
                     <li
                       key={i}
                       className="flex items-start gap-2 text-xs text-slate-100"
+                      style={{ color: '#F1F5F9' }}
                     >
                       <CheckCircle2
                         size={14}
@@ -456,13 +549,20 @@ const Forge = () => {
               </div>
 
               {/* نموذج العائد */}
-              <div className="pt-2 border-t flex items-center justify-between text-xs border-white/10">
-                <span className="flex items-center gap-1.5 text-slate-300">
+              <div
+                className="pt-2 border-t flex items-center justify-between text-xs border-white/15"
+                style={{ borderColor: 'rgba(255, 255, 255, 0.15)' }}
+              >
+                <span
+                  className="flex items-center gap-1.5 text-slate-300"
+                  style={{ color: '#CBD5E1' }}
+                >
                   <Rocket size={14} className="text-cyan-400" /> نموذج الإيرادات:
                 </span>
                 <span
                   className="font-mono font-bold text-cyan-300"
                   dir="ltr"
+                  style={{ color: '#67E8F9' }}
                 >
                   {currentBlueprint.monetization}
                 </span>
