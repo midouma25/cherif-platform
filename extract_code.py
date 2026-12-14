@@ -4,7 +4,7 @@ import os
 # الإعدادات
 # ==============================
 
-OUTPUT_FILE = "xeriv13-12.md"
+OUTPUT_FILE = "xeriv14-12.md"
 MAX_DEPTH = 3                 # أقصى عمق للشجرة
 MAX_FILE_SIZE = 200 * 1024    # 200KB
 
@@ -27,6 +27,7 @@ IGNORE_DIRS = {
     "bin",
     "obj",
     "coverage",
+
     "_archivecherif_v1",
     ".next"
 }
@@ -60,7 +61,6 @@ CODE_EXTENSIONS = {
     ".json",
     ".css",
     ".html",
-    ".md",
     ".sql"
 }
 

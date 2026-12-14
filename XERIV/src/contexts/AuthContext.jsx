@@ -141,8 +141,21 @@ export const AuthProvider = ({ children }) => {
     throw new Error('استجابة تسجيل غير صالحة من السيرفر.');
   };
 
+  const loginWithGoogle = async (credential) => {
+    const res = await axios.post(`${API_URL}/auth/google`, { credential });
+    if (res.data?.success && isValidJwtFormat(res.data?.token) && res.data?.user?.role) {
+      skipNextVerify.current = true;
+      localStorage.setItem(TOKEN_KEY, res.data.token);
+      setToken(res.data.token);
+      setUser(res.data.user);
+      setLoading(false);
+      return res.data.user;
+    }
+    throw new Error(res.data?.error || 'استجابة مصادقة Google غير صالحة من السيرفر.');
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, authAxios }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, logout, authAxios }}>
       {children}
     </AuthContext.Provider>
   );

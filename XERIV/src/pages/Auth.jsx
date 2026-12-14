@@ -15,9 +15,14 @@ import {
   Radio
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import XerivDynamicSlot from '../components/XerivDynamicSlot';
+
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
 
 const getHomeRouteByRole = (role) => {
   if (role === 'superadmin') return '/super-admin';
@@ -55,7 +60,7 @@ const Auth = () => {
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const { user, login, register } = useAuth();
+  const { user, login, register, loginWithGoogle } = useAuth();
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const navigate = useNavigate();
@@ -93,6 +98,46 @@ const Auth = () => {
     }
   };
 
+  const handleGoogleSuccess = async (credentialResponse) => {
+    if (isLoading) return;
+    if (!credentialResponse?.credential) {
+      setErrorMsg('لم يتم استلام رمز المصادقة من Google.');
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorMsg('');
+
+    try {
+      let loggedUser = null;
+
+      if (typeof loginWithGoogle === 'function') {
+        loggedUser = await loginWithGoogle(credentialResponse.credential);
+        navigate(getHomeRouteByRole(loggedUser?.role), { replace: true });
+      } else {
+        const res = await axios.post(`${API_BASE_URL}/api/auth/google`, {
+          credential: credentialResponse.credential
+        });
+        if (res.data?.token) {
+          localStorage.setItem('token', res.data.token);
+          window.location.href = getHomeRouteByRole(res.data?.user?.role);
+        }
+      }
+    } catch (err) {
+      setErrorMsg(
+        err.response?.data?.error ||
+          err.response?.data?.message ||
+          'تعذر إتمام تسجيل الدخول عبر Google.'
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleError = () => {
+    setErrorMsg('تعذر فتح نافذة المصادقة من Google أو تم إلغاء العملية.');
+  };
+
   return (
     <div
       className={`min-h-screen flex items-center justify-center p-5 sm:p-8 pt-28 pb-12 relative overflow-hidden font-['Readex_Pro',sans-serif] transition-colors duration-300 ${
@@ -100,7 +145,7 @@ const Auth = () => {
       }`}
       dir="rtl"
     >
-      {/* الفيديو الخلفي الحي بوضوح كامل دون أي ضباب أبيض في الوضع المضيء */}
+      {/* الفيديو الخلفي الحي */}
       <XerivDynamicSlot
         slotId="auth_hero"
         variant="background"
@@ -112,7 +157,7 @@ const Auth = () => {
         fallback={<AuthAmbientFallback isLight={isLight} />}
       />
 
-      {/* أقنعة الحواف تُطبق في الوضع الليلي فقط وتُحذف تماماً في الوضع المضيء */}
+      {/* أقنعة الحواف في الوضع الليلي فقط */}
       {!isLight && (
         <>
           <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/75 to-transparent pointer-events-none" />
@@ -433,6 +478,52 @@ const Auth = () => {
               )}
             </button>
           </form>
+
+          {/* قسم تسجيل الدخول / التسجيل عبر Google */}
+          {GOOGLE_CLIENT_ID && (
+            <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+              <div className="mt-6">
+                <div className="relative flex items-center justify-center mb-5">
+                  <div
+                    className={`w-full border-t ${
+                      isLight ? 'border-slate-300/80' : 'border-slate-800'
+                    }`}
+                  />
+                  <span
+                    className={`px-3 text-[11px] font-bold whitespace-nowrap ${
+                      isLight
+                        ? 'bg-[#F8FAFC] text-slate-500'
+                        : 'bg-[#030712] text-slate-400'
+                    }`}
+                  >
+                    أو المتابعة السريعة عبر
+                  </span>
+                  <div
+                    className={`w-full border-t ${
+                      isLight ? 'border-slate-300/80' : 'border-slate-800'
+                    }`}
+                  />
+                </div>
+
+                <div
+                  className={`flex justify-center transition-opacity ${
+                    isLoading ? 'pointer-events-none opacity-50' : ''
+                  }`}
+                >
+                  <GoogleLogin
+                    onSuccess={handleGoogleSuccess}
+                    onError={handleGoogleError}
+                    theme={isLight ? 'outline' : 'filled_black'}
+                    size="large"
+                    shape="rectangular"
+                    text={isLogin ? 'signin_with' : 'signup_with'}
+                    locale="ar"
+                    width="340"
+                  />
+                </div>
+              </div>
+            </GoogleOAuthProvider>
+          )}
 
           <div className="mt-7 text-center">
             <Link
