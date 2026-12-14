@@ -312,17 +312,17 @@ const Decks = () => {
       {/* 1. استوديو الكورسات التطبيقية (Clean Keynote Stack + Learner HUD)     */}
       {/* ===================================================================== */}
       <section
-        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 border-b ${
-          isLight ? 'border-slate-200' : 'border-white/[0.07]'
+        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 bg-[#030712] border-b ${
+          isLight ? 'border-slate-200/80' : 'border-white/[0.07]'
         }`}
       >
-        {/* الفيديو الخلفي الحي بوضوح كامل في كلا الوضعين */}
+        {/* الفيديو الخلفي الحي بوضوح كامل في كلا الوضعين دون أي ضباب أبيض */}
         <XerivDynamicSlot
           slotId="decks_hero"
           variant="background"
           className={`absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-500 ${
             isLight
-              ? 'opacity-95 contrast-[1.06] saturate-[1.1]'
+              ? 'opacity-100 contrast-[1.04] saturate-[1.08]'
               : 'opacity-90 contrast-[1.08] saturate-[1.15]'
           }`}
           fallback={
@@ -332,7 +332,7 @@ const Decks = () => {
               muted
               playsInline
               className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${
-                isLight ? 'opacity-95' : 'opacity-80'
+                isLight ? 'opacity-100' : 'opacity-80'
               }`}
             >
               <source src="" type="video/mp4" />
@@ -340,95 +340,42 @@ const Decks = () => {
           }
         />
 
-        {/* أقنعة حواف موجهة تترك الفيديو مشرقاً وواضحاً */}
-        <div
-          className={`absolute inset-0 bg-gradient-to-l pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC]/88 via-[#F8FAFC]/40 to-transparent'
-              : 'from-[#030712]/88 via-[#030712]/40 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b pointer-events-none ${
-            isLight ? 'from-[#F8FAFC]/85 to-transparent' : 'from-[#030712]/80 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent'
-              : 'from-[#030712] via-[#030712]/65 to-transparent'
-          }`}
-        />
+        {/* أقنعة الحواف السوداء في الوضع الليلي فقط (محذوفة تماماً في الوضع المضيء) */}
+        {!isLight && (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/88 via-[#030712]/40 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/65 to-transparent pointer-events-none" />
+          </>
+        )}
 
         <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* العمود الأيمن (6 أعمدة): رسالة تجارية مختصرة + شريط التقدم الشخصي */}
           <div className="lg:col-span-6 space-y-6 text-right">
-            <div
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl ${
-                isLight
-                  ? 'bg-white/90 border-slate-300 text-emerald-800 shadow-sm'
-                  : 'bg-[#030712]/65 border-emerald-400/40 text-emerald-300'
-              }`}
-            >
-              <GalleryHorizontalEnd
-                size={14}
-                className={isLight ? 'text-emerald-700' : 'text-emerald-400'}
-              />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl bg-[#030712]/65 border-emerald-400/40 text-emerald-300">
+              <GalleryHorizontalEnd size={14} className="text-emerald-400" />
               <span>XERIV DECKS // EXECUTION PLAYBOOKS</span>
             </div>
 
-            <h1
-              className={`heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] ${
-                isLight
-                  ? 'text-slate-950'
-                  : 'text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]'
-              }`}
-            >
+            <h1 className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]">
               احترف التنفيذ التقني من الصفر
-              <span
-                className={`block mt-1 text-transparent bg-clip-text bg-gradient-to-l ${
-                  isLight
-                    ? 'from-slate-900 via-emerald-700 to-cyan-700'
-                    : 'from-white via-emerald-200 to-cyan-300'
-                }`}
-              >
+              <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-l from-white via-emerald-200 to-cyan-300">
                 عبر وحدات تطبيقية مركّزة دون تشتيت
               </span>
             </h1>
 
-            <p
-              className={`text-sm sm:text-base md:text-lg leading-[1.8] ${
-                isLight
-                  ? 'text-slate-800 font-medium bg-white/75 backdrop-blur-md p-4 rounded-2xl border border-white/90 shadow-sm'
-                  : 'text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
-              }`}
-            >
+            <p className="text-sm sm:text-base md:text-lg leading-[1.8] text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]">
               مسارات تدريبية تفاعلية تنقلك من الفكرة إلى التنفيذ الفعلي خطوة بخطوة بالأكواد الجاهزة والتتبع التلقائي لتقدّمك
             </p>
 
             {/* بطاقة التقدم الشخصي الحية */}
-            <div
-              className={`backdrop-blur-2xl border rounded-2xl p-4 sm:p-5 space-y-3 transition-all ${
-                isLight
-                  ? 'bg-white/88 border-slate-200/90 shadow-[0_14px_35px_rgba(15,23,42,0.08)]'
-                  : 'bg-[#050A15]/68 border-emerald-400/35 shadow-[0_18px_45px_rgba(0,0,0,0.55)]'
-              }`}
-            >
+            <div className="backdrop-blur-2xl border rounded-2xl p-4 sm:p-5 space-y-3 transition-all bg-[#050A15]/68 border-emerald-400/35 shadow-[0_18px_45px_rgba(0,0,0,0.55)]">
               <div className="flex items-center justify-between text-xs">
-                <span
-                  className={`font-bold flex items-center gap-1.5 ${
-                    isLight ? 'text-emerald-800' : 'text-emerald-300'
-                  }`}
-                >
-                  <Sparkles size={14} className={isLight ? 'text-emerald-600' : 'text-emerald-400'} />
+                <span className="font-bold flex items-center gap-1.5 text-emerald-300">
+                  <Sparkles size={14} className="text-emerald-400" />
                   <span>حالة تقدمك الشخصي</span>
                 </span>
-                <span
-                  className={`font-mono text-[11px] ${
-                    isLight ? 'text-slate-600 font-semibold' : 'text-slate-300'
-                  }`}
-                >
+                <span className="font-mono text-[11px] text-slate-300">
                   {learnerStats.startedCount > 0
                     ? `${learnerStats.startedCount} مسارات نشطة • متوسط ${learnerStats.avgProgress}%`
                     : `${decks.length} مسار ودليل جاهز للبدء`}
@@ -436,30 +383,18 @@ const Decks = () => {
               </div>
 
               {learnerStats.resumeDeck ? (
-                <div
-                  className={`flex items-center justify-between gap-3 pt-2 border-t ${
-                    isLight ? 'border-slate-200' : 'border-white/10'
-                  }`}
-                >
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
                   <div className="min-w-0">
-                    <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-300'}`}>
+                    <p className="text-[11px] text-slate-300">
                       استكمال من حيث توقفت:
                     </p>
-                    <p
-                      className={`text-xs font-bold truncate ${
-                        isLight ? 'text-slate-950' : 'text-white'
-                      }`}
-                    >
+                    <p className="text-xs font-bold truncate text-white">
                       {learnerStats.resumeDeck.title} ({learnerStats.resumeDeck.pct}%)
                     </p>
                   </div>
                   <Link
                     to={`/decks/${learnerStats.resumeDeck.id}`}
-                    className={`px-4 py-2 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 shrink-0 transition-all ${
-                      isLight
-                        ? 'bg-slate-950 hover:bg-emerald-700 text-white'
-                        : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.3)]'
-                    }`}
+                    className="px-4 py-2 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 shrink-0 transition-all bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-[0_0_20px_rgba(52,211,153,0.3)]"
                   >
                     <Play size={13} />
                     <span>استكمل الآن</span>
@@ -475,11 +410,7 @@ const Decks = () => {
                         .getElementById('decks-catalog')
                         ?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className={`px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                      isLight
-                        ? 'bg-slate-950 hover:bg-slate-800 text-white shadow-sm'
-                        : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-[0_0_25px_rgba(52,211,153,0.35)]'
-                    }`}
+                    className="px-5 py-2.5 rounded-xl font-bold text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-[0_0_25px_rgba(52,211,153,0.35)]"
                   >
                     <GraduationCap size={15} />
                     <span>ابدأ أول كورس تطبيقي</span>
@@ -492,13 +423,9 @@ const Decks = () => {
                         .getElementById('decks-catalog')
                         ?.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className={`px-5 py-2.5 rounded-xl border font-bold text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                      isLight
-                        ? 'bg-white hover:bg-slate-50 border-slate-300 text-slate-900'
-                        : 'bg-[#030712]/70 hover:bg-[#081022]/90 border-white/20 text-slate-100'
-                    }`}
+                    className="px-5 py-2.5 rounded-xl border font-bold text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer bg-[#030712]/70 hover:bg-[#081022]/90 border-white/20 text-slate-100"
                   >
-                    <Layers size={14} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
+                    <Layers size={14} className="text-cyan-400" />
                     <span>تصفح الأدلة البصرية</span>
                   </button>
                 </div>
@@ -510,96 +437,41 @@ const Decks = () => {
           <div className="lg:col-span-6">
             <div className="relative pt-6 pb-2">
               {/* البطاقات الخلفية المتراصة لإعطاء عمق 3D */}
-              <div
-                className={`mx-auto w-[88%] h-12 rounded-t-3xl border backdrop-blur-md -mb-8 transition-all ${
-                  isLight
-                    ? 'bg-emerald-100/70 border-emerald-200'
-                    : 'bg-emerald-400/15 border-emerald-400/30'
-                }`}
-              />
-              <div
-                className={`mx-auto w-[94%] h-12 rounded-t-3xl border backdrop-blur-md -mb-8 transition-all ${
-                  isLight
-                    ? 'bg-white/75 border-slate-200'
-                    : 'bg-[#081326]/70 border-emerald-400/35'
-                }`}
-              />
+              <div className="mx-auto w-[88%] h-12 rounded-t-3xl border backdrop-blur-md -mb-8 transition-all bg-emerald-400/15 border-emerald-400/30" />
+              <div className="mx-auto w-[94%] h-12 rounded-t-3xl border backdrop-blur-md -mb-8 transition-all bg-[#081326]/70 border-emerald-400/35" />
 
               {/* البطاقة الأمامية النشطة */}
-              <div
-                className={`relative z-10 backdrop-blur-2xl border rounded-3xl p-6 sm:p-8 space-y-5 transition-all ${
-                  isLight
-                    ? 'bg-white/90 border-slate-200/90 shadow-[0_20px_55px_rgba(15,23,42,0.1)]'
-                    : 'bg-[#050A15]/68 border-emerald-400/40 shadow-[0_25px_75px_rgba(0,0,0,0.75)]'
-                }`}
-              >
-                <div
-                  className={`flex items-center justify-between border-b pb-3.5 ${
-                    isLight ? 'border-slate-200' : 'border-white/10'
-                  }`}
-                >
+              <div className="relative z-10 backdrop-blur-2xl border rounded-3xl p-6 sm:p-8 space-y-5 transition-all bg-[#050A15]/68 border-emerald-400/40 shadow-[0_25px_75px_rgba(0,0,0,0.75)]">
+                <div className="flex items-center justify-between border-b pb-3.5 border-white/10">
                   <span
-                    className={`text-[11px] font-mono font-bold ${
-                      isLight ? 'text-emerald-700' : 'text-emerald-300'
-                    }`}
+                    className="text-[11px] font-mono font-bold text-emerald-300"
                     dir="ltr"
                   >
                     {keynoteSlides[safeCardIdx].step}
                   </span>
-                  <span
-                    className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border ${
-                      isLight
-                        ? 'text-cyan-800 bg-cyan-50 border-cyan-200'
-                        : 'text-cyan-200 bg-cyan-950/60 border-cyan-400/35'
-                    }`}
-                  >
+                  <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border text-cyan-200 bg-cyan-950/60 border-cyan-400/35">
                     {keynoteSlides[safeCardIdx].tag}
                   </span>
                 </div>
 
                 <div className="space-y-3 min-h-[140px] flex flex-col justify-center">
-                  <h2
-                    className={`heading-xeriv text-lg sm:text-xl font-bold leading-snug ${
-                      isLight ? 'text-slate-950' : 'text-white'
-                    }`}
-                  >
+                  <h2 className="heading-xeriv text-lg sm:text-xl font-bold leading-snug text-white">
                     {keynoteSlides[safeCardIdx].title}
                   </h2>
-                  <p
-                    className={`text-xs sm:text-sm leading-relaxed ${
-                      isLight ? 'text-slate-600' : 'text-slate-200/90'
-                    }`}
-                  >
+                  <p className="text-xs sm:text-sm leading-relaxed text-slate-200/90">
                     {keynoteSlides[safeCardIdx].summary}
                   </p>
                 </div>
 
-                <div
-                  className={`border rounded-2xl p-3.5 flex items-center justify-between gap-3 ${
-                    isLight
-                      ? 'bg-emerald-50/80 border-emerald-200'
-                      : 'bg-emerald-950/45 border-emerald-400/30'
-                  }`}
-                >
-                  <span
-                    className={`text-xs font-bold flex items-center gap-1.5 ${
-                      isLight ? 'text-emerald-900' : 'text-emerald-200'
-                    }`}
-                  >
-                    <Target
-                      size={15}
-                      className={`shrink-0 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}
-                    />
+                <div className="border rounded-2xl p-3.5 flex items-center justify-between gap-3 bg-emerald-950/45 border-emerald-400/30">
+                  <span className="text-xs font-bold flex items-center gap-1.5 text-emerald-200">
+                    <Target size={15} className="shrink-0 text-emerald-400" />
                     <span className="line-clamp-1">{keynoteSlides[safeCardIdx].metric}</span>
                   </span>
                   {keynoteSlides[safeCardIdx].id && (
                     <Link
                       to={`/decks/${keynoteSlides[safeCardIdx].id}`}
-                      className={`text-[11px] font-bold px-3 py-1 rounded-lg border shrink-0 transition-colors ${
-                        isLight
-                          ? 'text-white bg-slate-950 hover:bg-emerald-700 border-slate-950'
-                          : 'text-white bg-emerald-500/25 hover:bg-emerald-500/40 border-emerald-400/45'
-                      }`}
+                      className="text-[11px] font-bold px-3 py-1 rounded-lg border shrink-0 transition-colors text-white bg-emerald-500/25 hover:bg-emerald-500/40 border-emerald-400/45"
                     >
                       افتح المسار ←
                     </Link>
@@ -617,12 +489,8 @@ const Decks = () => {
                         aria-label={`Slide ${idx + 1}`}
                         className={`h-2 rounded-full transition-all cursor-pointer ${
                           safeCardIdx === idx
-                            ? isLight
-                              ? 'w-7 bg-emerald-600'
-                              : 'w-7 bg-emerald-400'
-                            : isLight
-                              ? 'w-2 bg-slate-300 hover:bg-slate-400'
-                              : 'w-2 bg-slate-500/70 hover:bg-slate-300'
+                            ? 'w-7 bg-emerald-400'
+                            : 'w-2 bg-slate-500/70 hover:bg-slate-300'
                         }`}
                       />
                     ))}
@@ -636,11 +504,7 @@ const Decks = () => {
                           (prev) => (prev - 1 + keynoteSlides.length) % keynoteSlides.length
                         )
                       }
-                      className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                        isLight
-                          ? 'bg-slate-50 border-slate-200 hover:border-emerald-600 text-slate-700'
-                          : 'bg-[#030712]/70 border-white/15 hover:border-emerald-400/60 text-slate-200'
-                      }`}
+                      className="w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer bg-[#030712]/70 border-white/15 hover:border-emerald-400/60 text-slate-200"
                     >
                       <ChevronRight size={17} />
                     </button>
@@ -649,11 +513,7 @@ const Decks = () => {
                       onClick={() =>
                         setActiveCardIdx((prev) => (prev + 1) % keynoteSlides.length)
                       }
-                      className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-                        isLight
-                          ? 'bg-slate-50 border-slate-200 hover:border-emerald-600 text-slate-700'
-                          : 'bg-[#030712]/70 border-white/15 hover:border-emerald-400/60 text-slate-200'
-                      }`}
+                      className="w-9 h-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer bg-[#030712]/70 border-white/15 hover:border-emerald-400/60 text-slate-200"
                     >
                       <ChevronLeft size={17} />
                     </button>

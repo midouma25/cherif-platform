@@ -147,8 +147,11 @@ const computeSha256Hex = async (text) => {
   return 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 };
 
-const VaultAmbientBackdrop = ({ isLight }) => (
-  <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
+const VaultAmbientBackdrop = () => (
+  <div
+    className="absolute inset-0 overflow-hidden pointer-events-none select-none bg-[#030712]"
+    style={{ backgroundColor: '#030712' }}
+  >
     <style>{`
       @keyframes vaultSpinSlow {
         from { transform: translate(-50%, -50%) rotate(0deg); }
@@ -171,35 +174,25 @@ const VaultAmbientBackdrop = ({ isLight }) => (
     `}</style>
 
     <div
-      className={`absolute top-1/4 right-1/4 w-[480px] h-[480px] rounded-full blur-[130px] ${
-        isLight ? 'bg-amber-400/20' : 'bg-amber-500/20'
-      }`}
+      className="absolute top-1/4 right-1/4 w-[480px] h-[480px] rounded-full blur-[130px] bg-amber-500/20"
       style={{ animation: 'vaultPulseGlow 7s ease-in-out infinite' }}
     />
     <div
-      className={`absolute bottom-1/4 left-1/4 w-[440px] h-[440px] rounded-full blur-[130px] ${
-        isLight ? 'bg-cyan-400/15' : 'bg-cyan-500/15'
-      }`}
+      className="absolute bottom-1/4 left-1/4 w-[440px] h-[440px] rounded-full blur-[130px] bg-cyan-500/15"
       style={{ animation: 'vaultPulseGlow 9s ease-in-out infinite 2s' }}
     />
 
     <div
-      className={`absolute top-1/2 left-1/2 w-[680px] h-[680px] rounded-full border border-dashed ${
-        isLight ? 'border-amber-500/25' : 'border-amber-400/20'
-      }`}
+      className="absolute top-1/2 left-1/2 w-[680px] h-[680px] rounded-full border border-dashed border-amber-400/20"
       style={{ animation: 'vaultSpinSlow 48s linear infinite' }}
     />
     <div
-      className={`absolute top-1/2 left-1/2 w-[480px] h-[480px] rounded-full border ${
-        isLight ? 'border-cyan-600/20' : 'border-cyan-400/15'
-      }`}
+      className="absolute top-1/2 left-1/2 w-[480px] h-[480px] rounded-full border border-cyan-400/15"
       style={{ animation: 'vaultSpinReverse 34s linear infinite' }}
     />
 
     <div
-      className={`absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-transparent to-transparent ${
-        isLight ? 'via-amber-500/10' : 'via-amber-400/10'
-      }`}
+      className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-transparent via-amber-400/10 to-transparent"
       style={{ animation: 'vaultScanSweep 8s linear infinite' }}
     />
   </div>
@@ -246,82 +239,70 @@ const Vault = () => {
       {/* 1. خزنة الاعتمادات الرقمية (Clean Cryptographic Sanctum Hero)         */}
       {/* ===================================================================== */}
       <section
-        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 border-b ${
-          isLight ? 'border-slate-200' : 'border-white/[0.07]'
+        data-theme="dark"
+        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 bg-[#030712] border-b ${
+          isLight ? 'border-slate-200/80' : 'border-white/[0.07]'
         }`}
+        style={{ backgroundColor: '#030712' }}
       >
-        {/* الفيديو الحي بوضوح كامل في كلا الوضعين */}
+        {/* الفيديو الحي بوضوح كامل في كلا الوضعين دون أي ضباب أبيض */}
         <XerivDynamicSlot
           slotId="vault_hero"
           variant="background"
           className={`absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-500 ${
             isLight
-              ? 'opacity-95 contrast-[1.06] saturate-[1.1]'
+              ? 'opacity-100 contrast-[1.04] saturate-[1.08]'
               : 'opacity-90 contrast-[1.08] saturate-[1.15]'
           }`}
-          fallback={<VaultAmbientBackdrop isLight={isLight} />}
+          fallback={<VaultAmbientBackdrop />}
         />
 
-        {/* أقنعة حواف موجهة تترك الفيديو مشرقاً وواضحاً */}
+        {/* تدرج خفيف خلف منطقة النص الأيمن لضمان قراءة فائقة الوضوح فوق إضاءة المشهد */}
         <div
-          className={`absolute inset-0 bg-gradient-to-l pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC]/88 via-[#F8FAFC]/40 to-transparent'
-              : 'from-[#030712]/88 via-[#030712]/40 to-transparent'
-          }`}
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: isLight
+              ? 'linear-gradient(to left, rgba(3, 7, 18, 0.72) 0%, rgba(3, 7, 18, 0.28) 52%, transparent 100%)'
+              : 'linear-gradient(to left, rgba(3, 7, 18, 0.88) 0%, rgba(3, 7, 18, 0.42) 55%, transparent 100%)'
+          }}
         />
-        <div
-          className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b pointer-events-none ${
-            isLight ? 'from-[#F8FAFC]/85 to-transparent' : 'from-[#030712]/80 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent'
-              : 'from-[#030712] via-[#030712]/65 to-transparent'
-          }`}
-        />
+
+        {/* أقنعة الحواف السوداء في الوضع الليلي فقط */}
+        {!isLight && (
+          <>
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/65 to-transparent pointer-events-none" />
+          </>
+        )}
 
         <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* العمود الأيمن (7 أعمدة): ميثاق الاعتماد الهندسي المختصر */}
           <div className="lg:col-span-7 space-y-6 text-right">
             <div
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-widest uppercase backdrop-blur-xl ${
-                isLight
-                  ? 'bg-white/90 border-slate-300 text-amber-800 shadow-sm'
-                  : 'bg-[#030712]/65 border-amber-400/40 text-amber-300'
-              }`}
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-widest uppercase backdrop-blur-xl bg-[#030712]/80 border-amber-400/45 text-amber-300"
+              style={{
+                backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                borderColor: 'rgba(251, 191, 36, 0.45)',
+                color: '#FCD34D'
+              }}
             >
-              <ShieldCheck size={15} className={isLight ? 'text-amber-700' : 'text-amber-400'} />
+              <ShieldCheck size={15} className="text-amber-400" />
               <span>XERIV VAULT // VERIFIED CREDENTIALS</span>
             </div>
 
             <h1
-              className={`heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] ${
-                isLight
-                  ? 'text-slate-950'
-                  : 'text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]'
-              }`}
+              className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.95)]"
+              style={{ color: '#FFFFFF' }}
             >
               اعتمادات هندسية موثقة
-              <span
-                className={`block mt-1 text-transparent bg-clip-text bg-gradient-to-l ${
-                  isLight
-                    ? 'from-slate-900 via-amber-700 to-cyan-700'
-                    : 'from-white via-amber-200 to-cyan-300'
-                }`}
-              >
+              <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-l from-white via-amber-200 to-cyan-300">
                 تُثبت كفاءتك التقنية ببصمة تشفيرية
               </span>
             </h1>
 
             <p
-              className={`text-sm sm:text-base md:text-lg max-w-2xl leading-[1.8] ${
-                isLight
-                  ? 'text-slate-800 font-medium bg-white/75 backdrop-blur-md p-4 rounded-2xl border border-white/90 shadow-sm'
-                  : 'text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
-              }`}
+              className="text-sm sm:text-base md:text-lg max-w-2xl leading-[1.8] text-slate-200 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.95)]"
+              style={{ color: '#E2E8F0' }}
             >
               خزنة شهادات XERIV: اعتمادات مهنية مبنية على تسليم مشاريع إنتاجية حقيقية ومختومة ببصمة SHA-256 غير قابلة للتزوير
             </p>
@@ -329,33 +310,36 @@ const Vault = () => {
             {/* أوسمة المعايير */}
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <span
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold ${
-                  isLight
-                    ? 'bg-amber-50/95 border-amber-300 text-amber-900 shadow-sm'
-                    : 'bg-[#030712]/65 border-amber-400/35 text-amber-200'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold bg-[#030712]/80 border-amber-400/40 text-amber-200"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(251, 191, 36, 0.4)',
+                  color: '#FDE68A'
+                }}
               >
-                <KeyRound size={14} className={isLight ? 'text-amber-700' : 'text-amber-400'} />
+                <KeyRound size={14} className="text-amber-400" />
                 بصمة تحقق SHA-256
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold ${
-                  isLight
-                    ? 'bg-white/90 border-slate-200 text-slate-800 shadow-sm'
-                    : 'bg-[#030712]/65 border-white/15 text-slate-100'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold bg-[#030712]/80 border-white/20 text-slate-100"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(255, 255, 255, 0.2)',
+                  color: '#F1F5F9'
+                }}
               >
-                <Code2 size={14} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
+                <Code2 size={14} className="text-cyan-400" />
                 تقييم مبني على الكود الإنتاجي
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold ${
-                  isLight
-                    ? 'bg-white/90 border-slate-200 text-slate-800 shadow-sm'
-                    : 'bg-[#030712]/65 border-white/15 text-slate-100'
-                }`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl backdrop-blur-xl border text-xs font-bold bg-[#030712]/80 border-white/20 text-slate-100"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.8)',
+                  borderColor: 'rgba(255, 255, 255, 0.2)',
+                  color: '#F1F5F9'
+                }}
               >
-                <Lock size={14} className={isLight ? 'text-emerald-700' : 'text-emerald-400'} />
+                <Lock size={14} className="text-emerald-400" />
                 03 مسارات اعتماد
               </span>
             </div>
@@ -366,11 +350,8 @@ const Vault = () => {
                 onClick={() =>
                   document.getElementById('vault-tracks')?.scrollIntoView({ behavior: 'smooth' })
                 }
-                className={`px-7 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer ${
-                  isLight
-                    ? 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_10px_25px_rgba(15,23,42,0.18)]'
-                    : 'bg-gradient-to-l from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 shadow-[0_0_35px_rgba(245,158,11,0.4)]'
-                }`}
+                className="px-7 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer bg-gradient-to-l from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 text-slate-950 shadow-[0_0_35px_rgba(245,158,11,0.4)]"
+                style={{ color: '#020617' }}
               >
                 <span>استكشف مسارات الاعتماد</span>
                 <ChevronDown size={17} />
@@ -378,13 +359,14 @@ const Vault = () => {
 
               <Link
                 to="/forge"
-                className={`px-7 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all backdrop-blur-xl ${
-                  isLight
-                    ? 'bg-white/95 hover:bg-white text-slate-900 border border-slate-300 hover:border-amber-500 shadow-sm'
-                    : 'bg-[#030712]/70 hover:bg-[#070D19]/90 text-white border border-white/25 hover:border-amber-400/60'
-                }`}
+                className="px-7 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all backdrop-blur-xl bg-[#030712]/85 hover:bg-[#070D19] text-white border border-white/25 hover:border-amber-400/60"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                  borderColor: 'rgba(255, 255, 255, 0.25)',
+                  color: '#FFFFFF'
+                }}
               >
-                <GraduationCap size={17} className={isLight ? 'text-amber-700' : 'text-amber-400'} />
+                <GraduationCap size={17} className="text-amber-400" />
                 <span>ابدأ التحضير في Forge</span>
               </Link>
             </div>
@@ -393,40 +375,35 @@ const Vault = () => {
           {/* العمود الأيسر (5 أعمدة): مدقق الشهادات التشفيري الحي */}
           <div className="lg:col-span-5">
             <div
-              className={`backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all ${
-                isLight
-                  ? 'bg-white/88 border-slate-200/90 shadow-[0_20px_55px_rgba(15,23,42,0.1)]'
-                  : 'bg-[#050A15]/68 border-amber-400/35 shadow-[0_25px_75px_rgba(0,0,0,0.75)]'
-              }`}
+              className="backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all bg-[#050A15]/85 border-amber-400/40 shadow-[0_25px_75px_rgba(0,0,0,0.8)]"
+              style={{
+                backgroundColor: 'rgba(5, 10, 21, 0.86)',
+                borderColor: 'rgba(251, 191, 36, 0.4)'
+              }}
             >
-              <div
-                className={`absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent ${
-                  isLight ? 'via-amber-500' : 'via-amber-400'
-                } to-transparent`}
-              />
+              <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
 
               <div
-                className={`flex items-center justify-between border-b pb-3.5 ${
-                  isLight ? 'border-slate-200' : 'border-white/10'
-                }`}
+                className="flex items-center justify-between border-b pb-3.5 border-white/15"
+                style={{ borderColor: 'rgba(255, 255, 255, 0.15)' }}
               >
                 <div className="flex items-center gap-2">
-                  <Fingerprint size={17} className={isLight ? 'text-amber-700' : 'text-amber-400'} />
+                  <Fingerprint size={17} className="text-amber-400" />
                   <span
-                    className={`text-xs font-mono font-bold uppercase ${
-                      isLight ? 'text-slate-950' : 'text-white'
-                    }`}
+                    className="text-xs font-mono font-bold uppercase text-white"
                     dir="ltr"
+                    style={{ color: '#FFFFFF' }}
                   >
                     CREDENTIAL VERIFIER
                   </span>
                 </div>
                 <span
-                  className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${
-                    isLight
-                      ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                      : 'text-emerald-300 bg-emerald-500/15 border-emerald-400/35'
-                  }`}
+                  className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border text-emerald-300 bg-emerald-500/15 border-emerald-400/40"
+                  style={{
+                    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+                    borderColor: 'rgba(52, 211, 153, 0.4)',
+                    color: '#6EE7B7'
+                  }}
                 >
                   WEB CRYPTO LIVE
                 </span>
@@ -434,18 +411,15 @@ const Vault = () => {
 
               <div className="space-y-2">
                 <label
-                  className={`block text-xs font-bold ${
-                    isLight ? 'text-slate-700' : 'text-slate-300'
-                  }`}
+                  className="block text-xs font-bold text-slate-300"
+                  style={{ color: '#CBD5E1' }}
                 >
                   أدخل معرّف الشهادة أو جرّب نموذجاً للمعاينة:
                 </label>
                 <div className="relative">
                   <SearchCheck
                     size={16}
-                    className={`absolute left-3.5 top-1/2 -translate-y-1/2 ${
-                      isLight ? 'text-amber-700' : 'text-amber-400'
-                    }`}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400"
                   />
                   <input
                     type="text"
@@ -453,60 +427,70 @@ const Vault = () => {
                     value={credentialInput}
                     onChange={(e) => setCredentialInput(e.target.value)}
                     placeholder="XRV-AI-01-2026-0042"
-                    className={`w-full border rounded-xl pl-10 pr-3.5 py-3 text-xs font-mono outline-none transition-colors ${
-                      isLight
-                        ? 'bg-slate-50 border-slate-300 focus:border-amber-600 text-slate-950'
-                        : 'bg-[#030712]/75 border-white/15 focus:border-amber-400 text-white'
-                    }`}
+                    className="w-full border rounded-xl pl-10 pr-3.5 py-3 text-xs font-mono outline-none transition-colors bg-[#030712]/90 border-white/20 focus:border-amber-400 text-white"
+                    style={{
+                      backgroundColor: 'rgba(3, 7, 18, 0.9)',
+                      borderColor: 'rgba(255, 255, 255, 0.2)',
+                      color: '#FFFFFF'
+                    }}
                   />
                 </div>
 
                 {/* أزرار نماذج الاختبار السريع */}
                 <div className="flex flex-wrap gap-1.5 pt-1" dir="ltr">
-                  {SAMPLE_CREDENTIALS.map((sample) => (
-                    <button
-                      key={sample.id}
-                      type="button"
-                      onClick={() => setCredentialInput(sample.id)}
-                      className={`text-[10px] font-mono px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                        credentialInput.trim().toLowerCase() === sample.id.toLowerCase()
-                          ? isLight
-                            ? 'bg-amber-50 text-amber-900 border-amber-400 font-bold'
-                            : 'bg-amber-400/25 text-amber-200 border-amber-400/60'
-                          : isLight
-                            ? 'bg-slate-50 text-slate-600 border-slate-200 hover:text-slate-950'
-                            : 'bg-[#030712]/65 text-slate-300 border-white/15 hover:text-white'
-                      }`}
-                    >
-                      {sample.id}
-                    </button>
-                  ))}
+                  {SAMPLE_CREDENTIALS.map((sample) => {
+                    const isSelected =
+                      credentialInput.trim().toLowerCase() === sample.id.toLowerCase();
+                    return (
+                      <button
+                        key={sample.id}
+                        type="button"
+                        onClick={() => setCredentialInput(sample.id)}
+                        className={`text-[10px] font-mono px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-amber-400/25 text-amber-200 border-amber-400/60'
+                            : 'bg-[#030712]/80 text-slate-300 border-white/20 hover:text-white'
+                        }`}
+                        style={{
+                          backgroundColor: isSelected
+                            ? 'rgba(251, 191, 36, 0.24)'
+                            : 'rgba(3, 7, 18, 0.82)',
+                          borderColor: isSelected
+                            ? 'rgba(251, 191, 36, 0.6)'
+                            : 'rgba(255, 255, 255, 0.2)',
+                          color: isSelected ? '#FDE68A' : '#CBD5E1'
+                        }}
+                      >
+                        {sample.id}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               {/* نتيجة الفحص والبصمة التشفيرية الحية */}
               <div
-                className={`border rounded-2xl p-4 space-y-3 ${
-                  isLight
-                    ? 'bg-slate-50 border-slate-200'
-                    : 'bg-[#030712]/65 border-white/10'
-                }`}
+                className="border rounded-2xl p-4 space-y-3 bg-[#030712]/85 border-white/15"
+                style={{
+                  backgroundColor: 'rgba(3, 7, 18, 0.85)',
+                  borderColor: 'rgba(255, 255, 255, 0.15)'
+                }}
               >
                 <div className="flex items-center justify-between text-[11px]" dir="ltr">
-                  <span className="font-mono text-slate-500">STATUS:</span>
+                  <span className="font-mono text-slate-400" style={{ color: '#94A3B8' }}>
+                    STATUS:
+                  </span>
                   {matchedSample ? (
                     <span
-                      className={`font-mono font-bold ${
-                        isLight ? 'text-emerald-700' : 'text-emerald-300'
-                      }`}
+                      className="font-mono font-bold text-emerald-300"
+                      style={{ color: '#6EE7B7' }}
                     >
                       ● {matchedSample.status}
                     </span>
                   ) : (
                     <span
-                      className={`font-mono font-bold ${
-                        isLight ? 'text-amber-700' : 'text-amber-300'
-                      }`}
+                      className="font-mono font-bold text-amber-300"
+                      style={{ color: '#FCD34D' }}
                     >
                       ● PRE-LAUNCH SANDBOX HASH
                     </span>
@@ -515,32 +499,37 @@ const Vault = () => {
 
                 {matchedSample && (
                   <div
-                    className={`text-xs font-bold border-t pt-2.5 ${
-                      isLight
-                        ? 'text-slate-900 border-slate-200'
-                        : 'text-white border-white/10'
-                    }`}
+                    className="text-xs font-bold border-t pt-2.5 text-white border-white/15"
+                    style={{
+                      color: '#FFFFFF',
+                      borderColor: 'rgba(255, 255, 255, 0.15)'
+                    }}
                   >
                     المسار المعتمد:{' '}
                     <span
-                      className={`font-mono ${isLight ? 'text-amber-700' : 'text-amber-300'}`}
+                      className="font-mono text-amber-300"
                       dir="ltr"
+                      style={{ color: '#FCD34D' }}
                     >
                       {matchedSample.track}
                     </span>
                   </div>
                 )}
 
-                <div className="space-y-1 pt-1" dir="ltr">
-                  <span className="text-[10px] font-mono text-slate-500 block">
+                <div className="space-y-1.5 pt-1" dir="ltr">
+                  <span
+                    className="text-[10px] font-mono text-slate-400 block"
+                    style={{ color: '#94A3B8' }}
+                  >
                     SHA-256 SIGNATURE DIGEST:
                   </span>
                   <p
-                    className={`text-[10px] font-mono break-all p-2.5 rounded-xl border leading-relaxed ${
-                      isLight
-                        ? 'text-cyan-900 bg-white border-slate-200'
-                        : 'text-cyan-200 bg-[#030712]/80 border-white/10'
-                    }`}
+                    className="text-[10px] font-mono break-all p-2.5 rounded-xl border leading-relaxed text-cyan-200 bg-[#030712] border-cyan-500/25"
+                    style={{
+                      backgroundColor: '#020617',
+                      borderColor: 'rgba(34, 211, 238, 0.28)',
+                      color: '#A5F3FC'
+                    }}
                   >
                     {sha256Digest || 'Computing digest...'}
                   </p>

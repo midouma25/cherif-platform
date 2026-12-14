@@ -263,82 +263,46 @@ const Forge = () => {
       {/* 1. الواجهة الهندسية المنقسمة + طرفية المخططات                         */}
       {/* ===================================================================== */}
       <section
-        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 border-b ${
-          isLight ? 'border-slate-200' : 'border-white/[0.07]'
+        className={`relative w-full min-h-[88vh] flex items-center overflow-hidden pt-28 pb-16 bg-[#030712] border-b ${
+          isLight ? 'border-slate-200/80' : 'border-white/[0.07]'
         }`}
       >
-        {/* الفيديو الخلفي الحي بوضوح كامل في كلا الوضعين */}
+        {/* الفيديو الخلفي الحي بوضوح كامل في كلا الوضعين دون أي ضباب أبيض */}
         <XerivDynamicSlot
           slotId="forge_hero"
           variant="background"
           className={`absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-500 ${
             isLight
-              ? 'opacity-95 contrast-[1.06] saturate-[1.1]'
+              ? 'opacity-100 contrast-[1.04] saturate-[1.08]'
               : 'opacity-90 contrast-[1.08] saturate-[1.15]'
           }`}
         />
 
-        {/* أقنعة حواف موجهة تحفظ صفاء الفيديو */}
-        <div
-          className={`absolute inset-0 bg-gradient-to-l pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC]/88 via-[#F8FAFC]/40 to-transparent'
-              : 'from-[#030712]/88 via-[#030712]/40 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b pointer-events-none ${
-            isLight ? 'from-[#F8FAFC]/85 to-transparent' : 'from-[#030712]/80 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent'
-              : 'from-[#030712] via-[#030712]/65 to-transparent'
-          }`}
-        />
+        {/* أقنعة الحواف السوداء في الوضع الليلي فقط (محذوفة تماماً في الوضع المضيء) */}
+        {!isLight && (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/88 via-[#030712]/40 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/65 to-transparent pointer-events-none" />
+          </>
+        )}
 
         <div className="relative z-10 max-w-7xl w-full mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* العمود الأيمن (6 أعمدة) */}
           <div className="lg:col-span-6 space-y-6 text-right">
-            <div
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl ${
-                isLight
-                  ? 'bg-white/90 border-slate-300 text-amber-800 shadow-sm'
-                  : 'bg-[#030712]/65 border-amber-400/40 text-amber-300'
-              }`}
-            >
-              <GraduationCap size={15} className={isLight ? 'text-amber-700' : 'text-amber-400'} />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl bg-[#030712]/65 border-amber-400/40 text-amber-300">
+              <GraduationCap size={15} className="text-amber-400" />
               <span>XERIV FORGE // PRODUCT BUILD LABS</span>
             </div>
 
-            <h1
-              className={`heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] ${
-                isLight
-                  ? 'text-slate-950'
-                  : 'text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]'
-              }`}
-            >
+            <h1 className="heading-xeriv text-3xl sm:text-4xl md:text-5xl font-bold leading-[1.38] text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]">
               من المخطط الهندسي الخام
-              <span
-                className={`block mt-1 text-transparent bg-clip-text bg-gradient-to-l ${
-                  isLight
-                    ? 'from-slate-900 via-amber-700 to-emerald-700'
-                    : 'from-white via-amber-200 to-emerald-400'
-                }`}
-              >
+              <span className="block mt-1 text-transparent bg-clip-text bg-gradient-to-l from-white via-amber-200 to-emerald-400">
                 إلى منتج برمجي جاهز للإطلاق والربح
               </span>
             </h1>
 
-            <p
-              className={`text-sm sm:text-base md:text-lg leading-[1.8] ${
-                isLight
-                  ? 'text-slate-800 font-medium bg-white/75 backdrop-blur-md p-4 rounded-2xl border border-white/90 shadow-sm'
-                  : 'text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
-              }`}
-            >
+            <p className="text-sm sm:text-base md:text-lg leading-[1.8] text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]">
               مختبر بناء مكثّف يزوّدك بالنواة البرمجية الجاهزة، نماذج التسعير، وهندسة النشر لإطلاق منصات SaaS ووكلاء ذكاء اصطناعي
             </p>
 
@@ -347,27 +311,19 @@ const Forge = () => {
               <button
                 type="button"
                 onClick={() => handleSelectTrackAndScroll('business_saas')}
-                className={`text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer ${
-                  isLight
-                    ? 'bg-white/90 hover:bg-white border-amber-300 hover:border-amber-500 shadow-sm'
-                    : 'bg-[#050A15]/68 hover:bg-[#081022]/85 border-amber-400/35 hover:border-amber-300 shadow-[0_12px_35px_rgba(0,0,0,0.45)]'
-                }`}
+                className="text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer bg-[#050A15]/68 hover:bg-[#081022]/85 border-amber-400/35 hover:border-amber-300 shadow-[0_12px_35px_rgba(0,0,0,0.45)]"
               >
                 <div className="flex items-center justify-between mb-1.5">
-                  <Briefcase size={18} className={isLight ? 'text-amber-700' : 'text-amber-400'} />
+                  <Briefcase size={18} className="text-amber-400" />
                   <ArrowUpLeft
                     size={15}
-                    className={`transition-colors ${
-                      isLight
-                        ? 'text-slate-400 group-hover:text-amber-700'
-                        : 'text-slate-300 group-hover:text-amber-300'
-                    }`}
+                    className="transition-colors text-slate-300 group-hover:text-amber-300"
                   />
                 </div>
-                <p className={`text-sm font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                <p className="text-sm font-bold text-white">
                   هندسة الأرباح والـ SaaS
                 </p>
-                <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-300/90'}`}>
+                <p className="text-[11px] mt-0.5 text-slate-300/90">
                   بناء منتجات قابلة للتسويق والاشتراك
                 </p>
               </button>
@@ -375,27 +331,19 @@ const Forge = () => {
               <button
                 type="button"
                 onClick={() => handleSelectTrackAndScroll('roadmap_steps')}
-                className={`text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer ${
-                  isLight
-                    ? 'bg-white/90 hover:bg-white border-emerald-300 hover:border-emerald-500 shadow-sm'
-                    : 'bg-[#050A15]/68 hover:bg-[#081022]/85 border-emerald-400/35 hover:border-emerald-300 shadow-[0_12px_35px_rgba(0,0,0,0.45)]'
-                }`}
+                className="text-right p-4 rounded-2xl backdrop-blur-xl border transition-all group cursor-pointer bg-[#050A15]/68 hover:bg-[#081022]/85 border-emerald-400/35 hover:border-emerald-300 shadow-[0_12px_35px_rgba(0,0,0,0.45)]"
               >
                 <div className="flex items-center justify-between mb-1.5">
-                  <Terminal size={18} className={isLight ? 'text-emerald-700' : 'text-emerald-400'} />
+                  <Terminal size={18} className="text-emerald-400" />
                   <ArrowUpLeft
                     size={15}
-                    className={`transition-colors ${
-                      isLight
-                        ? 'text-slate-400 group-hover:text-emerald-700'
-                        : 'text-slate-300 group-hover:text-emerald-300'
-                    }`}
+                    className="transition-colors text-slate-300 group-hover:text-emerald-300"
                   />
                 </div>
-                <p className={`text-sm font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                <p className="text-sm font-bold text-white">
                   خرائط التنفيذ التقنية
                 </p>
-                <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-300/90'}`}>
+                <p className="text-[11px] mt-0.5 text-slate-300/90">
                   خطوات معمارية من الصفر للإنتاج
                 </p>
               </button>
@@ -407,11 +355,7 @@ const Forge = () => {
                 onClick={() =>
                   document.getElementById('forge-labs')?.scrollIntoView({ behavior: 'smooth' })
                 }
-                className={`px-7 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer ${
-                  isLight
-                    ? 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_10px_25px_rgba(15,23,42,0.18)]'
-                    : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-[0_0_35px_rgba(251,191,36,0.4)]'
-                }`}
+                className="px-7 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-[0_0_35px_rgba(251,191,36,0.4)]"
               >
                 <span>استكشف المختبرات ({courses.length})</span>
                 <ChevronDown size={17} />
@@ -421,56 +365,30 @@ const Forge = () => {
 
           {/* العمود الأيسر (6 أعمدة): طرفية معاينة مخططات الإنتاج التفاعلية */}
           <div className="lg:col-span-6">
-            <div
-              className={`backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all ${
-                isLight
-                  ? 'bg-white/88 border-slate-200/90 shadow-[0_20px_55px_rgba(15,23,42,0.1)]'
-                  : 'bg-[#050A15]/68 border-amber-400/35 shadow-[0_25px_75px_rgba(0,0,0,0.75)]'
-              }`}
-            >
-              <div
-                className={`absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent ${
-                  isLight ? 'via-amber-500' : 'via-amber-400'
-                } to-transparent`}
-              />
+            <div className="backdrop-blur-2xl border rounded-3xl p-6 space-y-5 relative overflow-hidden transition-all bg-[#050A15]/68 border-amber-400/35 shadow-[0_25px_75px_rgba(0,0,0,0.75)]">
+              <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
 
               {/* شريط نافذة الطرفية */}
               <div
-                className={`flex items-center justify-between border-b pb-3.5 ${
-                  isLight ? 'border-slate-200' : 'border-white/10'
-                }`}
+                className="flex items-center justify-between border-b pb-3.5 border-white/10"
                 dir="ltr"
               >
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 rounded-full bg-rose-500/80" />
                   <span className="w-3 h-3 rounded-full bg-amber-500/80" />
                   <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
-                  <span
-                    className={`text-xs font-mono ml-2 ${
-                      isLight ? 'text-slate-600' : 'text-slate-300'
-                    }`}
-                  >
+                  <span className="text-xs font-mono ml-2 text-slate-300">
                     {currentBlueprint.file}
                   </span>
                 </div>
-                <span
-                  className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-md border ${
-                    isLight
-                      ? 'text-amber-800 bg-amber-50 border-amber-200'
-                      : 'text-amber-300 bg-amber-500/15 border-amber-400/35'
-                  }`}
-                >
+                <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-md border text-amber-300 bg-amber-500/15 border-amber-400/35">
                   {currentBlueprint.badge}
                 </span>
               </div>
 
               {/* أزرار التبديل بين المخططات */}
               <div
-                className={`grid grid-cols-3 gap-2 p-1.5 rounded-2xl border ${
-                  isLight
-                    ? 'bg-slate-100 border-slate-200'
-                    : 'bg-[#030712]/70 border-white/10'
-                }`}
+                className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl border bg-[#030712]/70 border-white/10"
                 dir="ltr"
               >
                 {BLUEPRINT_SIMULATOR_MODES.map((mode, idx) => (
@@ -480,12 +398,8 @@ const Forge = () => {
                     onClick={() => setActiveBlueprintIdx(idx)}
                     className={`py-2 px-2 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer ${
                       activeBlueprintIdx === idx
-                        ? isLight
-                          ? 'bg-slate-950 text-white shadow-sm'
-                          : 'bg-amber-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
-                        : isLight
-                          ? 'text-slate-600 hover:text-slate-950'
-                          : 'text-slate-300 hover:text-white'
+                        ? 'bg-amber-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
+                        : 'text-slate-300 hover:text-white'
                     }`}
                   >
                     {mode.tab}
@@ -496,18 +410,12 @@ const Forge = () => {
               {/* المكدس التقني */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span
-                    className={`font-bold flex items-center gap-1.5 ${
-                      isLight ? 'text-slate-700' : 'text-slate-300'
-                    }`}
-                  >
-                    <Code2 size={14} className={isLight ? 'text-amber-600' : 'text-amber-400'} />{' '}
+                  <span className="font-bold flex items-center gap-1.5 text-slate-300">
+                    <Code2 size={14} className="text-amber-400" />{' '}
                     المكدس الهندسي المعتمد:
                   </span>
                   <span
-                    className={`font-mono text-[11px] font-bold ${
-                      isLight ? 'text-emerald-700' : 'text-emerald-300'
-                    }`}
+                    className="font-mono text-[11px] font-bold text-emerald-300"
                     dir="ltr"
                   >
                     {currentBlueprint.timeToShip}
@@ -518,11 +426,7 @@ const Forge = () => {
                   {currentBlueprint.stack.map((tech) => (
                     <span
                       key={tech}
-                      className={`text-xs font-mono px-3 py-1 rounded-lg border ${
-                        isLight
-                          ? 'text-amber-900 bg-amber-50 border-amber-200'
-                          : 'text-amber-200 bg-amber-950/50 border-amber-400/30'
-                      }`}
+                      className="text-xs font-mono px-3 py-1 rounded-lg border text-amber-200 bg-amber-950/50 border-amber-400/30"
                     >
                       {tech}
                     </span>
@@ -531,33 +435,19 @@ const Forge = () => {
               </div>
 
               {/* مخرجات الكورس */}
-              <div
-                className={`border rounded-2xl p-4 space-y-2.5 ${
-                  isLight
-                    ? 'bg-slate-50 border-slate-200'
-                    : 'bg-[#030712]/65 border-white/10'
-                }`}
-              >
-                <span
-                  className={`text-[11px] font-mono block ${
-                    isLight ? 'text-slate-600 font-semibold' : 'text-slate-300'
-                  }`}
-                >
+              <div className="border rounded-2xl p-4 space-y-2.5 bg-[#030712]/65 border-white/10">
+                <span className="text-[11px] font-mono block text-slate-300">
                   مخرجات التنفيذ داخل المختبر:
                 </span>
                 <ul className="space-y-2">
                   {currentBlueprint.deliverables.map((item, i) => (
                     <li
                       key={i}
-                      className={`flex items-start gap-2 text-xs ${
-                        isLight ? 'text-slate-800' : 'text-slate-100'
-                      }`}
+                      className="flex items-start gap-2 text-xs text-slate-100"
                     >
                       <CheckCircle2
                         size={14}
-                        className={`shrink-0 mt-0.5 ${
-                          isLight ? 'text-emerald-600' : 'text-emerald-400'
-                        }`}
+                        className="shrink-0 mt-0.5 text-emerald-400"
                       />
                       <span>{item}</span>
                     </li>
@@ -566,22 +456,12 @@ const Forge = () => {
               </div>
 
               {/* نموذج العائد */}
-              <div
-                className={`pt-2 border-t flex items-center justify-between text-xs ${
-                  isLight ? 'border-slate-200' : 'border-white/10'
-                }`}
-              >
-                <span
-                  className={`flex items-center gap-1.5 ${
-                    isLight ? 'text-slate-600 font-medium' : 'text-slate-300'
-                  }`}
-                >
-                  <Rocket size={14} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} /> نموذج الإيرادات:
+              <div className="pt-2 border-t flex items-center justify-between text-xs border-white/10">
+                <span className="flex items-center gap-1.5 text-slate-300">
+                  <Rocket size={14} className="text-cyan-400" /> نموذج الإيرادات:
                 </span>
                 <span
-                  className={`font-mono font-bold ${
-                    isLight ? 'text-cyan-800' : 'text-cyan-300'
-                  }`}
+                  className="font-mono font-bold text-cyan-300"
                   dir="ltr"
                 >
                   {currentBlueprint.monetization}

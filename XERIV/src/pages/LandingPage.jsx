@@ -225,47 +225,59 @@ const LandingPage = () => {
       {/* ========================================= */}
       {/* 1. الواجهة الرئيسية (Clean Sora-Style Hero) */}
       {/* ========================================= */}
-      <section className="relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-10">
-        {/* الفيديو الخلفي بوضوح كامل في كلا الوضعين */}
+      <section
+        className={`relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-10 bg-[#030712] ${
+          isLight ? 'border-b border-slate-200/80' : ''
+        }`}
+        style={{ backgroundColor: '#030712' }}
+      >
+        {/* الفيديو الخلفي بوضوح كامل في كلا الوضعين دون أي ضباب أبيض */}
         <XerivDynamicSlot
           slotId="landing_hero"
           variant="background"
           className={`absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-500 ${
             isLight
-              ? 'opacity-95 contrast-[1.06] saturate-[1.1]'
+              ? 'opacity-100 contrast-[1.04] saturate-[1.08]'
               : 'opacity-90 contrast-[1.08] saturate-[1.15]'
           }`}
         />
 
-        {/* أقنعة حواف دقيقة تترك الفيديو واضحاً بالكامل */}
-        <div
-          className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b pointer-events-none ${
-            isLight ? 'from-[#F8FAFC]/85 to-transparent' : 'from-[#030712]/80 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent'
-              : 'from-[#030712] via-[#030712]/70 to-transparent'
-          }`}
-        />
+        {/* أقنعة الحواف السوداء في الوضع الليلي فقط */}
+        {!isLight && (
+          <>
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/70 to-transparent pointer-events-none" />
+          </>
+        )}
 
         {/* المحتوى المركزي المختصر */}
         <div className="relative z-10 text-center px-6 max-w-3xl mx-auto my-auto flex flex-col items-center animate-fade-in-up py-10">
           <div
-            className={`w-full rounded-3xl px-6 py-8 sm:px-10 sm:py-10 transition-all ${
+            className={`w-full rounded-[2rem] px-6 py-8 sm:px-10 sm:py-10 backdrop-blur-2xl transition-all ${
               isLight
-                ? 'bg-white/75 backdrop-blur-xl border border-white/90 shadow-[0_20px_60px_rgba(15,23,42,0.12)]'
-                : 'bg-transparent'
+                ? 'bg-white/95 border border-white ring-1 ring-inset ring-white shadow-[0_24px_70px_rgba(15,23,42,0.18)]'
+                : 'bg-[#030712]/55 border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.65)]'
             }`}
+            style={{
+              backgroundColor: isLight
+                ? 'rgba(255, 255, 255, 0.92)'
+                : 'rgba(3, 7, 18, 0.55)',
+              borderColor: isLight
+                ? 'rgba(255, 255, 255, 0.98)'
+                : 'rgba(255, 255, 255, 0.15)'
+            }}
           >
             <div
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-widest uppercase mb-6 ${
                 isLight
-                  ? 'bg-slate-900/5 border-slate-300/80 text-cyan-800'
-                  : 'bg-[#030712]/65 border-cyan-400/40 text-cyan-300 backdrop-blur-xl'
+                  ? 'bg-cyan-50 border-cyan-200 text-cyan-800'
+                  : 'bg-[#030712]/75 border-cyan-400/40 text-cyan-300'
               }`}
+              style={{
+                backgroundColor: isLight ? '#ECFEFF' : 'rgba(3, 7, 18, 0.78)',
+                borderColor: isLight ? '#A5F3FC' : 'rgba(34, 211, 238, 0.4)',
+                color: isLight ? '#155E75' : '#67E8F9'
+              }}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full animate-ping ${
@@ -281,6 +293,7 @@ const LandingPage = () => {
                   ? 'text-slate-950'
                   : 'text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.9)]'
               }`}
+              style={{ color: isLight ? '#020617' : '#FFFFFF' }}
             >
               نصنع برمجيات المؤسسات الذكية
               <span
@@ -298,8 +311,9 @@ const LandingPage = () => {
               className={`text-sm sm:text-base md:text-lg max-w-xl mx-auto leading-[1.8] mb-8 ${
                 isLight
                   ? 'text-slate-700 font-medium'
-                  : 'text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
+                  : 'text-slate-200 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
               }`}
+              style={{ color: isLight ? '#334155' : '#E2E8F0' }}
             >
               منظومة هندسية تجمع أنظمة الأعمال فائقة السرعة، مختبرات الذكاء الاصطناعي، والأكاديمية التطبيقية في منصة واحدة
             </p>
@@ -315,6 +329,10 @@ const LandingPage = () => {
                     ? 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_10px_25px_rgba(15,23,42,0.18)]'
                     : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-[0_0_35px_rgba(34,211,238,0.4)]'
                 }`}
+                style={{
+                  backgroundColor: isLight ? '#020617' : '#22D3EE',
+                  color: isLight ? '#FFFFFF' : '#020617'
+                }}
               >
                 <span>اكتشف المنظومة</span>
                 <ChevronDown size={17} />
@@ -325,8 +343,13 @@ const LandingPage = () => {
                 className={`px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all ${
                   isLight
                     ? 'bg-white hover:bg-slate-50 text-slate-900 border border-slate-300 hover:border-cyan-600 shadow-sm'
-                    : 'bg-[#030712]/70 hover:bg-[#070D19]/90 text-white border border-white/25 hover:border-cyan-400/60 backdrop-blur-xl'
+                    : 'bg-[#030712]/80 hover:bg-[#070D19] text-white border border-white/25 hover:border-cyan-400/60 backdrop-blur-xl'
                 }`}
+                style={{
+                  backgroundColor: isLight ? '#FFFFFF' : 'rgba(3, 7, 18, 0.8)',
+                  borderColor: isLight ? '#CBD5E1' : 'rgba(255, 255, 255, 0.25)',
+                  color: isLight ? '#0F172A' : '#FFFFFF'
+                }}
               >
                 <span>أنظمة الأعمال</span>
                 <ArrowUpLeft size={17} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
@@ -340,54 +363,114 @@ const LandingPage = () => {
           <div
             className={`grid grid-cols-2 md:grid-cols-4 gap-4 backdrop-blur-2xl border rounded-3xl p-4 sm:p-5 ${
               isLight
-                ? 'bg-white/88 border-slate-200/90 shadow-[0_16px_45px_rgba(15,23,42,0.08)]'
-                : 'bg-[#030712]/65 border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65)]'
+                ? 'bg-white/95 border-white ring-1 ring-inset ring-white shadow-[0_18px_50px_rgba(15,23,42,0.16)]'
+                : 'bg-[#030712]/75 border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65)]'
             }`}
+            style={{
+              backgroundColor: isLight
+                ? 'rgba(255, 255, 255, 0.94)'
+                : 'rgba(3, 7, 18, 0.78)',
+              borderColor: isLight
+                ? 'rgba(255, 255, 255, 0.98)'
+                : 'rgba(255, 255, 255, 0.15)'
+            }}
           >
             <div className={`border-l pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-cyan-700' : 'text-cyan-300'}`}>
+              <p
+                className={`text-[10px] font-mono uppercase tracking-wider font-bold ${
+                  isLight ? 'text-cyan-700' : 'text-cyan-300'
+                }`}
+                style={{ color: isLight ? '#0E7490' : '#67E8F9' }}
+              >
                 LATENCY
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+              <p
+                className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${
+                  isLight ? 'text-slate-950' : 'text-white'
+                }`}
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
                 &lt; 0.1s
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300/90'}`}>
+              <p
+                className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}
+                style={{ color: isLight ? '#475569' : '#CBD5E1' }}
+              >
                 استجابة فورية
               </p>
             </div>
 
             <div className={`md:border-l md:pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-indigo-700' : 'text-indigo-300'}`}>
+              <p
+                className={`text-[10px] font-mono uppercase tracking-wider font-bold ${
+                  isLight ? 'text-indigo-700' : 'text-indigo-300'
+                }`}
+                style={{ color: isLight ? '#4338CA' : '#A5B4FC' }}
+              >
                 ECOSYSTEM
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+              <p
+                className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${
+                  isLight ? 'text-slate-950' : 'text-white'
+                }`}
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
                 06
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300/90'}`}>
+              <p
+                className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}
+                style={{ color: isLight ? '#475569' : '#CBD5E1' }}
+              >
                 أجنحة مترابطة
               </p>
             </div>
 
             <div className={`border-l pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
+              <p
+                className={`text-[10px] font-mono uppercase tracking-wider font-bold ${
+                  isLight ? 'text-emerald-700' : 'text-emerald-300'
+                }`}
+                style={{ color: isLight ? '#047857' : '#6EE7B7' }}
+              >
                 UPTIME
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+              <p
+                className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${
+                  isLight ? 'text-slate-950' : 'text-white'
+                }`}
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
                 99.9%
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300/90'}`}>
+              <p
+                className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}
+                style={{ color: isLight ? '#475569' : '#CBD5E1' }}
+              >
                 عمل بلا إنترنت
               </p>
             </div>
 
             <div>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
+              <p
+                className={`text-[10px] font-mono uppercase tracking-wider font-bold ${
+                  isLight ? 'text-amber-700' : 'text-amber-300'
+                }`}
+                style={{ color: isLight ? '#B45309' : '#FCD34D' }}
+              >
                 AI CORE
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+              <p
+                className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${
+                  isLight ? 'text-slate-950' : 'text-white'
+                }`}
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
                 24/7
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300/90'}`}>
+              <p
+                className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}
+                style={{ color: isLight ? '#475569' : '#CBD5E1' }}
+              >
                 تحديث مستمر
               </p>
             </div>
@@ -400,8 +483,8 @@ const LandingPage = () => {
       {/* ========================================= */}
       <section
         id="ecosystem"
-        className={`relative py-24 px-6 z-20 border-t transition-colors ${
-          isLight ? 'bg-[#F8FAFC] border-slate-200' : 'bg-[#030712] border-white/[0.06]'
+        className={`relative py-24 px-6 z-20 transition-colors ${
+          isLight ? 'bg-[#F8FAFC]' : 'bg-[#030712] border-t border-white/[0.06]'
         }`}
       >
         <div className="max-w-7xl mx-auto space-y-14">
@@ -713,11 +796,13 @@ const LandingPage = () => {
 
           <div className="lg:col-span-6">
             <div
+              data-theme="dark"
               className={`bg-[#070B16] border border-slate-800 rounded-3xl p-6 sm:p-8 relative overflow-hidden ${
                 isLight
                   ? 'shadow-[0_25px_60px_rgba(15,23,42,0.16)]'
                   : 'shadow-[0_25px_70px_rgba(0,0,0,0.75)]'
               }`}
+              style={{ backgroundColor: '#070B16', borderColor: '#1E293B' }}
             >
               <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
 
@@ -727,61 +812,87 @@ const LandingPage = () => {
                   <span className="w-3 h-3 rounded-full bg-amber-500/80" />
                   <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
                 </div>
-                <span className="text-xs font-mono text-slate-400" dir="ltr">
+                <span
+                  className="text-xs font-mono text-slate-400"
+                  dir="ltr"
+                  style={{ color: '#94A3B8' }}
+                >
                   xeriv-core // system-topology.json
                 </span>
               </div>
 
               <div className="space-y-4 font-mono text-xs" dir="ltr">
-                <div className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
-                  <div className="flex items-center justify-between text-cyan-400">
+                <div
+                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                  style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
+                >
+                  <div className="flex items-center justify-between text-cyan-400" style={{ color: '#22D3EE' }}>
                     <span className="font-bold flex items-center gap-2">
                       <Terminal size={14} /> LAYER 01: ENTERPRISE KERNEL
                     </span>
-                    <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
+                    <span
+                      className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded"
+                      style={{ backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399' }}
+                    >
                       ACTIVE
                     </span>
                   </div>
-                  <p className="text-slate-400">
+                  <p className="text-slate-400" style={{ color: '#94A3B8' }}>
                     Modular Monolith • RBAC Security • Ledger Integrity • Real-Time Telemetry
                   </p>
                 </div>
 
-                <div className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
-                  <div className="flex items-center justify-between text-indigo-400">
+                <div
+                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                  style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
+                >
+                  <div className="flex items-center justify-between text-indigo-400" style={{ color: '#818CF8' }}>
                     <span className="font-bold flex items-center gap-2">
                       <Zap size={14} /> LAYER 02: INTELLIGENCE &amp; PULSE
                     </span>
-                    <span className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded">
+                    <span
+                      className="text-[10px] bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded"
+                      style={{ backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399' }}
+                    >
                       SYNCED
                     </span>
                   </div>
-                  <p className="text-slate-400">
+                  <p className="text-slate-400" style={{ color: '#94A3B8' }}>
                     AI Content Enrichment • Cloudinary CDN • SSE Hot-Swap Media
                   </p>
                 </div>
 
-                <div className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2">
-                  <div className="flex items-center justify-between text-amber-400">
+                <div
+                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                  style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
+                >
+                  <div className="flex items-center justify-between text-amber-400" style={{ color: '#FBBF24' }}>
                     <span className="font-bold flex items-center gap-2">
                       <Compass size={14} /> LAYER 03: BUILDER ACCELERATOR
                     </span>
-                    <span className="text-[10px] bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded">
+                    <span
+                      className="text-[10px] bg-cyan-500/10 text-cyan-400 px-2 py-0.5 rounded"
+                      style={{ backgroundColor: 'rgba(6, 182, 212, 0.12)', color: '#22D3EE' }}
+                    >
                       READY
                     </span>
                   </div>
-                  <p className="text-slate-400">
+                  <p className="text-slate-400" style={{ color: '#94A3B8' }}>
                     Forge Crash Courses • Interactive Decks • Vault Architectural Kits
                   </p>
                 </div>
               </div>
 
               <div className="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span className="text-slate-400 flex items-center gap-1.5">
+                <span className="text-slate-400 flex items-center gap-1.5" style={{ color: '#94A3B8' }}>
                   <CheckCircle2 size={15} className="text-emerald-400" />
                   جميع الوحدات متوافقة ومؤمّنة بالكامل
                 </span>
-                <Link to="/auth" className="text-cyan-400 hover:text-cyan-300 font-bold">
+                <Link
+                  to="/auth"
+                  className="text-cyan-400 hover:text-cyan-300 font-bold"
+                  style={{ color: '#22D3EE' }}
+                >
                   افتح حسابك ←
                 </Link>
               </div>

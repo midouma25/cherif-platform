@@ -203,40 +203,28 @@ const Pulse = () => {
       {/* ===================================================================== */}
       <section
         className={`relative w-full overflow-hidden pt-24 pb-16 border-b ${
-          isLight ? 'border-slate-200' : 'border-white/[0.07]'
+          isLight ? 'border-slate-200/80' : 'border-white/[0.07]'
         }`}
       >
-        {/* الفيديو الخلفي الديناميكي بوضوح كامل في كلا الوضعين */}
+        {/* الفيديو الخلفي الديناميكي بوضوح كامل دون أي ضباب أبيض في الوضع المضيء */}
         <XerivDynamicSlot
           slotId="pulse_hero"
           variant="background"
           className={`absolute inset-0 w-full h-full object-cover pointer-events-none transition-opacity duration-500 ${
             isLight
-              ? 'opacity-95 contrast-[1.06] saturate-[1.1]'
+              ? 'opacity-100 contrast-[1.04] saturate-[1.08]'
               : 'opacity-90 contrast-[1.08] saturate-[1.15]'
           }`}
         />
 
-        {/* أقنعة حواف موجهة تحافظ على صفاء الفيديو */}
-        <div
-          className={`absolute inset-0 bg-gradient-to-l pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC]/88 via-[#F8FAFC]/40 to-transparent'
-              : 'from-[#030712]/88 via-[#030712]/40 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b pointer-events-none ${
-            isLight ? 'from-[#F8FAFC]/85 to-transparent' : 'from-[#030712]/80 to-transparent'
-          }`}
-        />
-        <div
-          className={`absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t pointer-events-none ${
-            isLight
-              ? 'from-[#F8FAFC] via-[#F8FAFC]/70 to-transparent'
-              : 'from-[#030712] via-[#030712]/65 to-transparent'
-          }`}
-        />
+        {/* أقنعة الحواف السوداء في الوضع الليلي فقط (محذوفة تماماً في الوضع المضيء) */}
+        {!isLight && (
+          <>
+            <div className="absolute inset-0 bg-gradient-to-l from-[#030712]/88 via-[#030712]/40 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#030712]/80 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#030712] via-[#030712]/65 to-transparent pointer-events-none" />
+          </>
+        )}
 
         {/* شريط الرادار الحي العلوي */}
         <div
@@ -278,11 +266,17 @@ const Pulse = () => {
         {/* التخطيط التحريري المزدوج */}
         <div className="relative z-10 max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           {/* العمود الأيمن (6 أعمدة) */}
-          <div className="lg:col-span-6 space-y-6 text-right">
+          <div
+            className={`lg:col-span-6 space-y-6 text-right transition-all ${
+              isLight
+                ? 'bg-white/82 backdrop-blur-2xl border border-white/95 ring-1 ring-inset ring-white rounded-[2rem] p-6 sm:p-8 shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
+                : ''
+            }`}
+          >
             <div
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-[11px] font-mono font-bold tracking-wider uppercase backdrop-blur-xl ${
                 isLight
-                  ? 'bg-white/90 border-slate-300 text-indigo-800 shadow-sm'
+                  ? 'bg-indigo-50/90 border-indigo-200 text-indigo-800 shadow-sm'
                   : 'bg-[#030712]/65 border-indigo-400/40 text-indigo-300'
               }`}
             >
@@ -312,7 +306,7 @@ const Pulse = () => {
             <p
               className={`text-sm sm:text-base md:text-lg leading-[1.8] ${
                 isLight
-                  ? 'text-slate-800 font-medium bg-white/75 backdrop-blur-md p-4 rounded-2xl border border-white/90 shadow-sm'
+                  ? 'text-slate-700 font-medium'
                   : 'text-slate-200/95 font-normal drop-shadow-[0_2px_12px_rgba(3,7,18,0.9)]'
               }`}
             >
@@ -334,7 +328,7 @@ const Pulse = () => {
                 placeholder="ابحث في الأبحاث والتحليلات المعمارية..."
                 className={`w-full rounded-2xl pr-12 pl-4 py-3.5 text-sm outline-none backdrop-blur-xl transition-all border ${
                   isLight
-                    ? 'bg-white/92 border-slate-300 focus:border-indigo-600 text-slate-950 placeholder:text-slate-500 shadow-sm'
+                    ? 'bg-white/95 border-slate-300 focus:border-indigo-600 text-slate-950 placeholder:text-slate-500 shadow-sm'
                     : 'bg-[#030712]/70 border-indigo-400/35 focus:border-indigo-400 text-white placeholder:text-slate-400 shadow-[0_10px_35px_rgba(0,0,0,0.45)]'
                 }`}
               />
@@ -354,7 +348,7 @@ const Pulse = () => {
                           ? 'bg-slate-950 text-white border-slate-950 shadow-sm'
                           : 'bg-indigo-500 text-white border-indigo-400 shadow-[0_0_20px_rgba(99,102,241,0.4)]'
                         : isLight
-                          ? 'bg-white/90 text-slate-700 border-slate-300 hover:border-indigo-500 hover:text-slate-950'
+                          ? 'bg-white/95 text-slate-700 border-slate-300 hover:border-indigo-500 hover:text-slate-950'
                           : 'bg-[#030712]/65 text-slate-200 border-white/15 hover:border-indigo-400/50 hover:text-white'
                     }`}
                   >
@@ -371,7 +365,7 @@ const Pulse = () => {
               <div
                 className={`h-[400px] rounded-3xl backdrop-blur-2xl border flex flex-col items-center justify-center gap-3 ${
                   isLight
-                    ? 'bg-white/85 border-slate-200 text-indigo-700'
+                    ? 'bg-white/88 border-white/95 ring-1 ring-inset ring-white text-indigo-700 shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
                     : 'bg-[#050A15]/68 border-indigo-400/30 text-indigo-300'
                 }`}
               >
@@ -382,7 +376,7 @@ const Pulse = () => {
               <article
                 className={`backdrop-blur-2xl border rounded-3xl p-6 transition-all relative overflow-hidden group ${
                   isLight
-                    ? 'bg-white/88 border-slate-200/90 hover:border-indigo-400 shadow-[0_20px_55px_rgba(15,23,42,0.1)]'
+                    ? 'bg-white/88 border-white/95 ring-1 ring-inset ring-white hover:border-indigo-400 shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
                     : 'bg-[#050A15]/68 border-indigo-400/35 hover:border-indigo-300/70 shadow-[0_25px_70px_rgba(0,0,0,0.75)]'
                 }`}
               >
@@ -474,7 +468,7 @@ const Pulse = () => {
               <div
                 className={`rounded-3xl backdrop-blur-2xl border p-10 text-center space-y-2 ${
                   isLight
-                    ? 'bg-white/88 border-slate-200'
+                    ? 'bg-white/88 border-white/95 ring-1 ring-inset ring-white shadow-[0_24px_65px_rgba(15,23,42,0.14)]'
                     : 'bg-[#050A15]/68 border-white/15'
                 }`}
               >
