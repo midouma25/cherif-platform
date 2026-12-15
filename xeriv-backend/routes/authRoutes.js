@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const axios = require('axios');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const { protect } = require('../middleware/authMiddleware');
@@ -116,13 +117,21 @@ router.post('/google', async (req, res) => {
             return res.status(400).json({ success: false, error: 'رمز مصادقة Google مفقود.' });
         }
 
-        let payload;
+let payload;
         try {
-            const ticket = await googleClient.verifyIdToken({
-                idToken: credential,
-                audience: process.env.GOOGLE_CLIENT_ID
-            });
-            payload = ticket.getPayload();
+            const isJwt = String(credential).split('.').length === 3;
+            if (isJwt) {
+                const ticket = await googleClient.verifyIdToken({
+                    idToken: credential,
+                    audience: process.env.GOOGLE_CLIENT_ID
+                });
+                payload = ticket.getPayload();
+            } else {
+                const userInfoRes = await axios.get('https://www.googleapis.com/oauth2/v3/userinfo', {
+                    headers: { Authorization: `Bearer ${credential}` }
+                });
+                payload = userInfoRes.data;
+            }
         } catch (verifyErr) {
             console.error('❌ Google Token Verify Error:', verifyErr.message);
             return res.status(401).json({
@@ -131,6 +140,7 @@ router.post('/google', async (req, res) => {
             });
         }
 
+        
         if (!payload || !payload.email || payload.email_verified === false) {
             return res.status(401).json({ success: false, error: 'تعذر التحقق من بريد Google الإلكتروني.' });
         }

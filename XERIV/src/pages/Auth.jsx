@@ -15,7 +15,7 @@ import {
   Radio
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
+import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -28,6 +28,62 @@ const getHomeRouteByRole = (role) => {
   if (role === 'superadmin') return '/super-admin';
   if (role === 'admin') return '/studio';
   return '/dashboard';
+};
+
+const GoogleBrandIcon = () => (
+  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.49 12.275c0-.85-.075-1.675-.215-2.475H12v4.69h6.445c-.28 1.49-1.125 2.755-2.395 3.605v2.995h3.875c2.265-2.085 3.565-5.155 3.565-8.815Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.955-1.075 7.94-2.91l-3.875-2.995c-1.075.72-2.45 1.15-4.065 1.15-3.125 0-5.77-2.11-6.715-4.945H1.28v3.09C3.255 21.31 7.31 24 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.285 14.3c-.24-.72-.38-1.49-.38-2.3s.14-1.58.38-2.3V6.61H1.28A11.98 11.98 0 0 0 0 12c0 1.935.465 3.765 1.28 5.39l4.005-3.09Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.755c1.76 0 3.34.605 4.585 1.795l3.435-3.435C17.95 1.19 15.235 0 12 0 7.31 0 3.255 2.69 1.28 6.61l4.005 3.09c.945-2.835 3.59-4.945 6.715-4.945Z"
+    />
+  </svg>
+);
+
+const CustomGoogleAuthButton = ({ isLight, isLogin, isLoading, onSuccessToken, onError }) => {
+  const triggerGooglePopup = useGoogleLogin({
+    onSuccess: (tokenResponse) => {
+      if (tokenResponse?.access_token) {
+        onSuccessToken(tokenResponse.access_token);
+      } else {
+        onError('لم يتم استلام رمز الوصول من Google.');
+      }
+    },
+    onError: () => {
+      onError('تعذر إتمام المصادقة عبر Google أو تم إغلاق النافذة.');
+    }
+  });
+
+  return (
+    <button
+      type="button"
+      disabled={isLoading}
+      onClick={() => triggerGooglePopup()}
+      className={`group relative w-full py-3.5 px-5 rounded-xl border font-['Alexandria',sans-serif] font-bold text-sm transition-all duration-200 flex items-center justify-center gap-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.99] ${
+        isLight
+          ? 'bg-white/95 hover:bg-white text-slate-800 border-slate-300/90 hover:border-cyan-500/60 shadow-[0_4px_16px_rgba(15,23,42,0.06)] hover:shadow-[0_10px_26px_rgba(8,145,178,0.14)]'
+          : 'bg-slate-900/85 hover:bg-slate-800/95 text-slate-100 border-slate-700/80 hover:border-cyan-400/50 shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:shadow-[0_0_24px_rgba(34,211,238,0.14)]'
+      }`}
+    >
+      <span className="transition-transform duration-200 group-hover:scale-105">
+        <GoogleBrandIcon />
+      </span>
+      <span className="tracking-tight">
+        {isLogin ? 'المتابعة باستخدام Google' : 'التسجيل السريع عبر Google'}
+      </span>
+    </button>
+  );
 };
 
 const AuthAmbientFallback = ({ isLight }) => (
@@ -54,7 +110,7 @@ const AuthAmbientFallback = ({ isLight }) => (
   </div>
 );
 
-const Auth = () => {
+const AuthContent = () => {
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
@@ -98,28 +154,22 @@ const Auth = () => {
     }
   };
 
-  const handleGoogleSuccess = async (credentialResponse) => {
+  const handleGoogleSuccessToken = async (googleToken) => {
     if (isLoading) return;
-    if (!credentialResponse?.credential) {
-      setErrorMsg('لم يتم استلام رمز المصادقة من Google.');
-      return;
-    }
 
     setIsLoading(true);
     setErrorMsg('');
 
     try {
-      let loggedUser = null;
-
       if (typeof loginWithGoogle === 'function') {
-        loggedUser = await loginWithGoogle(credentialResponse.credential);
+        const loggedUser = await loginWithGoogle(googleToken);
         navigate(getHomeRouteByRole(loggedUser?.role), { replace: true });
       } else {
         const res = await axios.post(`${API_BASE_URL}/api/auth/google`, {
-          credential: credentialResponse.credential
+          credential: googleToken
         });
         if (res.data?.token) {
-          localStorage.setItem('token', res.data.token);
+          localStorage.setItem('xeriv_token', res.data.token);
           window.location.href = getHomeRouteByRole(res.data?.user?.role);
         }
       }
@@ -132,10 +182,6 @@ const Auth = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleGoogleError = () => {
-    setErrorMsg('تعذر فتح نافذة المصادقة من Google أو تم إلغاء العملية.');
   };
 
   return (
@@ -460,7 +506,7 @@ const Auth = () => {
             <button
               disabled={isLoading}
               type="submit"
-              className="w-full bg-gradient-to-l from-cyan-500 via-cyan-600 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-['Alexandria',sans-serif] font-black py-4 rounded-xl transition-all flex justify-center items-center gap-2 mt-6 shadow-[0_12px_30px_rgba(8,145,178,0.32)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full bg-gradient-to-l from-cyan-500 via-cyan-600 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-['Alexandria',sans-serif] font-black py-4 rounded-xl transition-all flex justify-center items-center gap-2 mt-6 shadow-[0_12px_30px_rgba(8,145,178,0.32)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-[0.99]"
             >
               {isLoading ? (
                 <span className="flex items-center gap-2">
@@ -481,48 +527,35 @@ const Auth = () => {
 
           {/* قسم تسجيل الدخول / التسجيل عبر Google */}
           {GOOGLE_CLIENT_ID && (
-            <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-              <div className="mt-6">
-                <div className="relative flex items-center justify-center mb-5">
-                  <div
-                    className={`w-full border-t ${
-                      isLight ? 'border-slate-300/80' : 'border-slate-800'
-                    }`}
-                  />
-                  <span
-                    className={`px-3 text-[11px] font-bold whitespace-nowrap ${
-                      isLight
-                        ? 'bg-[#F8FAFC] text-slate-500'
-                        : 'bg-[#030712] text-slate-400'
-                    }`}
-                  >
-                    أو المتابعة السريعة عبر
-                  </span>
-                  <div
-                    className={`w-full border-t ${
-                      isLight ? 'border-slate-300/80' : 'border-slate-800'
-                    }`}
-                  />
-                </div>
-
+            <div className="mt-6">
+              <div className="flex items-center gap-3.5 mb-5">
                 <div
-                  className={`flex justify-center transition-opacity ${
-                    isLoading ? 'pointer-events-none opacity-50' : ''
+                  className={`h-[1px] flex-1 bg-gradient-to-l from-transparent ${
+                    isLight ? 'via-slate-300 to-slate-300/60' : 'via-slate-700/90 to-slate-800/40'
+                  }`}
+                />
+                <span
+                  className={`text-[11px] font-semibold tracking-wide whitespace-nowrap select-none ${
+                    isLight ? 'text-slate-500' : 'text-slate-400'
                   }`}
                 >
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={handleGoogleError}
-                    theme={isLight ? 'outline' : 'filled_black'}
-                    size="large"
-                    shape="rectangular"
-                    text={isLogin ? 'signin_with' : 'signup_with'}
-                    locale="ar"
-                    width="340"
-                  />
-                </div>
+                  أو المتابعة السريعة
+                </span>
+                <div
+                  className={`h-[1px] flex-1 bg-gradient-to-r from-transparent ${
+                    isLight ? 'via-slate-300 to-slate-300/60' : 'via-slate-700/90 to-slate-800/40'
+                  }`}
+                />
               </div>
-            </GoogleOAuthProvider>
+
+              <CustomGoogleAuthButton
+                isLight={isLight}
+                isLogin={isLogin}
+                isLoading={isLoading}
+                onSuccessToken={handleGoogleSuccessToken}
+                onError={setErrorMsg}
+              />
+            </div>
           )}
 
           <div className="mt-7 text-center">
@@ -538,6 +571,18 @@ const Auth = () => {
         </div>
       </div>
     </div>
+  );
+};
+
+const Auth = () => {
+  if (!GOOGLE_CLIENT_ID) {
+    return <AuthContent />;
+  }
+
+  return (
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+      <AuthContent />
+    </GoogleOAuthProvider>
   );
 };
 
