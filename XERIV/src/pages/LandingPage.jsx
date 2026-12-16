@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import {
   Cpu,
@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Award,
   ArrowUpLeft,
+  ArrowUp,
   ChevronDown,
   Terminal,
   Zap,
@@ -31,37 +32,186 @@ import { useTheme } from '../contexts/ThemeContext';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 /* ============================================================================
-   1. صياغات الهوية المتجددة في الواجهة الرئيسية (Eloquent Rotating Hero Theses)
+0. خريطة المسارات الموحدة المطابقة لملف App.jsx (Single Source of Truth)
+   ============================================================================ */
+const APP_ROUTES = {
+  home: '/',
+  systems: '/systems',
+  pulse: '/pulse',
+  articleDetails: (id) => `/article/${id}`,
+  forge: '/forge',
+  forgeDetails: (id) => `/forge/${id}`,
+  decks: '/decks',
+  deckDetails: (slug) => `/decks/${slug}`,
+  auth: '/auth',
+  vault: '/vault'
+};
+
+/* ============================================================================
+0.1 محرك التمرير الذكي عند التنقل من LandingPage (Session + TTL Scroll Engine)
+    - يجبر الصفحة الهدف على البدء من الأعلى (0, 0) إذا:
+      1) لم يكن المستخدم بداخلها حالياً
+      2) ولم يزرها في هذه الجلسة، أو مرّت مدة ROUTE_VISIT_TTL_MS منذ آخر دخول
+   ============================================================================ */
+const ROUTE_VISIT_STORAGE_KEY = 'xeriv_route_visit_telemetry_v1';
+const ROUTE_VISIT_TTL_MS = 10 * 60 * 1000; // 10 دقائق (قابل للتعديل حسب رغبتك)
+
+const getNormalizedPath = (to) => {
+  if (typeof to === 'string') {
+    return to.split('?')[0].split('#')[0] || '/';
+  }
+  if (to && typeof to === 'object' && to.pathname) {
+    return to.pathname;
+  }
+  return '/';
+};
+
+const readVisitTelemetry = () => {
+  try {
+    const raw = sessionStorage.getItem(ROUTE_VISIT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeVisitTelemetry = (data) => {
+  try {
+    sessionStorage.setItem(ROUTE_VISIT_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // تجاهل أخطاء التخزين في وضع التصفح الخاص الصارم
+  }
+};
+
+const forceInstantScrollTop = () => {
+  if (typeof window === 'undefined') return;
+
+  if ('scrollRestoration' in window.history) {
+    window.history.scrollRestoration = 'manual';
+  }
+
+  const resetNow = () => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  };
+
+  // تنفيذ فوري + بعد رسم إطار المتصفح لضمان تجاوز أي استعادة تمرير قديمة
+  resetNow();
+  requestAnimationFrame(() => {
+    resetNow();
+    setTimeout(resetNow, 0);
+    setTimeout(resetNow, 60);
+  });
+};
+
+const XerivSmartLink = ({ to, onClick, state, children, ...rest }) => {
+  const location = useLocation();
+  const targetPath = getNormalizedPath(to);
+
+  const handleSmartNavigation = (e) => {
+    if (onClick) onClick(e);
+    if (e.defaultPrevented) return;
+
+    const now = Date.now();
+    const isDifferentPage = location.pathname !== targetPath;
+
+    if (!isDifferentPage) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const telemetry = readVisitTelemetry();
+    const previousVisit = telemetry[targetPath];
+    const isFirstVisitInSession = !previousVisit;
+    const isVisitExpired =
+      previousVisit && now - Number(previousVisit.enteredAt || 0) > ROUTE_VISIT_TTL_MS;
+
+    const shouldForceTop = isFirstVisitInSession || isVisitExpired;
+
+    // تحديث سجل الجلسة لهذه الصفحة
+    telemetry[targetPath] = {
+      enteredAt: now,
+      from: location.pathname
+    };
+    writeVisitTelemetry(telemetry);
+
+    if (shouldForceTop) {
+      forceInstantScrollTop();
+    }
+  };
+
+  return (
+    <Link
+      to={to}
+      onClick={handleSmartNavigation}
+      state={{
+        ...(state || {}),
+        fromLanding: true,
+        navigatedAt: Date.now()
+      }}
+      {...rest}
+    >
+      {children}
+    </Link>
+  );
+};
+
+/* حلّ المسار الديناميكي لأي محتوى قادم من الخادم بما يتوافق مع App.jsx */
+const resolveContentRoute = (item) => {
+  if (!item || item.isFallback) return APP_ROUTES.pulse;
+
+  if (item.contentType === 'deck') {
+    return item.slug ? APP_ROUTES.deckDetails(item.slug) : APP_ROUTES.decks;
+  }
+
+  if (['crash_course', 'business_saas', 'roadmap_steps'].includes(item.contentType)) {
+    return item._id ? APP_ROUTES.forgeDetails(item._id) : APP_ROUTES.forge;
+  }
+
+  return item._id ? APP_ROUTES.articleDetails(item._id) : APP_ROUTES.pulse;
+};
+
+/* ============================================================================
+1. صياغات الهوية المتجددة في الواجهة الرئيسية (Eloquent Rotating Hero Theses)
    ============================================================================ */
 const HERO_STATEMENTS = [
   {
     tag: 'XERIV ECOSYSTEM // هندسة البرمجيات والمعرفة',
     line1: 'نصنع برمجيات المؤسسات الذكية',
     line2: 'ونبني البنية التحتية للجيل القادم',
-    desc: 'منظومة تقنية متكاملة تجمع تطوير الأنظمة حسب الطلب، الأبحاث الهندسية، والتأهيل المهني المعتمد.'
+    desc: 'منظومة تقنية متكاملة تجمع تطوير الأنظمة حسب الطلب، الأبحاث الهندسية، والتأهيل المهني المعتمد.',
+    ctaLabel: 'اطلب نظاماً مخصصاً',
+    ctaRoute: APP_ROUTES.systems
   },
   {
     tag: 'XERIV SYSTEMS // هندسة الحلول المتكاملة',
     line1: 'نحوّل الرؤى المعقدة إلى أنظمة إنتاجية',
     line2: 'تعمل بكفاءة واستقلالية تامة',
-    desc: 'تصميم وبناء المنصات الرقمية وبرمجيات الشركات من الفكرة الأولى حتى التشغيل الكامل.'
+    desc: 'تصميم وبناء المنصات الرقمية وبرمجيات الشركات من الفكرة الأولى حتى التشغيل الكامل.',
+    ctaLabel: 'استعرض ترسانة Systems',
+    ctaRoute: APP_ROUTES.systems
   },
   {
     tag: 'XERIV VAULT & PRIME // التأهيل والاعتماد المهني',
     line1: 'نرتقي بالكفاءات التقنية واللغوية',
     line2: 'عبر مسارات تطبيقية وشهادات موثّقة',
-    desc: 'اختبارات تشخيصية دقيقة وشهادات مهنية شاملة في اللغات السبع والبرمجة تعزّز حضورك العالمي.'
+    desc: 'اختبارات تشخيصية دقيقة وشهادات مهنية شاملة في اللغات السبع والبرمجة تعزّز حضورك العالمي.',
+    ctaLabel: 'استكشف خزنة Vault',
+    ctaRoute: APP_ROUTES.vault
   },
   {
     tag: 'XERIV FORGE & DECKS // المعرفة الهندسية التطبيقية',
     line1: 'نختصر المسافة بين الفكرة والتنفيذ',
     line2: 'بمنهجية هندسية دقيقة ومحتوى رصين',
-    desc: 'مخططات بناء مشاريع SaaS، خرائط تنفيذ تقنية، وتفكيك تفاعلي معمّق لكل تجربة.'
+    desc: 'مخططات بناء مشاريع SaaS، خرائط تنفيذ تقنية، وتفكيك تفاعلي معمّق لكل تجربة.',
+    ctaLabel: 'ادخل مختبر Forge',
+    ctaRoute: APP_ROUTES.forge
   }
 ];
 
 /* ============================================================================
-   2. بيانات احتياطية لمرصد Pulse في حال تعذر الاتصال بالخادم
+2. بيانات احتياطية لمرصد Pulse في حال تعذر الاتصال بالخادم
    ============================================================================ */
 const fallbackPulseHighlights = [
   {
@@ -94,11 +244,12 @@ const fallbackPulseHighlights = [
 ];
 
 /* ============================================================================
-   3. شريط التوجيه السريع للأجنحة الستة (Quick Intent Navigator)
+3. شريط التوجيه السريع للأجنحة الستة (Quick Intent Navigator -> App Routes)
    ============================================================================ */
 const QUICK_WINGS_NAV = [
   {
     id: 'wing-systems',
+    to: APP_ROUTES.systems,
     label: 'Systems',
     ar: 'برمجيات الشركات',
     icon: Cpu,
@@ -109,6 +260,7 @@ const QUICK_WINGS_NAV = [
   },
   {
     id: 'wing-forge',
+    to: APP_ROUTES.forge,
     label: 'Forge',
     ar: 'مختبر SaaS والخرائط',
     icon: BookOpen,
@@ -119,6 +271,7 @@ const QUICK_WINGS_NAV = [
   },
   {
     id: 'wing-decks',
+    to: APP_ROUTES.decks,
     label: 'Decks',
     ar: 'شرح الكاروسيل',
     icon: Layers,
@@ -129,6 +282,7 @@ const QUICK_WINGS_NAV = [
   },
   {
     id: 'wing-pulse',
+    to: APP_ROUTES.pulse,
     label: 'Pulse',
     ar: 'المقالات التقنية',
     icon: Activity,
@@ -139,6 +293,7 @@ const QUICK_WINGS_NAV = [
   },
   {
     id: 'wing-vault',
+    to: APP_ROUTES.vault,
     label: 'Vault',
     ar: 'الشهادات المهنية',
     icon: Award,
@@ -149,6 +304,7 @@ const QUICK_WINGS_NAV = [
   },
   {
     id: 'wing-prime',
+    to: null, // قريباً ضمن صفحة الهبوط (لا يوجد مسار مستقل بعد في App.jsx)
     label: 'Prime',
     ar: 'اختبارات المستوى',
     icon: ShieldCheck,
@@ -177,6 +333,10 @@ const LandingPage = () => {
   const [primeEmail, setPrimeEmail] = useState('');
   const [primeSubscribed, setPrimeSubscribed] = useState(false);
 
+  // حالة زر الصعود للأعلى + نسبة التمرير الحية
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+
   // تدوير نصوص الـ Hero كل 5.5 ثوانٍ مع إمكانية الإيقاف عند التمرير
   useEffect(() => {
     if (heroPaused) return;
@@ -185,6 +345,33 @@ const LandingPage = () => {
     }, 5500);
     return () => clearInterval(timer);
   }, [heroPaused]);
+
+  // مراقبة التمرير بأداء 60fps لتحديث الزر العائم وحلقة التقدم
+  useEffect(() => {
+    let ticking = false;
+
+    const updateScrollMetrics = () => {
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      const docHeight =
+        document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      const progress = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+
+      setShowScrollTop(scrollTop > 400);
+      setScrollProgress(progress);
+      ticking = false;
+    };
+
+    const onScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(updateScrollMetrics);
+        ticking = true;
+      }
+    };
+
+    updateScrollMetrics();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // جلب أحدث مقالات Pulse
   useEffect(() => {
@@ -221,6 +408,10 @@ const LandingPage = () => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const handleScrollToTop = useCallback(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+  }, []);
+
   const handlePrimeNotify = (e) => {
     e.preventDefault();
     if (!primeEmail.trim()) return;
@@ -229,6 +420,11 @@ const LandingPage = () => {
   };
 
   const activeHero = HERO_STATEMENTS[heroIdx];
+
+  // ثوابت حلقة التقدم الدائرية لزر الصعود للأعلى
+  const ringRadius = 20;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference - (scrollProgress / 100) * ringCircumference;
 
   return (
     <div
@@ -283,7 +479,10 @@ const LandingPage = () => {
           </div>
 
           {/* العنوان المتغير */}
-          <div key={`title-${heroIdx}`} className="min-h-[150px] sm:min-h-[165px] flex flex-col justify-center">
+          <div
+            key={`title-${heroIdx}`}
+            className="min-h-[150px] sm:min-h-[165px] flex flex-col justify-center"
+          >
             <h1
               className="heading-xeriv text-3xl sm:text-4xl md:text-5xl lg:text-[3.35rem] font-bold leading-[1.35] mb-5 drop-shadow-[0_4px_26px_rgba(3,7,18,0.95)] transition-all duration-500"
               style={{ color: '#FFFFFF' }}
@@ -303,7 +502,11 @@ const LandingPage = () => {
           </div>
 
           {/* مؤشرات التبديل اليدوي لصياغات الهوية */}
-          <div className="flex items-center gap-2 mt-5 mb-8" role="tablist" aria-label="شرائح التعريف">
+          <div
+            className="flex items-center gap-2 mt-5 mb-8"
+            role="tablist"
+            aria-label="شرائح التعريف"
+          >
             {HERO_STATEMENTS.map((item, index) => (
               <button
                 key={item.tag}
@@ -331,8 +534,8 @@ const LandingPage = () => {
               <ChevronDown size={17} className="transition-transform group-hover:translate-y-0.5" />
             </button>
 
-            <Link
-              to="/systems"
+            <XerivSmartLink
+              to={activeHero.ctaRoute}
               className={`group px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                 isLight
                   ? 'bg-white hover:bg-cyan-50 border border-white hover:border-cyan-300 shadow-[0_10px_28px_rgba(3,7,18,0.38)] hover:shadow-[0_14px_34px_rgba(34,211,238,0.28)]'
@@ -343,14 +546,14 @@ const LandingPage = () => {
                 color: isLight ? '#020617' : '#FFFFFF'
               }}
             >
-              <span>اطلب نظاماً مخصصاً</span>
+              <span>{activeHero.ctaLabel}</span>
               <ArrowUpLeft
                 size={17}
                 className={`transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 ${
                   isLight ? 'text-cyan-700' : 'text-cyan-400'
                 }`}
               />
-            </Link>
+            </XerivSmartLink>
           </div>
         </div>
 
@@ -367,9 +570,12 @@ const LandingPage = () => {
               borderColor: isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(255, 255, 255, 0.15)'
             }}
           >
-            <div className={`border-l pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
+            <XerivSmartLink
+              to={APP_ROUTES.systems}
+              className={`border-l pl-4 block group ${isLight ? 'border-slate-200' : 'border-white/10'}`}
+            >
               <p
-                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                className="text-[10px] font-mono uppercase tracking-wider font-bold group-hover:underline"
                 style={{ color: isLight ? '#0E7490' : '#67E8F9' }}
               >
                 SYSTEMS &amp; B2B
@@ -383,11 +589,17 @@ const LandingPage = () => {
               <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
                 استجابة الأنظمة المؤسسية
               </p>
-            </div>
+            </XerivSmartLink>
 
-            <div className={`md:border-l md:pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
+            <button
+              type="button"
+              onClick={() => scrollToSection('ecosystem-router')}
+              className={`md:border-l md:pl-4 text-right block group cursor-pointer ${
+                isLight ? 'border-slate-200' : 'border-white/10'
+              }`}
+            >
               <p
-                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                className="text-[10px] font-mono uppercase tracking-wider font-bold group-hover:underline"
                 style={{ color: isLight ? '#4338CA' : '#A5B4FC' }}
               >
                 ECOSYSTEM WINGS
@@ -401,11 +613,14 @@ const LandingPage = () => {
               <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
                 منصات متكاملة في نواة واحدة
               </p>
-            </div>
+            </button>
 
-            <div className={`border-l pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
+            <XerivSmartLink
+              to={APP_ROUTES.vault}
+              className={`border-l pl-4 block group ${isLight ? 'border-slate-200' : 'border-white/10'}`}
+            >
               <p
-                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                className="text-[10px] font-mono uppercase tracking-wider font-bold group-hover:underline"
                 style={{ color: isLight ? '#047857' : '#6EE7B7' }}
               >
                 GLOBAL TRACKS
@@ -419,11 +634,11 @@ const LandingPage = () => {
               <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
                 لغات عالمية ومسارات برمجية
               </p>
-            </div>
+            </XerivSmartLink>
 
-            <div>
+            <XerivSmartLink to={APP_ROUTES.vault} className="block group">
               <p
-                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                className="text-[10px] font-mono uppercase tracking-wider font-bold group-hover:underline"
                 style={{ color: isLight ? '#B45309' : '#FCD34D' }}
               >
                 CREDENTIALS
@@ -437,13 +652,13 @@ const LandingPage = () => {
               <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
                 توثيق تشفيري للسيرة الذاتية
               </p>
-            </div>
+            </XerivSmartLink>
           </div>
         </div>
       </section>
 
       {/* ===================================================================== */}
-      {/* 2. بوصلة التوجيه السريع للزوار (Instagram-to-XERIV Intent Router)     */}
+      {/* 2. بوصلة التوجيه السريع للزوار (Direct App Routes + Section Preview)  */}
       {/* ===================================================================== */}
       <section
         id="ecosystem-router"
@@ -470,17 +685,14 @@ const LandingPage = () => {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 flex-1">
             {QUICK_WINGS_NAV.map((item) => {
               const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => scrollToSection(item.id)}
-                  className={`group flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border text-right transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer ${
-                    isLight
-                      ? `bg-slate-50/90 border-slate-200/90 ${item.lightHover}`
-                      : `bg-[#091020] border-white/[0.07] ${item.darkHover}`
-                  }`}
-                >
+              const baseClasses = `group relative flex flex-col justify-between gap-2 px-3.5 py-2.5 rounded-2xl border text-right transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
+                isLight
+                  ? `bg-slate-50/90 border-slate-200/90 ${item.lightHover}`
+                  : `bg-[#091020] border-white/[0.07] ${item.darkHover}`
+              }`;
+
+              const innerContent = (
+                <div className="flex items-center justify-between gap-2 w-full">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span
@@ -508,7 +720,45 @@ const LandingPage = () => {
                       isLight ? item.iconColorLight : item.iconColorDark
                     }`}
                   />
-                </button>
+                </div>
+              );
+
+              if (!item.to) {
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => scrollToSection(item.id)}
+                    className={`${baseClasses} cursor-pointer`}
+                  >
+                    {innerContent}
+                  </button>
+                );
+              }
+
+              return (
+                <div key={item.id} className="relative group">
+                  <XerivSmartLink to={item.to} className={`${baseClasses} block`}>
+                    {innerContent}
+                  </XerivSmartLink>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      scrollToSection(item.id);
+                    }}
+                    title={`معاينة قسم ${item.label} في الصفحة`}
+                    aria-label={`معاينة قسم ${item.label}`}
+                    className={`mt-1 w-full text-[10px] font-mono py-0.5 rounded-lg transition-colors cursor-pointer ${
+                      isLight
+                        ? 'text-slate-400 hover:text-slate-800 hover:bg-slate-200/60'
+                        : 'text-slate-500 hover:text-slate-200 hover:bg-white/5'
+                    }`}
+                  >
+                    معاينة القسم ↓
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -516,7 +766,7 @@ const LandingPage = () => {
       </section>
 
       {/* ===================================================================== */}
-      {/* 3. الجناح الأول: XERIV SYSTEMS (إطار محطة العمل المؤسسية)             */}
+      {/* 3. الجناح الأول: XERIV SYSTEMS (/systems - مستقلة بالكامل)             */}
       {/* ===================================================================== */}
       <section
         id="wing-systems"
@@ -575,8 +825,8 @@ const LandingPage = () => {
             </ul>
 
             <div className="pt-3 flex flex-wrap items-center gap-3">
-              <Link
-                to="/systems"
+              <XerivSmartLink
+                to={APP_ROUTES.systems}
                 className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
                     ? 'bg-cyan-700 hover:bg-cyan-600 shadow-[0_10px_25px_rgba(14,116,144,0.24)] hover:shadow-[0_14px_32px_rgba(14,116,144,0.36)]'
@@ -589,15 +839,16 @@ const LandingPage = () => {
                   size={17}
                   className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
                 />
-              </Link>
+              </XerivSmartLink>
             </div>
           </div>
 
           {/* إطار الفيديو الأول: محطة عمل مؤسسية (7 أعمدة) */}
           <div className="lg:col-span-7">
-            <div
+            <XerivSmartLink
+              to={APP_ROUTES.systems}
               data-theme="dark"
-              className={`rounded-3xl border overflow-hidden bg-[#060B17] ${
+              className={`block rounded-3xl border overflow-hidden bg-[#060B17] transition-transform duration-300 hover:-translate-y-1 ${
                 isLight
                   ? 'border-slate-300/90 shadow-[0_24px_65px_rgba(15,23,42,0.16)]'
                   : 'border-cyan-500/25 shadow-[0_0_60px_rgba(6,182,212,0.12)]'
@@ -615,7 +866,7 @@ const LandingPage = () => {
                     dir="ltr"
                     style={{ color: '#94A3B8' }}
                   >
-                    systems.xeriv.io // production-architecture
+                    xeriv.io/systems // production-architecture
                   </span>
                 </div>
                 <span
@@ -661,13 +912,13 @@ const LandingPage = () => {
                   </span>
                 </div>
               </div>
-            </div>
+            </XerivSmartLink>
           </div>
         </div>
       </section>
 
       {/* ===================================================================== */}
-      {/* 4. الجناح الثاني: XERIV FORGE (مختبر خرائط التنفيذ وهندسة SaaS)       */}
+      {/* 4. الجناح الثاني: XERIV FORGE (/forge & /forge/:id)                   */}
       {/* ===================================================================== */}
       <section
         id="wing-forge"
@@ -694,19 +945,21 @@ const LandingPage = () => {
                 />
 
                 {/* بطاقة عائمة توضح مساري Forge */}
-                <div className="absolute top-4 right-4 flex flex-wrap gap-2 pointer-events-none">
-                  <span
-                    className="px-3 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-amber-400/35 text-[11px] font-bold"
+                <div className="absolute top-4 right-4 flex flex-wrap gap-2">
+                  <XerivSmartLink
+                    to={APP_ROUTES.forge}
+                    className="px-3 py-1 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-amber-400/35 text-[11px] font-bold transition"
                     style={{ color: '#FCD34D' }}
                   >
                     مسار خرائط التنفيذ
-                  </span>
-                  <span
-                    className="px-3 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-white/20 text-[11px] font-bold"
+                  </XerivSmartLink>
+                  <XerivSmartLink
+                    to={APP_ROUTES.forge}
+                    className="px-3 py-1 rounded-xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/20 text-[11px] font-bold transition"
                     style={{ color: '#F8FAFC' }}
                   >
                     مسار هندسة أرباح SaaS
-                  </span>
+                  </XerivSmartLink>
                 </div>
 
                 {/* جسر التحويل نحو Vault */}
@@ -724,14 +977,14 @@ const LandingPage = () => {
                       </p>
                     </div>
                   </div>
-                  <Link
-                    to="/vault"
+                  <XerivSmartLink
+                    to={APP_ROUTES.vault}
                     className="text-xs font-bold shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 transition-all active:scale-95"
                     style={{ color: '#FCD34D' }}
                   >
                     <span>Vault</span>
                     <ArrowUpLeft size={14} />
-                  </Link>
+                  </XerivSmartLink>
                 </div>
               </div>
             </div>
@@ -771,35 +1024,41 @@ const LandingPage = () => {
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div
-                className={`p-4 rounded-2xl border ${
-                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#091020] border-white/[0.07]'
+              <XerivSmartLink
+                to={APP_ROUTES.forge}
+                className={`p-4 rounded-2xl border transition-all hover:-translate-y-0.5 ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 hover:border-amber-400'
+                    : 'bg-[#091020] border-white/[0.07] hover:border-amber-500/40'
                 }`}
               >
                 <p className={`text-xs font-bold mb-1 ${isLight ? 'text-amber-700' : 'text-amber-400'}`}>
-                  خرائط التنفيذ المعمارية
+                  خرائط التنفيذ المعمارية ←
                 </p>
                 <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                   شرح تفصيلي لكل مرحلة من مراحل البناء بالأدوات والأكواد التطبيقية.
                 </p>
-              </div>
-              <div
-                className={`p-4 rounded-2xl border ${
-                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#091020] border-white/[0.07]'
+              </XerivSmartLink>
+              <XerivSmartLink
+                to={APP_ROUTES.forge}
+                className={`p-4 rounded-2xl border transition-all hover:-translate-y-0.5 ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 hover:border-amber-400'
+                    : 'bg-[#091020] border-white/[0.07] hover:border-amber-500/40'
                 }`}
               >
                 <p className={`text-xs font-bold mb-1 ${isLight ? 'text-amber-700' : 'text-amber-400'}`}>
-                  هندسة منتجات SaaS
+                  هندسة منتجات SaaS ←
                 </p>
                 <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                   نماذج التسعير، البنية السحابية، وتحويل الفكرة إلى منتج ربحي.
                 </p>
-              </div>
+              </XerivSmartLink>
             </div>
 
             <div className="pt-2">
-              <Link
-                to="/forge"
+              <XerivSmartLink
+                to={APP_ROUTES.forge}
                 className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
                     ? 'bg-amber-600 hover:bg-amber-500 shadow-[0_10px_25px_rgba(217,119,6,0.24)] hover:shadow-[0_14px_32px_rgba(217,119,6,0.36)]'
@@ -812,14 +1071,14 @@ const LandingPage = () => {
                   size={17}
                   className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
                 />
-              </Link>
+              </XerivSmartLink>
             </div>
           </div>
         </div>
       </section>
 
       {/* ===================================================================== */}
-      {/* 5. الجناح الثالث: XERIV DECKS (مسرح الشرائح التفاعلية وقصص الكاروسيل)  */}
+      {/* 5. الجناح الثالث: XERIV DECKS (/decks & /decks/:slug)                 */}
       {/* ===================================================================== */}
       <section
         id="wing-decks"
@@ -864,23 +1123,24 @@ const LandingPage = () => {
             <div className="flex flex-wrap gap-2 pt-1">
               {['شرح كواليس القصص', '6 طبقات تطبيقية', 'قوالب وأدوات جاهزة', 'تتبع التقدم الشخصي'].map(
                 (chip) => (
-                  <span
+                  <XerivSmartLink
                     key={chip}
-                    className={`text-xs font-bold px-3 py-1.5 rounded-xl border ${
+                    to={APP_ROUTES.decks}
+                    className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors ${
                       isLight
-                        ? 'bg-purple-50/80 text-purple-800 border-purple-200'
-                        : 'bg-purple-950/40 text-purple-300 border-purple-800/50'
+                        ? 'bg-purple-50/80 hover:bg-purple-100 text-purple-800 border-purple-200'
+                        : 'bg-purple-950/40 hover:bg-purple-900/50 text-purple-300 border-purple-800/50'
                     }`}
                   >
                     {chip}
-                  </span>
+                  </XerivSmartLink>
                 )
               )}
             </div>
 
             <div className="pt-2">
-              <Link
-                to="/decks"
+              <XerivSmartLink
+                to={APP_ROUTES.decks}
                 className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
                     ? 'bg-purple-700 hover:bg-purple-600 shadow-[0_10px_25px_rgba(126,34,206,0.24)] hover:shadow-[0_14px_32px_rgba(126,34,206,0.36)]'
@@ -893,13 +1153,16 @@ const LandingPage = () => {
                   size={17}
                   className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
                 />
-              </Link>
+              </XerivSmartLink>
             </div>
           </div>
 
           {/* إطار الفيديو الثالث: منصة الشرائح المتراكبة (7 أعمدة) */}
           <div className="lg:col-span-7">
-            <div className="relative mx-auto max-w-2xl pt-4 pb-4">
+            <XerivSmartLink
+              to={APP_ROUTES.decks}
+              className="block relative mx-auto max-w-2xl pt-4 pb-4 transition-transform duration-300 hover:-translate-y-1"
+            >
               {/* بطاقتان خلفيتان توحيان بتراكم شرائح الكاروسيل */}
               <div
                 className={`hidden sm:block absolute inset-x-8 top-0 h-full rounded-3xl border transition-colors ${
@@ -952,13 +1215,13 @@ const LandingPage = () => {
                   </div>
                 </div>
               </div>
-            </div>
+            </XerivSmartLink>
           </div>
         </div>
       </section>
 
       {/* ===================================================================== */}
-      {/* 6. الجناح الرابع: XERIV PULSE (شريط عرض سينمائي + أحدث المقالات الحية) */}
+      {/* 6. الجناح الرابع: XERIV PULSE (/pulse & /article/:id)                 */}
       {/* ===================================================================== */}
       <section
         id="wing-pulse"
@@ -1000,8 +1263,8 @@ const LandingPage = () => {
               </p>
             </div>
 
-            <Link
-              to="/pulse"
+            <XerivSmartLink
+              to={APP_ROUTES.pulse}
               className={`group inline-flex items-center gap-2 text-sm font-bold border px-5 py-3 rounded-2xl w-fit transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                 isLight
                   ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-600 shadow-[0_10px_25px_rgba(79,70,229,0.22)] hover:shadow-[0_14px_32px_rgba(79,70,229,0.34)]'
@@ -1014,13 +1277,14 @@ const LandingPage = () => {
                 size={16}
                 className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
               />
-            </Link>
+            </XerivSmartLink>
           </div>
 
           {/* إطار الفيديو الرابع: شريط عرض سينمائي بانورامي فوق المقالات */}
-          <div
+          <XerivSmartLink
+            to={APP_ROUTES.pulse}
             data-theme="dark"
-            className={`relative rounded-3xl overflow-hidden border bg-[#070B1A] ${
+            className={`block relative rounded-3xl overflow-hidden border bg-[#070B1A] transition-transform duration-300 hover:-translate-y-0.5 ${
               isLight
                 ? 'border-indigo-200 shadow-[0_20px_55px_rgba(79,70,229,0.12)]'
                 : 'border-indigo-500/25 shadow-[0_0_55px_rgba(99,102,241,0.12)]'
@@ -1048,9 +1312,9 @@ const LandingPage = () => {
                 </span>
               </div>
             </div>
-          </div>
+          </XerivSmartLink>
 
-          {/* بطاقات أحدث 3 مقالات من الخادم */}
+          {/* بطاقات أحدث 3 مقالات من الخادم (مربوطة حسب contentType بـ App.jsx) */}
           {loadingPulse ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[1, 2, 3].map((n) => (
@@ -1065,9 +1329,9 @@ const LandingPage = () => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {latestArticles.map((art) => (
-                <Link
+                <XerivSmartLink
                   key={art._id}
-                  to={art.isFallback ? '/pulse' : `/article/${art._id}`}
+                  to={resolveContentRoute(art)}
                   className={`group border rounded-3xl p-7 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 active:scale-[0.99] ${
                     isLight
                       ? 'bg-white border-slate-200/90 hover:border-indigo-400 shadow-[0_8px_28px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_35px_rgba(79,70,229,0.12)]'
@@ -1123,7 +1387,7 @@ const LandingPage = () => {
                       className="group-hover:-translate-x-1 group-hover:-translate-y-1 transition-transform"
                     />
                   </div>
-                </Link>
+                </XerivSmartLink>
               ))}
             </div>
           )}
@@ -1131,7 +1395,7 @@ const LandingPage = () => {
       </section>
 
       {/* ===================================================================== */}
-      {/* 7. الجناح الخامس: XERIV VAULT (أكاديمية الشهادات المهنية العالمية)     */}
+      {/* 7. الجناح الخامس: XERIV VAULT (/vault)                                */}
       {/* ===================================================================== */}
       <section
         id="wing-vault"
@@ -1142,9 +1406,10 @@ const LandingPage = () => {
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* إطار الفيديو الخامس: خزنة الاعتماد التشفيرية (7 أعمدة) */}
           <div className="lg:col-span-7 order-2 lg:order-1">
-            <div
+            <XerivSmartLink
+              to={APP_ROUTES.vault}
               data-theme="dark"
-              className={`rounded-3xl border overflow-hidden bg-[#050D11] ${
+              className={`block rounded-3xl border overflow-hidden bg-[#050D11] transition-transform duration-300 hover:-translate-y-1 ${
                 isLight
                   ? 'border-emerald-300/90 shadow-[0_24px_65px_rgba(5,150,105,0.14)]'
                   : 'border-emerald-500/30 shadow-[0_0_65px_rgba(16,185,129,0.13)]'
@@ -1194,7 +1459,7 @@ const LandingPage = () => {
                   </div>
                 </div>
               </div>
-            </div>
+            </XerivSmartLink>
           </div>
 
           {/* المحتوى الاستراتيجي (5 أعمدة) */}
@@ -1234,9 +1499,12 @@ const LandingPage = () => {
             </p>
 
             <div className="grid grid-cols-2 gap-3 pt-1">
-              <div
-                className={`p-4 rounded-2xl border flex items-start gap-3 ${
-                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#080E1C] border-white/[0.07]'
+              <XerivSmartLink
+                to={APP_ROUTES.vault}
+                className={`p-4 rounded-2xl border flex items-start gap-3 transition-all hover:-translate-y-0.5 ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 hover:border-emerald-400'
+                    : 'bg-[#080E1C] border-white/[0.07] hover:border-emerald-500/40'
                 }`}
               >
                 <Globe
@@ -1251,11 +1519,14 @@ const LandingPage = () => {
                     مسارات إتقان متدرجة بشهادات مستوى معتمدة.
                   </p>
                 </div>
-              </div>
+              </XerivSmartLink>
 
-              <div
-                className={`p-4 rounded-2xl border flex items-start gap-3 ${
-                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#080E1C] border-white/[0.07]'
+              <XerivSmartLink
+                to={APP_ROUTES.vault}
+                className={`p-4 rounded-2xl border flex items-start gap-3 transition-all hover:-translate-y-0.5 ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 hover:border-emerald-400'
+                    : 'bg-[#080E1C] border-white/[0.07] hover:border-emerald-500/40'
                 }`}
               >
                 <GraduationCap
@@ -1270,12 +1541,12 @@ const LandingPage = () => {
                     سجل إنجازات موثّق ببصمة SHA-256 للشركات.
                   </p>
                 </div>
-              </div>
+              </XerivSmartLink>
             </div>
 
             <div className="pt-2">
-              <Link
-                to="/vault"
+              <XerivSmartLink
+                to={APP_ROUTES.vault}
                 className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
                     ? 'bg-emerald-700 hover:bg-emerald-600 shadow-[0_10px_25px_rgba(4,120,87,0.24)] hover:shadow-[0_14px_32px_rgba(4,120,87,0.36)]'
@@ -1288,14 +1559,14 @@ const LandingPage = () => {
                   size={17}
                   className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
                 />
-              </Link>
+              </XerivSmartLink>
             </div>
           </div>
         </div>
       </section>
 
       {/* ===================================================================== */}
-      {/* 8. الجناح السادس: XERIV PRIME (مختبر التقييم والمحاكيات - قريباً)     */}
+      {/* 8. الجناح السادس: XERIV PRIME (مختبر التقييم -> يرشّح مسارات /vault)  */}
       {/* ===================================================================== */}
       <section
         id="wing-prime"
@@ -1345,7 +1616,13 @@ const LandingPage = () => {
                   منصة تشخيص ذكية تقيس مستواك الفعلي في{' '}
                   <strong className={isLight ? 'text-slate-900' : 'text-white'}>اللغات الأجنبية</strong> و
                   <strong className={isLight ? 'text-slate-900' : 'text-white'}>لغات البرمجة</strong>، تحدّد بدقة ما ينقصك، وترشّح لك الشهادة المهنية الأنسب في{' '}
-                  <strong className={isLight ? 'text-slate-900' : 'text-white'}>Xeriv Vault</strong> مع محاكيات مجانية للتدريب العملي.
+                  <XerivSmartLink
+                    to={APP_ROUTES.vault}
+                    className={`font-bold underline ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}
+                  >
+                    Xeriv Vault
+                  </XerivSmartLink>{' '}
+                  مع محاكيات مجانية للتدريب العملي.
                 </p>
 
                 {/* معاينة تفاعلية مصغرة لنتيجة التشخيص */}
@@ -1452,15 +1729,17 @@ const LandingPage = () => {
                         >
                           الشهادة المقترحة في Vault:
                         </span>
-                        <span
-                          className={`font-mono text-[11px] px-2.5 py-0.5 rounded font-bold border ${
+                        <XerivSmartLink
+                          to={APP_ROUTES.vault}
+                          className={`font-mono text-[11px] px-2.5 py-0.5 rounded font-bold border inline-flex items-center gap-1 transition-colors ${
                             isLight
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                              : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'
                           }`}
                         >
-                          XRV-LANG-PRO-C1
-                        </span>
+                          <span>XRV-LANG-PRO-C1</span>
+                          <ArrowUpLeft size={12} />
+                        </XerivSmartLink>
                       </div>
                     </div>
                   ) : (
@@ -1497,15 +1776,17 @@ const LandingPage = () => {
                         >
                           الشهادة المقترحة في Vault:
                         </span>
-                        <span
-                          className={`font-mono text-[11px] px-2.5 py-0.5 rounded font-bold border ${
+                        <XerivSmartLink
+                          to={APP_ROUTES.vault}
+                          className={`font-mono text-[11px] px-2.5 py-0.5 rounded font-bold border inline-flex items-center gap-1 transition-colors ${
                             isLight
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                              : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/30'
                           }`}
                         >
-                          XRV-SYS-ENG-02
-                        </span>
+                          <span>XRV-SYS-ENG-02</span>
+                          <ArrowUpLeft size={12} />
+                        </XerivSmartLink>
                       </div>
                     </div>
                   )}
@@ -1726,8 +2007,10 @@ const LandingPage = () => {
               </div>
 
               <div className="space-y-4 font-mono text-xs" dir="ltr">
-                <div
-                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                {/* طبقة Systems مستقلة بالكامل */}
+                <XerivSmartLink
+                  to={APP_ROUTES.systems}
+                  className="block bg-[#0B1120] hover:bg-[#0F172A] border border-slate-800/90 hover:border-cyan-500/40 rounded-2xl p-4 space-y-2 transition-colors"
                   style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
                 >
                   <div className="flex items-center justify-between" style={{ color: '#22D3EE' }}>
@@ -1738,13 +2021,13 @@ const LandingPage = () => {
                       className="text-[10px] px-2 py-0.5 rounded font-bold"
                       style={{ backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399' }}
                     >
-                      ACTIVE
+                      /systems
                     </span>
                   </div>
                   <p style={{ color: '#94A3B8' }}>
                     Custom Platforms • ERP &amp; POS • Offline-First • RBAC Security
                   </p>
-                </div>
+                </XerivSmartLink>
 
                 <div
                   className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
@@ -1754,20 +2037,28 @@ const LandingPage = () => {
                     <span className="font-bold flex items-center gap-2">
                       <Zap size={14} /> LAYER 02: PULSE, FORGE &amp; DECKS
                     </span>
-                    <span
-                      className="text-[10px] px-2 py-0.5 rounded font-bold"
-                      style={{ backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399' }}
-                    >
-                      SYNCED
-                    </span>
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                      <XerivSmartLink to={APP_ROUTES.pulse} className="hover:underline" style={{ color: '#A5B4FC' }}>
+                        /pulse
+                      </XerivSmartLink>
+                      <span>•</span>
+                      <XerivSmartLink to={APP_ROUTES.forge} className="hover:underline" style={{ color: '#FCD34D' }}>
+                        /forge
+                      </XerivSmartLink>
+                      <span>•</span>
+                      <XerivSmartLink to={APP_ROUTES.decks} className="hover:underline" style={{ color: '#E9D5FF' }}>
+                        /decks
+                      </XerivSmartLink>
+                    </div>
                   </div>
                   <p style={{ color: '#94A3B8' }}>
                     Open Research • SaaS Crash Courses • Interactive Carousel Stories
                   </p>
                 </div>
 
-                <div
-                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                <XerivSmartLink
+                  to={APP_ROUTES.vault}
+                  className="block bg-[#0B1120] hover:bg-[#0F172A] border border-slate-800/90 hover:border-emerald-500/40 rounded-2xl p-4 space-y-2 transition-colors"
                   style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
                 >
                   <div className="flex items-center justify-between" style={{ color: '#34D399' }}>
@@ -1778,27 +2069,27 @@ const LandingPage = () => {
                       className="text-[10px] px-2 py-0.5 rounded font-bold"
                       style={{ backgroundColor: 'rgba(6, 182, 212, 0.12)', color: '#22D3EE' }}
                     >
-                      VERIFIED
+                      /vault
                     </span>
                   </div>
                   <p style={{ color: '#94A3B8' }}>
                     7 World Languages • Coding Certifications • SHA-256 Proof • Skill Audits
                   </p>
-                </div>
+                </XerivSmartLink>
               </div>
 
-              <div className="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs">
+              <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <span className="flex items-center gap-1.5" style={{ color: '#94A3B8' }}>
                   <CheckCircle2 size={15} className="text-emerald-400" />
                   جميع الوحدات مترابطة ومؤمّنة بالكامل
                 </span>
-                <Link
-                  to="/auth"
+                <XerivSmartLink
+                  to={APP_ROUTES.auth}
                   className="font-bold hover:underline"
                   style={{ color: '#22D3EE' }}
                 >
                   افتح حسابك ←
-                </Link>
+                </XerivSmartLink>
               </div>
             </div>
           </div>
@@ -1806,7 +2097,7 @@ const LandingPage = () => {
       </section>
 
       {/* ===================================================================== */}
-      {/* 10. دعوة الانضمام النهائية (Final CTA)                                 */}
+      {/* 10. دعوة الانضمام النهائية (/auth, /vault)                            */}
       {/* ===================================================================== */}
       <section
         className={`relative py-24 px-6 transition-colors ${
@@ -1848,8 +2139,8 @@ const LandingPage = () => {
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-3.5 shrink-0 w-full lg:w-auto justify-center">
-<Link
-                to="/auth"
+              <XerivSmartLink
+                to={APP_ROUTES.auth}
                 className={`group w-full sm:w-auto font-bold px-7 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
                     ? 'bg-cyan-700 hover:bg-cyan-600 shadow-[0_12px_28px_rgba(14,116,144,0.28)] hover:shadow-[0_16px_34px_rgba(14,116,144,0.4)]'
@@ -1865,9 +2156,9 @@ const LandingPage = () => {
                   size={17}
                   className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
                 />
-              </Link>
-              <Link
-                to="/vault"
+              </XerivSmartLink>
+              <XerivSmartLink
+                to={APP_ROUTES.vault}
                 className={`w-full sm:w-auto border font-bold px-7 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
                     ? 'bg-white hover:bg-cyan-50/80 border-slate-300 hover:border-cyan-500 shadow-sm hover:shadow-[0_10px_24px_rgba(8,145,178,0.12)]'
@@ -1876,11 +2167,65 @@ const LandingPage = () => {
                 style={{ color: isLight ? '#0F172A' : '#E2E8F0' }}
               >
                 <span>تصفح الشهادات المهنية</span>
-              </Link>
+              </XerivSmartLink>
             </div>
           </div>
         </div>
       </section>
+
+      {/* ===================================================================== */}
+      {/* 11. زر الصعود الاحترافي للأعلى مع حلقة التقدم الدائرية                */}
+      {/* ===================================================================== */}
+      <button
+        type="button"
+        onClick={handleScrollToTop}
+        aria-label="العودة إلى أعلى الصفحة"
+        title="العودة إلى أعلى الصفحة"
+        className={`group fixed bottom-6 left-6 z-40 w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-xl transition-all duration-300 cursor-pointer active:scale-90 ${
+          showScrollTop
+            ? 'opacity-100 translate-y-0 scale-100'
+            : 'opacity-0 translate-y-4 scale-90 pointer-events-none'
+        } ${
+          isLight
+            ? 'bg-white/95 hover:bg-cyan-50 text-slate-900 border border-slate-200/90 shadow-[0_12px_30px_rgba(15,23,42,0.16)] hover:shadow-[0_16px_36px_rgba(8,145,178,0.24)]'
+            : 'bg-[#081022]/90 hover:bg-[#0D1A36] text-white border border-cyan-500/30 shadow-[0_12px_35px_rgba(0,0,0,0.75)] hover:shadow-[0_0_25px_rgba(34,211,238,0.35)]'
+        }`}
+      >
+        {/* حلقة SVG دائرية توضّح نسبة النزول في الصفحة */}
+        <svg
+          className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+        >
+          <circle
+            cx="24"
+            cy="24"
+            r={ringRadius}
+            fill="none"
+            stroke={isLight ? 'rgba(148, 163, 184, 0.25)' : 'rgba(255, 255, 255, 0.08)'}
+            strokeWidth="2.5"
+          />
+          <circle
+            cx="24"
+            cy="24"
+            r={ringRadius}
+            fill="none"
+            stroke={isLight ? '#0E7490' : '#22D3EE'}
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray={ringCircumference}
+            strokeDashoffset={ringDashOffset}
+            className="transition-[stroke-dashoffset] duration-150 ease-out"
+          />
+        </svg>
+
+        <ArrowUp
+          size={18}
+          className={`relative z-10 transition-transform duration-200 group-hover:-translate-y-0.5 ${
+            isLight ? 'text-cyan-700' : 'text-cyan-400'
+          }`}
+        />
+      </button>
     </div>
   );
 };
