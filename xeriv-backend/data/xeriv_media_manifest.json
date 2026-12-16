@@ -64,9 +64,35 @@
       "ctaText": "دخول الرواق السيادي",
       "ctaLink": "/auth/enter",
       "publishedAt": "2026-12-13T11:46:11.484Z"
+    },
+    "landing_systems": {
+      "id": "asset_1797425018534",
+      "targetSlot": "landing_systems",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797425013/xeriv_ecosystem/landing_systems/nnx8xvmd5cu5er1a6ydg.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797425015/xeriv_ecosystem/landing_systems/posters/u3tgj97t8pdhsrvn1urf.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/landing_systems/nnx8xvmd5cu5er1a6ydg",
+      "title": "نبض العمليات الفوري",
+      "linkedCourseSlug": "",
+      "ctaText": "شاهد لوحة القيادة ←",
+      "ctaLink": "/systems/dashboard",
+      "publishedAt": "2026-12-16T12:43:38.534Z"
     }
   },
   "history": [
+    {
+      "id": "asset_1797425018534",
+      "targetSlot": "landing_systems",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797425013/xeriv_ecosystem/landing_systems/nnx8xvmd5cu5er1a6ydg.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797425015/xeriv_ecosystem/landing_systems/posters/u3tgj97t8pdhsrvn1urf.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/landing_systems/nnx8xvmd5cu5er1a6ydg",
+      "title": "نبض العمليات الفوري",
+      "linkedCourseSlug": "",
+      "ctaText": "شاهد لوحة القيادة ←",
+      "ctaLink": "/systems/dashboard",
+      "publishedAt": "2026-12-16T12:43:38.534Z"
+    },
     {
       "id": "asset_1797162371484",
       "targetSlot": "auth_hero",

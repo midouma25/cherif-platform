@@ -19,92 +19,50 @@ import {
   Compass,
   Sparkles,
   Globe,
-  FileCheck2,
+  Target,
+  Briefcase,
+  GraduationCap,
   Sliders,
-  Bell,
-  Check,
-  Lock,
-  Workflow
+  Lock
 } from 'lucide-react';
 import XerivDynamicSlot from '../components/XerivDynamicSlot';
 import { useTheme } from '../contexts/ThemeContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
-const HERO_SLIDES = [
+/* ============================================================================
+   1. صياغات الهوية المتجددة في الواجهة الرئيسية (Eloquent Rotating Hero Theses)
+   ============================================================================ */
+const HERO_STATEMENTS = [
   {
-    id: 'core',
-    tag: 'XERIV ECOSYSTEM',
-    headline: 'نهندس البرمجيات المؤسسية المتكاملة',
-    highlight: 'ونصوغ مسارات الاحتراف الرقمي من الفكرة إلى الإنتاج',
-    subtext:
-      'منظومة تقنية موحّدة تجمع تطوير الأنظمة حسب الطلب، المختبرات التطبيقية، والشهادات المهنية الموثّقة.'
+    tag: 'XERIV ECOSYSTEM // هندسة البرمجيات والمعرفة',
+    line1: 'نصنع برمجيات المؤسسات الذكية',
+    line2: 'ونبني البنية التحتية للجيل القادم',
+    desc: 'منظومة تقنية متكاملة تجمع تطوير الأنظمة حسب الطلب، الأبحاث الهندسية، والتأهيل المهني المعتمد.'
   },
   {
-    id: 'systems',
-    tag: 'XERIV SYSTEMS // B2B',
-    headline: 'برمجيات تُبنى على مقاس أعمالك',
-    highlight: 'من التخطيط المعماري حتى التشغيل الكامل',
-    subtext:
-      'نطوّر المنصات المعقدة، أنظمة إدارة المؤسسات، وحلول الأتمتة والذكاء الاصطناعي بأداء فائق واعتمادية مطلقة.'
+    tag: 'XERIV SYSTEMS // هندسة الحلول المتكاملة',
+    line1: 'نحوّل الرؤى المعقدة إلى أنظمة إنتاجية',
+    line2: 'تعمل بكفاءة واستقلالية تامة',
+    desc: 'تصميم وبناء المنصات الرقمية وبرمجيات الشركات من الفكرة الأولى حتى التشغيل الكامل.'
   },
   {
-    id: 'forge-decks',
-    tag: 'FORGE & DECKS // EXECUTION',
-    headline: 'نحوّل الخرائط والقصص التقنية إلى تنفيذٍ فعلي',
-    highlight: 'عبر مسارات تطبيقية وهندسة منتجات مدرّة للدخل',
-    subtext:
-      'تفكيك عملي لقصص البناء الواقعية وكراش كورسات مكثّفة لإطلاق مشاريع SaaS قابلة للنمو والربح.'
+    tag: 'XERIV VAULT & PRIME // التأهيل والاعتماد المهني',
+    line1: 'نرتقي بالكفاءات التقنية واللغوية',
+    line2: 'عبر مسارات تطبيقية وشهادات موثّقة',
+    desc: 'اختبارات تشخيصية دقيقة وشهادات مهنية شاملة في اللغات السبع والبرمجة تعزّز حضورك العالمي.'
   },
   {
-    id: 'vault-prime',
-    tag: 'VAULT & PRIME // CREDENTIALS',
-    headline: 'كفاءةٌ تُقاس بدقة وتُوثَّق بمعايير عالمية',
-    highlight: 'اختبارات تحديد المستوى وشهادات مهنية تعزّز سيرتك الذاتية',
-    subtext:
-      'تقييم احترافي لمهاراتك في اللغات والبرمجة، يقودك إلى مسارات تأهيل شاملة بشهادات مشفّرة.'
+    tag: 'XERIV FORGE & DECKS // المعرفة الهندسية التطبيقية',
+    line1: 'نختصر المسافة بين الفكرة والتنفيذ',
+    line2: 'بمنهجية هندسية دقيقة ومحتوى رصين',
+    desc: 'مخططات بناء مشاريع SaaS، خرائط تنفيذ تقنية، وتفكيك تفاعلي معمّق لكل تجربة.'
   }
 ];
 
-const INTENT_SHORTCUTS = [
-  {
-    targetId: 'wing-systems',
-    label: 'بناء نظام أو موقع لشركتي',
-    badge: 'Systems',
-    icon: Cpu
-  },
-  {
-    targetId: 'wing-decks',
-    label: 'شرح قصص وكاروسيلات إنستغرام',
-    badge: 'Decks',
-    icon: Layers
-  },
-  {
-    targetId: 'wing-forge',
-    label: 'خرائط وهندسة أرباح SaaS',
-    badge: 'Forge',
-    icon: BookOpen
-  },
-  {
-    targetId: 'wing-vault',
-    label: 'شهادات مهنية شاملة للـ CV',
-    badge: 'Vault',
-    icon: Award
-  },
-  {
-    targetId: 'wing-pulse',
-    label: 'مقالات ومقارنات تقنية مجانية',
-    badge: 'Pulse',
-    icon: Activity
-  },
-  {
-    targetId: 'wing-prime',
-    label: 'اختبار تحديد المستوى والمحاكيات',
-    badge: 'Prime',
-    icon: Sliders
-  }
-];
-
+/* ============================================================================
+   2. بيانات احتياطية لمرصد Pulse في حال تعذر الاتصال بالخادم
+   ============================================================================ */
 const fallbackPulseHighlights = [
   {
     _id: 'preview-1',
@@ -126,12 +84,79 @@ const fallbackPulseHighlights = [
   },
   {
     _id: 'preview-3',
-    category: 'Tech Benchmarks',
-    articleTitle: 'مقارنة معمارية شاملة بين قواعد البيانات الحديثة للأنظمة عالية التزامن',
+    category: 'Technical Benchmarks',
+    articleTitle: 'مقارنة معمارية شاملة بين قواعد البيانات الموزعة ومحركات التخزين الحديثة',
     articleExcerpt:
-      'دراسة تقنية موضوعية تقارن الأداء، زمن الاستجابة، وتكلفة التشغيل في البيئات الإنتاجية.',
+      'دراسة تقنية موضوعية بالأرقام لاختيار البنية الأنسب للمنصات عالية الكثافة.',
     createdAt: new Date().toISOString(),
     isFallback: true
+  }
+];
+
+/* ============================================================================
+   3. شريط التوجيه السريع للأجنحة الستة (Quick Intent Navigator)
+   ============================================================================ */
+const QUICK_WINGS_NAV = [
+  {
+    id: 'wing-systems',
+    label: 'Systems',
+    ar: 'برمجيات الشركات',
+    icon: Cpu,
+    lightHover: 'hover:border-cyan-500 hover:bg-cyan-50/70 hover:shadow-[0_8px_20px_rgba(8,145,178,0.12)]',
+    darkHover: 'hover:border-cyan-500/50 hover:bg-cyan-950/30',
+    iconColorLight: 'text-cyan-700',
+    iconColorDark: 'text-cyan-400'
+  },
+  {
+    id: 'wing-forge',
+    label: 'Forge',
+    ar: 'مختبر SaaS والخرائط',
+    icon: BookOpen,
+    lightHover: 'hover:border-amber-500 hover:bg-amber-50/70 hover:shadow-[0_8px_20px_rgba(217,119,6,0.12)]',
+    darkHover: 'hover:border-amber-500/50 hover:bg-amber-950/30',
+    iconColorLight: 'text-amber-700',
+    iconColorDark: 'text-amber-400'
+  },
+  {
+    id: 'wing-decks',
+    label: 'Decks',
+    ar: 'شرح الكاروسيل',
+    icon: Layers,
+    lightHover: 'hover:border-purple-500 hover:bg-purple-50/70 hover:shadow-[0_8px_20px_rgba(126,34,206,0.12)]',
+    darkHover: 'hover:border-purple-500/50 hover:bg-purple-950/30',
+    iconColorLight: 'text-purple-700',
+    iconColorDark: 'text-purple-400'
+  },
+  {
+    id: 'wing-pulse',
+    label: 'Pulse',
+    ar: 'المقالات التقنية',
+    icon: Activity,
+    lightHover: 'hover:border-indigo-500 hover:bg-indigo-50/70 hover:shadow-[0_8px_20px_rgba(79,70,229,0.12)]',
+    darkHover: 'hover:border-indigo-500/50 hover:bg-indigo-950/30',
+    iconColorLight: 'text-indigo-700',
+    iconColorDark: 'text-indigo-400'
+  },
+  {
+    id: 'wing-vault',
+    label: 'Vault',
+    ar: 'الشهادات المهنية',
+    icon: Award,
+    lightHover: 'hover:border-emerald-500 hover:bg-emerald-50/70 hover:shadow-[0_8px_20px_rgba(5,150,105,0.12)]',
+    darkHover: 'hover:border-emerald-500/50 hover:bg-emerald-950/30',
+    iconColorLight: 'text-emerald-700',
+    iconColorDark: 'text-emerald-400'
+  },
+  {
+    id: 'wing-prime',
+    label: 'Prime',
+    ar: 'اختبارات المستوى',
+    icon: ShieldCheck,
+    soon: true,
+    lightHover: 'hover:border-sky-500 hover:bg-sky-50/70 hover:shadow-[0_8px_20px_rgba(2,132,199,0.12)]',
+    darkHover: 'hover:border-sky-500/50 hover:bg-sky-950/30',
+    iconColorLight: 'text-sky-700',
+    iconColorDark: 'text-sky-400'
   }
 ];
 
@@ -139,18 +164,24 @@ const LandingPage = () => {
   const { theme } = useTheme();
   const isLight = theme === 'light';
 
-  const [heroIndex, setHeroIndex] = useState(0);
+  // حالة تبديل نصوص الـ Hero
+  const [heroIdx, setHeroIdx] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+
+  // حالة مقالات Pulse
   const [latestArticles, setLatestArticles] = useState([]);
   const [loadingPulse, setLoadingPulse] = useState(true);
+
+  // حالة المعاينة التفاعلية لـ Xeriv Prime
+  const [primeTab, setPrimeTab] = useState('languages'); // 'languages' | 'coding'
   const [primeEmail, setPrimeEmail] = useState('');
   const [primeSubscribed, setPrimeSubscribed] = useState(false);
 
-  // التبديل التلقائي لنصوص الواجهة الرئيسية
+  // تدوير نصوص الـ Hero كل 5.5 ثوانٍ مع إمكانية الإيقاف عند التمرير
   useEffect(() => {
     if (heroPaused) return;
     const timer = setInterval(() => {
-      setHeroIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+      setHeroIdx((prev) => (prev + 1) % HERO_STATEMENTS.length);
     }, 5500);
     return () => clearInterval(timer);
   }, [heroPaused]);
@@ -158,7 +189,6 @@ const LandingPage = () => {
   // جلب أحدث مقالات Pulse
   useEffect(() => {
     let isMounted = true;
-
     axios
       .get(`${API_URL}/articles/latest`)
       .then((res) => {
@@ -166,9 +196,7 @@ const LandingPage = () => {
         if (res.data?.success && Array.isArray(res.data.data) && res.data.data.length > 0) {
           const pureArticles = res.data.data.filter(
             (item) =>
-              !['crash_course', 'deck', 'business_saas', 'roadmap_steps'].includes(
-                item.contentType
-              )
+              !['crash_course', 'deck', 'business_saas', 'roadmap_steps'].includes(item.contentType)
           );
           setLatestArticles(
             (pureArticles.length > 0 ? pureArticles : res.data.data).slice(0, 3)
@@ -200,7 +228,7 @@ const LandingPage = () => {
     setPrimeEmail('');
   };
 
-  const activeSlide = HERO_SLIDES[heroIndex];
+  const activeHero = HERO_STATEMENTS[heroIdx];
 
   return (
     <div
@@ -211,18 +239,16 @@ const LandingPage = () => {
       }`}
       dir="rtl"
     >
-      {/* ========================================================= */}
-      {/* 1. الواجهة الرئيسية (Hero Section with Rotating Narrative) */}
-      {/* ========================================================= */}
+      {/* ===================================================================== */}
+      {/* 1. الواجهة الرئيسية السينمائية (Dynamic Linguistic Hero + Video)      */}
+      {/* ===================================================================== */}
       <section
         className={`relative w-full min-h-screen flex flex-col justify-between overflow-hidden pt-28 pb-10 bg-[#030712] ${
-          isLight ? 'border-b border-slate-200/80' : ''
+          isLight ? 'border-b border-slate-200/90' : ''
         }`}
         style={{ backgroundColor: '#030712' }}
-        onMouseEnter={() => setHeroPaused(true)}
-        onMouseLeave={() => setHeroPaused(false)}
       >
-        {/* الفيديو الخلفي الرئيسي */}
+        {/* الفيديو الخلفي بوضوح كامل في الوضعين */}
         <XerivDynamicSlot
           slotId="landing_hero"
           variant="background"
@@ -233,217 +259,255 @@ const LandingPage = () => {
           }`}
         />
 
-        {/* تدرجات حماية التباين العلوي والسفلي */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/70 via-[#030712]/35 to-[#030712]/90 pointer-events-none" />
+        {/* أقنعة تباين ناعمة لحماية وضوح النص دون طمس الفيديو */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#030712]/75 via-[#030712]/35 to-[#030712]/90 pointer-events-none" />
 
-        {/* المحتوى المركزي المتبدل بسلاسة */}
-        <div className="relative z-10 text-center px-6 max-w-4xl mx-auto my-auto flex flex-col items-center py-8">
-          {/* شارة المسار النشط */}
+        {/* المحتوى المركزي المتغير */}
+        <div
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          className="relative z-10 text-center px-6 max-w-4xl mx-auto my-auto flex flex-col items-center py-10"
+        >
+          {/* شارة الجناح النشط */}
           <div
-            key={`tag-${activeSlide.id}`}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 mb-6 transition-all duration-500"
+            key={`tag-${heroIdx}`}
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 backdrop-blur-md mb-6 animate-fade-in-up"
           >
             <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span className="text-[11px] font-mono font-bold tracking-[0.18em] text-cyan-200 uppercase" dir="ltr">
-              {activeSlide.tag}
+            <span
+              className="text-[11px] font-mono tracking-wider font-bold"
+              style={{ color: '#A5F3FC' }}
+            >
+              {activeHero.tag}
             </span>
           </div>
 
           {/* العنوان المتغير */}
-          <div
-            key={`copy-${activeSlide.id}`}
-            className="min-h-[185px] sm:min-h-[175px] flex flex-col items-center justify-center transition-all duration-500"
-          >
+          <div key={`title-${heroIdx}`} className="min-h-[150px] sm:min-h-[165px] flex flex-col justify-center">
             <h1
-              className="heading-xeriv text-3xl sm:text-4xl md:text-5xl lg:text-[3.35rem] font-bold leading-[1.32] mb-5 text-white drop-shadow-[0_4px_24px_rgba(3,7,18,0.92)]"
+              className="heading-xeriv text-3xl sm:text-4xl md:text-5xl lg:text-[3.35rem] font-bold leading-[1.35] mb-5 drop-shadow-[0_4px_26px_rgba(3,7,18,0.95)] transition-all duration-500"
               style={{ color: '#FFFFFF' }}
             >
-              {activeSlide.headline}
+              {activeHero.line1}
               <span className="block mt-1.5 text-transparent bg-clip-text bg-gradient-to-l from-white via-cyan-200 to-cyan-400">
-                {activeSlide.highlight}
+                {activeHero.line2}
               </span>
             </h1>
 
             <p
-              className="text-sm sm:text-base md:text-lg max-w-2xl mx-auto leading-[1.85] text-slate-100 font-normal drop-shadow-[0_2px_14px_rgba(3,7,18,0.95)]"
+              className="text-sm sm:text-base md:text-lg max-w-2xl mx-auto leading-[1.85] font-normal drop-shadow-[0_2px_14px_rgba(3,7,18,0.95)]"
               style={{ color: '#F1F5F9' }}
             >
-              {activeSlide.subtext}
+              {activeHero.desc}
             </p>
           </div>
 
-          {/* مؤشرات التبديل التفاعلية للشرائح */}
-          <div className="flex items-center gap-2 mt-4 mb-8" role="tablist" aria-label="عرض محاور XERIV">
-            {HERO_SLIDES.map((slide, idx) => {
-              const isCurrent = idx === heroIndex;
-              return (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => setHeroIndex(idx)}
-                  aria-label={slide.tag}
-                  className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                    isCurrent
-                      ? 'w-10 bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.8)]'
-                      : 'w-2.5 bg-white/30 hover:bg-white/60'
-                  }`}
-                />
-              );
-            })}
+          {/* مؤشرات التبديل اليدوي لصياغات الهوية */}
+          <div className="flex items-center gap-2 mt-5 mb-8" role="tablist" aria-label="شرائح التعريف">
+            {HERO_STATEMENTS.map((item, index) => (
+              <button
+                key={item.tag}
+                type="button"
+                onClick={() => setHeroIdx(index)}
+                aria-label={`عرض الصياغة ${index + 1}`}
+                className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer active:scale-90 ${
+                  heroIdx === index
+                    ? 'w-10 bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.85)]'
+                    : 'w-2.5 bg-white/35 hover:bg-white/70'
+                }`}
+              />
+            ))}
           </div>
 
           {/* أزرار الإجراء الرئيسية */}
           <div className="flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
-              onClick={() => scrollToSection('intent-router')}
-              className="px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-[0_0_35px_rgba(34,211,238,0.4)]"
+              onClick={() => scrollToSection('ecosystem-router')}
+              className="group px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer bg-cyan-400 hover:bg-cyan-300 shadow-[0_0_35px_rgba(34,211,238,0.42)] hover:shadow-[0_12px_35px_rgba(34,211,238,0.6)]"
               style={{ backgroundColor: '#22D3EE', color: '#020617' }}
             >
-              <span>استكشف أجنحة المنظومة</span>
-              <ChevronDown size={17} />
+              <span>استكشف أجنحة XERIV</span>
+              <ChevronDown size={17} className="transition-transform group-hover:translate-y-0.5" />
             </button>
 
             <Link
               to="/systems"
-              className={`px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all ${
+              className={`group px-7 py-3.5 rounded-2xl font-bold text-sm flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                 isLight
-                  ? 'bg-white/95 hover:bg-white text-slate-950 border border-white shadow-[0_8px_25px_rgba(3,7,18,0.35)]'
-                  : 'bg-[#030712]/80 hover:bg-[#070D19] text-white border border-white/25 hover:border-cyan-400/60 backdrop-blur-xl'
+                  ? 'bg-white hover:bg-cyan-50 border border-white hover:border-cyan-300 shadow-[0_10px_28px_rgba(3,7,18,0.38)] hover:shadow-[0_14px_34px_rgba(34,211,238,0.28)]'
+                  : 'bg-[#030712]/80 hover:bg-[#0B1528] border border-white/25 hover:border-cyan-400/70 backdrop-blur-xl hover:shadow-[0_10px_30px_rgba(34,211,238,0.2)]'
               }`}
               style={{
-                backgroundColor: isLight ? '#FFFFFF' : 'rgba(3, 7, 18, 0.8)',
-                borderColor: isLight ? '#FFFFFF' : 'rgba(255, 255, 255, 0.25)',
+                backgroundColor: isLight ? '#FFFFFF' : 'rgba(3, 7, 18, 0.82)',
                 color: isLight ? '#020617' : '#FFFFFF'
               }}
             >
               <span>اطلب نظاماً مخصصاً</span>
-              <ArrowUpLeft size={17} className={isLight ? 'text-cyan-700' : 'text-cyan-400'} />
+              <ArrowUpLeft
+                size={17}
+                className={`transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 ${
+                  isLight ? 'text-cyan-700' : 'text-cyan-400'
+                }`}
+              />
             </Link>
           </div>
         </div>
 
-        {/* شريط القياس والمؤشرات الهندسية */}
+        {/* شريط القياس الهندسي السفلي (Telemetry Strip) */}
         <div className="relative z-10 max-w-5xl w-full mx-auto px-6 mt-4">
           <div
             className={`grid grid-cols-2 md:grid-cols-4 gap-4 backdrop-blur-2xl border rounded-3xl p-4 sm:p-5 ${
               isLight
                 ? 'bg-white/95 border-white ring-1 ring-inset ring-white shadow-[0_18px_50px_rgba(15,23,42,0.16)]'
-                : 'bg-[#030712]/80 border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65)]'
+                : 'bg-[#030712]/78 border-white/15 shadow-[0_20px_60px_rgba(0,0,0,0.65)]'
             }`}
+            style={{
+              backgroundColor: isLight ? 'rgba(255, 255, 255, 0.95)' : 'rgba(3, 7, 18, 0.78)',
+              borderColor: isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(255, 255, 255, 0.15)'
+            }}
           >
             <div className={`border-l pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-cyan-700' : 'text-cyan-300'}`}>
-                CUSTOM SYSTEMS
+              <p
+                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                style={{ color: isLight ? '#0E7490' : '#67E8F9' }}
+              >
+                SYSTEMS &amp; B2B
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                E2E
+              <p
+                className="text-xl sm:text-2xl font-bold font-mono mt-0.5"
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
+                &lt; 0.1s
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                تطوير متكامل حسب الطلب
+              <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
+                استجابة الأنظمة المؤسسية
               </p>
             </div>
 
             <div className={`md:border-l md:pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-indigo-700' : 'text-indigo-300'}`}>
+              <p
+                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                style={{ color: isLight ? '#4338CA' : '#A5B4FC' }}
+              >
                 ECOSYSTEM WINGS
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+              <p
+                className="text-xl sm:text-2xl font-bold font-mono mt-0.5"
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
                 06
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                أجنحة مترابطة في منصة واحدة
+              <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
+                منصات متكاملة في نواة واحدة
               </p>
             </div>
 
             <div className={`border-l pl-4 ${isLight ? 'border-slate-200' : 'border-white/10'}`}>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>
-                CREDENTIALS
+              <p
+                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                style={{ color: isLight ? '#047857' : '#6EE7B7' }}
+              >
+                GLOBAL TRACKS
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                SHA-256
+              <p
+                className="text-xl sm:text-2xl font-bold font-mono mt-0.5"
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
+                07 + Code
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                شهادات موثقة ببصمة تشفيرية
+              <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
+                لغات عالمية ومسارات برمجية
               </p>
             </div>
 
             <div>
-              <p className={`text-[10px] font-mono uppercase tracking-wider font-bold ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>
-                GLOBAL TRACKS
+              <p
+                className="text-[10px] font-mono uppercase tracking-wider font-bold"
+                style={{ color: isLight ? '#B45309' : '#FCD34D' }}
+              >
+                CREDENTIALS
               </p>
-              <p className={`text-xl sm:text-2xl font-bold font-mono mt-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                07+
+              <p
+                className="text-xl sm:text-2xl font-bold font-mono mt-0.5"
+                style={{ color: isLight ? '#020617' : '#FFFFFF' }}
+              >
+                SHA-256
               </p>
-              <p className={`text-[11px] ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
-                لغات عالمية ومسارات برمجية
+              <p className="text-[11px]" style={{ color: isLight ? '#475569' : '#CBD5E1' }}>
+                توثيق تشفيري للسيرة الذاتية
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* 2. بوابة التوجيه السريع (Instagram-to-XERIV Intent Router) */}
-      {/* ========================================================= */}
+      {/* ===================================================================== */}
+      {/* 2. بوصلة التوجيه السريع للزوار (Instagram-to-XERIV Intent Router)     */}
+      {/* ===================================================================== */}
       <section
-        id="intent-router"
-        className={`relative py-12 px-6 border-b transition-colors ${
+        id="ecosystem-router"
+        className={`relative py-10 px-6 border-b transition-colors ${
           isLight
-            ? 'bg-white border-slate-200/90'
-            : 'bg-[#050A16] border-white/[0.06]'
+            ? 'bg-white border-slate-200/90 shadow-[0_6px_25px_rgba(15,23,42,0.03)]'
+            : 'bg-[#050914] border-white/[0.06]'
         }`}
       >
-        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1 shrink-0">
             <span
-              className={`text-[11px] font-mono font-bold tracking-[0.18em] uppercase ${
+              className={`text-[11px] font-mono font-bold tracking-widest uppercase ${
                 isLight ? 'text-cyan-700' : 'text-cyan-400'
               }`}
             >
-              DIRECT ACCESS // اختر وجهتك
+              ECOSYSTEM NAVIGATOR
             </span>
-            <h2
-              className={`heading-xeriv text-lg sm:text-xl font-bold ${
-                isLight ? 'text-slate-950' : 'text-white'
-              }`}
-            >
-              وصلت من إنستغرام؟ انتقل مباشرة إلى الجناح المطلوب
+            <h2 className={`text-base font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+              اختر وجهتك مباشرة داخل منظومة XERIV
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {INTENT_SHORTCUTS.map((item) => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 flex-1">
+            {QUICK_WINGS_NAV.map((item) => {
               const Icon = item.icon;
               return (
                 <button
-                  key={item.targetId}
+                  key={item.id}
                   type="button"
-                  onClick={() => scrollToSection(item.targetId)}
-                  className={`group inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl border text-xs font-bold transition-all cursor-pointer ${
+                  onClick={() => scrollToSection(item.id)}
+                  className={`group flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border text-right transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer ${
                     isLight
-                      ? 'bg-slate-50 hover:bg-slate-950 text-slate-800 hover:text-white border-slate-200 hover:border-slate-950 shadow-xs'
-                      : 'bg-[#0B1222] hover:bg-cyan-500/15 text-slate-200 hover:text-cyan-300 border-white/10 hover:border-cyan-400/40'
+                      ? `bg-slate-50/90 border-slate-200/90 ${item.lightHover}`
+                      : `bg-[#091020] border-white/[0.07] ${item.darkHover}`
                   }`}
                 >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`text-xs font-mono font-bold ${
+                          isLight ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                      {item.soon && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                      )}
+                    </div>
+                    <p
+                      className={`text-[11px] truncate ${
+                        isLight ? 'text-slate-500' : 'text-slate-400'
+                      }`}
+                    >
+                      {item.ar}
+                    </p>
+                  </div>
                   <Icon
-                    size={15}
-                    className={
-                      isLight
-                        ? 'text-cyan-700 group-hover:text-cyan-300'
-                        : 'text-cyan-400'
-                    }
-                  />
-                  <span>{item.label}</span>
-                  <span
-                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                      isLight
-                        ? 'bg-white text-slate-500 group-hover:bg-white/15 group-hover:text-cyan-200'
-                        : 'bg-white/5 text-slate-400 group-hover:text-cyan-300'
+                    size={16}
+                    className={`shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110 ${
+                      isLight ? item.iconColorLight : item.iconColorDark
                     }`}
-                  >
-                    {item.badge}
-                  </span>
+                  />
                 </button>
               );
             })}
@@ -451,21 +515,21 @@ const LandingPage = () => {
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* 3. الجناح الأول: XERIV SYSTEMS (Enterprise Viewport Frame) */}
-      {/* ========================================================= */}
+      {/* ===================================================================== */}
+      {/* 3. الجناح الأول: XERIV SYSTEMS (إطار محطة العمل المؤسسية)             */}
+      {/* ===================================================================== */}
       <section
         id="wing-systems"
-        className={`relative py-24 px-6 border-b overflow-hidden transition-colors ${
+        className={`relative py-24 px-6 border-b transition-colors ${
           isLight ? 'bg-[#F8FAFC] border-slate-200' : 'bg-[#030712] border-white/[0.06]'
         }`}
       >
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* النص التعريفي */}
+          {/* المحتوى الاستراتيجي (5 أعمدة) */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="inline-flex items-center gap-2.5">
+            <div className="inline-flex items-center gap-2">
               <span
-                className={`text-xs font-mono font-bold tracking-[0.2em] uppercase ${
+                className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
                   isLight ? 'text-cyan-700' : 'text-cyan-400'
                 }`}
               >
@@ -474,37 +538,33 @@ const LandingPage = () => {
               <span
                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
                   isLight
-                    ? 'bg-cyan-50 text-cyan-800 border-cyan-200'
-                    : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                 }`}
               >
-                B2B &amp; CUSTOM ENGINEERING
+                ENTERPRISE B2B
               </span>
             </div>
 
             <h2
-              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-[1.3] ${
+              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-snug ${
                 isLight ? 'text-slate-950' : 'text-white'
               }`}
             >
-              تطوير البرمجيات المعقدة والمنصات حسب الطلب
+              هندسة البرمجيات المعقدة والمنصات حسب الطلب
             </h2>
 
-            <p
-              className={`text-sm sm:text-base leading-[1.85] ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              نبني للشركات ورواد الأعمال أنظمة متكاملة من التأسيس المعماري حتى الإطلاق الكامل: أنظمة إدارة الموارد ونقاط البيع (ERP &amp; POS)، المنصات السحابية، محركات الأتمتة، وحلول الذكاء الاصطناعي المخصصة.
+            <p className={`text-sm sm:text-base leading-[1.85] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+              نصمم ونبني الأنظمة المؤسسية، المواقع المتقدمة، ومحركات الأتمتة للشركات من الصفر وحتى التشغيل الكامل في بيئات الإنتاج، بمعمارية عالية التحمّل تضمن السرعة وسيادة البيانات.
             </p>
 
             <ul className="space-y-3 pt-1">
               {[
-                'هندسة برمجية كاملة (End-to-End) مصممة وفق متطلبات عملك الدقيقة',
-                'أداء فائق ودعم العمل دون انقطاع (Offline-First) مع حماية شاملة للبيانات',
-                'ملكية كاملة للكود المصدري وقابلية توسع مستدامة للمؤسسات'
+                'أنظمة ERP ونقاط البيع فائقة السرعة بمعمارية Offline-First',
+                'منصات ويب وتطبيقات أعمال مخصصة بالكامل لهوية شركتك',
+                'محركات ذكاء اصطناعي وأتمتة مالية وتشغيلية متكاملة'
               ].map((point) => (
-                <li key={point} className="flex items-start gap-2.5 text-xs sm:text-sm">
+                <li key={point} className="flex items-start gap-2.5 text-sm">
                   <CheckCircle2
                     size={17}
                     className={`shrink-0 mt-0.5 ${isLight ? 'text-cyan-700' : 'text-cyan-400'}`}
@@ -514,258 +574,178 @@ const LandingPage = () => {
               ))}
             </ul>
 
-            <div className="pt-3 flex flex-wrap items-center gap-3.5">
+            <div className="pt-3 flex flex-wrap items-center gap-3">
               <Link
                 to="/systems"
-                className={`px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] ${
+                className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
-                    ? 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_10px_25px_rgba(15,23,42,0.16)]'
-                    : 'bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-[0_0_30px_rgba(34,211,238,0.3)]'
+                    ? 'bg-cyan-700 hover:bg-cyan-600 shadow-[0_10px_25px_rgba(14,116,144,0.24)] hover:shadow-[0_14px_32px_rgba(14,116,144,0.36)]'
+                    : 'bg-cyan-400 hover:bg-cyan-300 shadow-[0_0_30px_rgba(34,211,238,0.3)] hover:shadow-[0_12px_34px_rgba(34,211,238,0.5)]'
                 }`}
+                style={{ color: isLight ? '#FFFFFF' : '#020617' }}
               >
-                <span>استعرض الأنظمة واطلب مشروعك</span>
-                <ArrowUpLeft size={17} />
+                <span>استعرض ترسانة الأنظمة</span>
+                <ArrowUpLeft
+                  size={17}
+                  className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
+                />
               </Link>
             </div>
           </div>
 
-          {/* إطار الفيديو 1: نافذة نظام مؤسسي (Enterprise OS Viewport) */}
+          {/* إطار الفيديو الأول: محطة عمل مؤسسية (7 أعمدة) */}
           <div className="lg:col-span-7">
             <div
-              className={`rounded-3xl border overflow-hidden transition-all ${
+              data-theme="dark"
+              className={`rounded-3xl border overflow-hidden bg-[#060B17] ${
                 isLight
-                  ? 'bg-white border-slate-200/90 shadow-[0_25px_65px_rgba(15,23,42,0.12)]'
-                  : 'bg-[#080E1C] border-cyan-500/25 shadow-[0_25px_70px_rgba(6,182,212,0.12)]'
+                  ? 'border-slate-300/90 shadow-[0_24px_65px_rgba(15,23,42,0.16)]'
+                  : 'border-cyan-500/25 shadow-[0_0_60px_rgba(6,182,212,0.12)]'
               }`}
+              style={{ backgroundColor: '#060B17' }}
             >
-              {/* شريط علوي للنظام */}
-              <div
-                className={`px-5 py-3.5 border-b flex items-center justify-between ${
-                  isLight
-                    ? 'bg-slate-50 border-slate-200/80'
-                    : 'bg-[#050914] border-white/[0.07]'
-                }`}
-              >
+              {/* شريط نافذة النظام */}
+              <div className="flex items-center justify-between px-5 py-3.5 bg-[#0A1122] border-b border-white/10">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
                   <span
-                    className={`mr-3 text-[11px] font-mono ${
-                      isLight ? 'text-slate-500' : 'text-slate-400'
-                    }`}
+                    className="text-[11px] font-mono mr-3"
                     dir="ltr"
+                    style={{ color: '#94A3B8' }}
                   >
-                    systems.xeriv.io // production-cluster
+                    systems.xeriv.io // production-architecture
                   </span>
                 </div>
                 <span
-                  className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-md ${
-                    isLight
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                  }`}
-                  dir="ltr"
+                  className="text-[10px] font-mono px-2.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 font-bold"
+                  style={{ color: '#67E8F9' }}
                 >
-                  SLA 99.98%
+                  END-TO-END BUILD
                 </span>
               </div>
 
-              {/* حاوية الفيديو */}
-              <div className="relative aspect-[16/10] w-full bg-[#030712] overflow-hidden">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(6,182,212,0.22),transparent_60%)]" />
+              {/* حاوية الفيديو 16:9 */}
+              <div className="relative aspect-video w-full bg-gradient-to-br from-[#071124] via-[#0B1933] to-[#040812] overflow-hidden">
                 <XerivDynamicSlot
-                  slotId="landing_systems_video"
-                  variant="background"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-[#030712]/90 via-[#030712]/40 to-transparent flex items-center justify-between text-xs text-white">
-                  <span className="font-mono text-[11px] text-cyan-300" dir="ltr">
-                    ERP • POS • ALGO ENGINES • BESPOKE WEB
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-white/10 backdrop-blur-md border border-white/15 text-[11px]">
-                    بناء مخصص بالكامل
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 4. الجناح الثاني: XERIV DECKS (3D Carousel Story Stack)   */}
-      {/* ========================================================= */}
-      <section
-        id="wing-decks"
-        className={`relative py-24 px-6 border-b overflow-hidden transition-colors ${
-          isLight ? 'bg-[#F1F5F9] border-slate-200' : 'bg-[#050A16] border-white/[0.06]'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* إطار الفيديو 2: رزمة كاروسيل تفاعلية (4:5 Layered Carousel Frame) */}
-          <div className="lg:col-span-6 order-2 lg:order-1 flex justify-center">
-            <div className="relative w-full max-w-[400px] py-4">
-              {/* بطاقات خلفية متدرجة تحاكي شرائح الكاروسيل */}
-              <div
-                className={`absolute inset-y-7 -right-4 w-full rounded-3xl border rotate-3 transition-colors ${
-                  isLight
-                    ? 'bg-purple-100/70 border-purple-200'
-                    : 'bg-purple-950/30 border-purple-500/20'
-                }`}
-              />
-              <div
-                className={`absolute inset-y-7 -left-4 w-full rounded-3xl border -rotate-3 transition-colors ${
-                  isLight
-                    ? 'bg-white border-slate-200 shadow-sm'
-                    : 'bg-[#0A1122] border-white/10'
-                }`}
-              />
-
-              {/* البطاقة الأمامية للفيديو */}
-              <div
-                className={`relative aspect-[4/5] w-full rounded-3xl border overflow-hidden bg-[#030712] ${
-                  isLight
-                    ? 'border-purple-200 shadow-[0_25px_60px_rgba(147,51,234,0.16)]'
-                    : 'border-purple-500/35 shadow-[0_25px_70px_rgba(168,85,247,0.18)]'
-                }`}
-              >
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(168,85,247,0.28),transparent_65%)]" />
-                <XerivDynamicSlot
-                  slotId="landing_decks_video"
-                  variant="background"
-                  className="absolute inset-0 w-full h-full object-cover"
+                  slotId="landing_systems"
+                  className="w-full h-full object-cover"
                 />
 
-                {/* شريط تقدم الشرائح العلوي بأسلوب القصص */}
-                <div className="absolute top-4 inset-x-4 z-10 grid grid-cols-5 gap-1.5">
-                  {[0, 1, 2, 3, 4].map((bar) => (
+                {/* شارات قياس سفلية فوق إطار الفيديو */}
+                <div
+                  className="absolute inset-x-0 bottom-0 p-4 sm:p-5 bg-gradient-to-t from-[#030712] via-[#030712]/80 to-transparent flex flex-wrap items-center justify-between gap-3 pointer-events-none"
+                  dir="ltr"
+                >
+                  <div className="flex items-center gap-2">
                     <span
-                      key={bar}
-                      className={`h-1 rounded-full ${
-                        bar === 0 ? 'bg-purple-400' : 'bg-white/30'
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                {/* بطاقة سفلية توضيحية */}
-                <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-[#030712]/95 via-[#030712]/65 to-transparent text-white">
-                  <span className="inline-block text-[10px] font-mono uppercase tracking-widest text-purple-300 mb-1" dir="ltr">
-                    IG CAROUSEL → DEEP STORY
+                      className="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono"
+                      style={{ color: '#67E8F9' }}
+                    >
+                      ERP &amp; POS Core
+                    </span>
+                    <span
+                      className="px-2.5 py-1 rounded-lg bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono"
+                      style={{ color: '#F1F5F9' }}
+                    >
+                      Custom Web &amp; AI
+                    </span>
+                  </div>
+                  <span
+                    className="text-[11px] font-mono flex items-center gap-1.5 font-bold"
+                    style={{ color: '#34D399' }}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    99.9% SLA READY
                   </span>
-                  <p className="text-sm font-bold leading-snug">
-                    ما وراء الكواليس: التفاصيل الكاملة لكل قصة تقنية نشاركها
-                  </p>
                 </div>
               </div>
-            </div>
-          </div>
-
-          {/* النص التعريفي */}
-          <div className="lg:col-span-6 order-1 lg:order-2 space-y-6">
-            <div className="inline-flex items-center gap-2.5">
-              <span
-                className={`text-xs font-mono font-bold tracking-[0.2em] uppercase ${
-                  isLight ? 'text-purple-700' : 'text-purple-400'
-                }`}
-              >
-                02 // XERIV DECKS
-              </span>
-              <span
-                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
-                  isLight
-                    ? 'bg-purple-50 text-purple-800 border-purple-200'
-                    : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
-                }`}
-              >
-                VISUAL STORY PLAYBOOKS
-              </span>
-            </div>
-
-            <h2
-              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-[1.3] ${
-                isLight ? 'text-slate-950' : 'text-white'
-              }`}
-            >
-              الشرح التفصيلي لقصص وكاروسيلات الإنستغرام
-            </h2>
-
-            <p
-              className={`text-sm sm:text-base leading-[1.85] ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              كل كاروسيل قصصي نطلقه على إنستغرام يختصر تجربةً حقيقية؛ وهنا في <strong className={isLight ? 'text-slate-900' : 'text-white'}>Xeriv Decks</strong> نفتح لك الملف الكامل: كيف بدأنا، ما العقبات التي واجهتنا، وكيف نُفِّذ الحل خطوة بخطوة.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-              <div
-                className={`p-4 rounded-2xl border ${
-                  isLight
-                    ? 'bg-white border-slate-200/90'
-                    : 'bg-[#080E1C] border-white/[0.07]'
-                }`}
-              >
-                <p className={`font-bold text-sm mb-1 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                  تفكيك كامل للقصة
-                </p>
-                <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                  انتقل من الشرائح المختصرة على إنستغرام إلى السياق الكامل والأدوات المستخدمة.
-                </p>
-              </div>
-              <div
-                className={`p-4 rounded-2xl border ${
-                  isLight
-                    ? 'bg-white border-slate-200/90'
-                    : 'bg-[#080E1C] border-white/[0.07]'
-                }`}
-              >
-                <p className={`font-bold text-sm mb-1 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                  تطبيق متدرج وتفاعلي
-                </p>
-                <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                  وحدات منظمة تحفظ تقدمك الشخصي وتمنحك خطوات عملية قابلة للتكرار.
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-3">
-              <Link
-                to="/decks"
-                className={`px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] ${
-                  isLight
-                    ? 'bg-purple-600 hover:bg-purple-700 text-white shadow-[0_10px_25px_rgba(147,51,234,0.2)]'
-                    : 'bg-purple-500 hover:bg-purple-400 text-white shadow-[0_0_30px_rgba(168,85,247,0.35)]'
-                }`}
-              >
-                <span>تصفح المكتبة والقصص الكاملة</span>
-                <ArrowUpLeft size={17} />
-              </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* 5. الجناح الثالث: XERIV FORGE (Blueprint & SaaS Lab)      */}
-      {/* ========================================================= */}
+      {/* ===================================================================== */}
+      {/* 4. الجناح الثاني: XERIV FORGE (مختبر خرائط التنفيذ وهندسة SaaS)       */}
+      {/* ===================================================================== */}
       <section
         id="wing-forge"
-        className={`relative py-24 px-6 border-b overflow-hidden transition-colors ${
-          isLight ? 'bg-[#F8FAFC] border-slate-200' : 'bg-[#030712] border-white/[0.06]'
+        className={`relative py-24 px-6 border-b transition-colors ${
+          isLight ? 'bg-[#F1F5F9]/85 border-slate-200' : 'bg-[#050A16] border-white/[0.06]'
         }`}
       >
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* النص التعريفي */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="inline-flex items-center gap-2.5">
+          {/* إطار الفيديو الثاني: شاشة مختبر المخططات (7 أعمدة - معكوسة الاتجاه للتنويع) */}
+          <div className="lg:col-span-7 order-2 lg:order-1">
+            <div
+              data-theme="dark"
+              className={`relative rounded-3xl p-2.5 sm:p-3 border bg-[#080E1C] ${
+                isLight
+                  ? 'border-amber-300/80 shadow-[0_24px_60px_rgba(217,119,6,0.12)]'
+                  : 'border-amber-500/25 shadow-[0_0_60px_rgba(245,158,11,0.11)]'
+              }`}
+              style={{ backgroundColor: '#080E1C' }}
+            >
+              <div className="relative aspect-[16/10] rounded-2xl overflow-hidden bg-gradient-to-br from-[#161008] via-[#0B1120] to-[#050811] border border-white/10">
+                <XerivDynamicSlot
+                  slotId="landing_forge"
+                  className="w-full h-full object-cover"
+                />
+
+                {/* بطاقة عائمة توضح مساري Forge */}
+                <div className="absolute top-4 right-4 flex flex-wrap gap-2 pointer-events-none">
+                  <span
+                    className="px-3 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-amber-400/35 text-[11px] font-bold"
+                    style={{ color: '#FCD34D' }}
+                  >
+                    مسار خرائط التنفيذ
+                  </span>
+                  <span
+                    className="px-3 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-white/20 text-[11px] font-bold"
+                    style={{ color: '#F8FAFC' }}
+                  >
+                    مسار هندسة أرباح SaaS
+                  </span>
+                </div>
+
+                {/* جسر التحويل نحو Vault */}
+                <div className="absolute bottom-4 inset-x-4 rounded-2xl bg-[#070B16]/90 backdrop-blur-xl border border-amber-500/30 p-3.5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                      <Briefcase size={16} />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold" style={{ color: '#FFFFFF' }}>
+                        هل تبحث عن الاحتراف الكامل وشهادة معتمدة؟
+                      </p>
+                      <p className="text-[11px]" style={{ color: '#CBD5E1' }}>
+                        توسّع من خرائط Forge إلى الشهادات الشاملة في Xeriv Vault
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to="/vault"
+                    className="text-xs font-bold shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 transition-all active:scale-95"
+                    style={{ color: '#FCD34D' }}
+                  >
+                    <span>Vault</span>
+                    <ArrowUpLeft size={14} />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* المحتوى الاستراتيجي (5 أعمدة) */}
+          <div className="lg:col-span-5 order-1 lg:order-2 space-y-6">
+            <div className="inline-flex items-center gap-2">
               <span
-                className={`text-xs font-mono font-bold tracking-[0.2em] uppercase ${
+                className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
                   isLight ? 'text-amber-700' : 'text-amber-400'
                 }`}
               >
-                03 // XERIV FORGE
+                02 // XERIV FORGE
               </span>
               <span
                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
@@ -774,354 +754,303 @@ const LandingPage = () => {
                     : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                 }`}
               >
-                CRASH COURSES &amp; SAAS BLUEPRINTS
+                CRASH COURSES &amp; SAAS
               </span>
             </div>
 
             <h2
-              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-[1.3] ${
+              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-snug ${
                 isLight ? 'text-slate-950' : 'text-white'
               }`}
             >
-              خرائط التنفيذ وهندسة المنتجات المدرّة للدخل
+              خرائط التنفيذ التقنية وهندسة أرباح مشاريع SaaS
             </h2>
 
-            <p
-              className={`text-sm sm:text-base leading-[1.85] ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              مختبر مكثّف يقدّم <strong className={isLight ? 'text-slate-900' : 'text-white'}>Crash Courses</strong> احترافية تفصّل خرائط الطريق المنشورة في الكاروسيل، وتكشف لك البنية التقنية والتجارية لبناء منصات <strong className={isLight ? 'text-slate-900' : 'text-white'}>Micro-SaaS</strong> و <strong className={isLight ? 'text-slate-900' : 'text-white'}>Enterprise SaaS</strong> عالية الربحية.
+            <p className={`text-sm sm:text-base leading-[1.85] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+              دورات مكثفة تفكّك كل خريطة طريق نطرحها في منشوراتنا إلى خطوات هندسية دقيقة، وتكشف البنية التجارية والتقنية لبناء منتجات برمجية صغيرة وكبيرة تحقق عوائد مستدامة.
             </p>
 
-            {/* بطاقة الربط المباشر مع Vault */}
-            <div
-              className={`p-4 rounded-2xl border flex items-start gap-3.5 ${
-                isLight
-                  ? 'bg-emerald-50/70 border-emerald-200/90 text-slate-700'
-                  : 'bg-emerald-950/20 border-emerald-500/25 text-slate-300'
-              }`}
-            >
-              <Award
-                size={20}
-                className={`shrink-0 mt-0.5 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}
-              />
-              <div className="text-xs leading-relaxed">
-                <span className={`font-bold block mb-0.5 ${isLight ? 'text-emerald-900' : 'text-emerald-300'}`}>
-                  تريد التعمق والحصول على اعتماد مهني؟
-                </span>
-                كل مسار مكثّف في Forge يرتبط ببرامج التأهيل الشاملة في{' '}
-                <Link
-                  to="/vault"
-                  className={`font-bold underline underline-offset-4 ${
-                    isLight ? 'text-emerald-800' : 'text-emerald-400'
-                  }`}
-                >
-                  Xeriv Vault
-                </Link>{' '}
-                حيث تبدأ من الصفر حتى نيل شهادة مهنية موثّقة تعزّز سيرتك الذاتية.
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div
+                className={`p-4 rounded-2xl border ${
+                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#091020] border-white/[0.07]'
+                }`}
+              >
+                <p className={`text-xs font-bold mb-1 ${isLight ? 'text-amber-700' : 'text-amber-400'}`}>
+                  خرائط التنفيذ المعمارية
+                </p>
+                <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                  شرح تفصيلي لكل مرحلة من مراحل البناء بالأدوات والأكواد التطبيقية.
+                </p>
+              </div>
+              <div
+                className={`p-4 rounded-2xl border ${
+                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#091020] border-white/[0.07]'
+                }`}
+              >
+                <p className={`text-xs font-bold mb-1 ${isLight ? 'text-amber-700' : 'text-amber-400'}`}>
+                  هندسة منتجات SaaS
+                </p>
+                <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                  نماذج التسعير، البنية السحابية، وتحويل الفكرة إلى منتج ربحي.
+                </p>
               </div>
             </div>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            <div className="pt-2">
               <Link
                 to="/forge"
-                className={`px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] ${
+                className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
-                    ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-[0_10px_25px_rgba(217,119,6,0.22)]'
-                    : 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-[0_0_30px_rgba(251,191,36,0.3)]'
+                    ? 'bg-amber-600 hover:bg-amber-500 shadow-[0_10px_25px_rgba(217,119,6,0.24)] hover:shadow-[0_14px_32px_rgba(217,119,6,0.36)]'
+                    : 'bg-amber-400 hover:bg-amber-300 shadow-[0_0_30px_rgba(245,158,11,0.28)] hover:shadow-[0_12px_34px_rgba(245,158,11,0.45)]'
                 }`}
+                style={{ color: isLight ? '#FFFFFF' : '#020617' }}
               >
-                <span>ادخل مختبر Forge</span>
-                <ArrowUpLeft size={17} />
-              </Link>
-            </div>
-          </div>
-
-          {/* إطار الفيديو 3: محطة عمل الأكواد والمخططات (IDE & Blueprint Frame) */}
-          <div className="lg:col-span-7">
-            <div className="relative">
-              {/* بطاقة مواصفات عائمة في الزاوية */}
-              <div
-                className={`hidden sm:flex items-center gap-3 px-4 py-3 rounded-2xl border backdrop-blur-xl absolute -bottom-5 -right-5 z-20 ${
-                  isLight
-                    ? 'bg-white/95 border-amber-200 shadow-[0_15px_35px_rgba(15,23,42,0.12)]'
-                    : 'bg-[#0B1222]/95 border-amber-500/30 shadow-[0_15px_40px_rgba(0,0,0,0.7)]'
-                }`}
-              >
-                <div
-                  className={`p-2 rounded-xl ${
-                    isLight ? 'bg-amber-50 text-amber-700' : 'bg-amber-500/15 text-amber-400'
-                  }`}
-                >
-                  <Terminal size={18} />
-                </div>
-                <div>
-                  <p className={`text-xs font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                    مخططات إنتاج جاهزة
-                  </p>
-                  <p className={`text-[11px] font-mono ${isLight ? 'text-slate-500' : 'text-slate-400'}`} dir="ltr">
-                    Roadmaps + Revenue Architecture
-                  </p>
-                </div>
-              </div>
-
-              <div
-                className={`rounded-3xl border overflow-hidden ${
-                  isLight
-                    ? 'bg-white border-amber-200/90 shadow-[0_25px_65px_rgba(217,119,6,0.1)]'
-                    : 'bg-[#080E1C] border-amber-500/25 shadow-[0_25px_70px_rgba(245,158,11,0.12)]'
-                }`}
-              >
-                {/* تبويبات بيئة التطوير */}
-                <div
-                  className={`px-4 py-3 border-b flex items-center justify-between text-[11px] font-mono ${
-                    isLight
-                      ? 'bg-slate-50 border-slate-200 text-slate-600'
-                      : 'bg-[#060B17] border-white/[0.07] text-slate-400'
-                  }`}
-                  dir="ltr"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`px-2.5 py-1 rounded-md font-bold ${
-                        isLight
-                          ? 'bg-amber-100/80 text-amber-900'
-                          : 'bg-amber-500/15 text-amber-300'
-                      }`}
-                    >
-                      saas-blueprint.ts
-                    </span>
-                    <span className="px-2 py-1 opacity-70">roadmap-matrix.md</span>
-                  </div>
-                  <span className="text-amber-500 font-bold">CRASH LAB</span>
-                </div>
-
-                {/* حاوية الفيديو */}
-                <div className="relative aspect-[16/9] w-full bg-[#030712] overflow-hidden">
-                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.2),transparent_65%)]" />
-                  <XerivDynamicSlot
-                    slotId="landing_forge_video"
-                    variant="background"
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 6. الجناح الرابع: XERIV VAULT (Cryptographic Academy)     */}
-      {/* ========================================================= */}
-      <section
-        id="wing-vault"
-        className={`relative py-24 px-6 border-b overflow-hidden transition-colors ${
-          isLight ? 'bg-[#F1F5F9] border-slate-200' : 'bg-[#050A16] border-white/[0.06]'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* إطار الفيديو 4: غرفة الاعتمادات التشفيرية (Vault Shield Frame) */}
-          <div className="lg:col-span-6 order-2 lg:order-1">
-            <div
-              className={`rounded-3xl p-2.5 border transition-all ${
-                isLight
-                  ? 'bg-white border-emerald-200 shadow-[0_25px_65px_rgba(5,150,105,0.12)]'
-                  : 'bg-[#070E1A] border-emerald-500/30 shadow-[0_25px_75px_rgba(16,185,129,0.14)]'
-              }`}
-            >
-              <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-[#030712]">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.25),transparent_60%)]" />
-                <XerivDynamicSlot
-                  slotId="landing_vault_video"
-                  variant="background"
-                  className="absolute inset-0 w-full h-full object-cover"
+                <span>ادخل إلى مختبر Forge</span>
+                <ArrowUpLeft
+                  size={17}
+                  className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
                 />
-
-                {/* ختم الشهادة التشفيرية */}
-                <div className="absolute top-4 right-4 z-10 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#030712]/85 backdrop-blur-md border border-emerald-400/40 text-emerald-300 text-[11px] font-mono">
-                  <FileCheck2 size={14} />
-                  <span dir="ltr">VERIFIED // SHA-256</span>
-                </div>
-
-                {/* شريط التخصصات السفلي */}
-                <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-[#030712]/95 via-[#030712]/70 to-transparent text-white">
-                  <div className="flex flex-wrap gap-2 text-[11px] font-medium">
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200">
-                      اللغات السبع العالمية
-                    </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-slate-200">
-                      لغات البرمجة والأنظمة
-                    </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-slate-200">
-                      مشاريع تطبيقية موثقة
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* النص التعريفي */}
-          <div className="lg:col-span-6 order-1 lg:order-2 space-y-6">
-            <div className="inline-flex items-center gap-2.5">
-              <span
-                className={`text-xs font-mono font-bold tracking-[0.2em] uppercase ${
-                  isLight ? 'text-emerald-700' : 'text-emerald-400'
-                }`}
-              >
-                04 // XERIV VAULT
-              </span>
-              <span
-                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
-                  isLight
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                }`}
-              >
-                PROFESSIONAL CERTIFICATIONS
-              </span>
-            </div>
-
-            <h2
-              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-[1.3] ${
-                isLight ? 'text-slate-950' : 'text-white'
-              }`}
-            >
-              أكاديمية الاعتمادات المهنية الشاملة
-            </h2>
-
-            <p
-              className={`text-sm sm:text-base leading-[1.85] ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              منصة تأهيل متكاملة بمستوى عالمي تجمع كراش كورسات متسلسلة ودروساً تطبيقية تحت مظلة شهادات مهنية احترافية في <strong className={isLight ? 'text-slate-900' : 'text-white'}>اللغات السبع العالمية، لغات البرمجة، وهندسة المشاريع</strong>—ترافقك من الصفر حتى الإتقان.
-            </p>
-
-            <ul className="space-y-3 pt-1">
-              {[
-                'منهج متكامل يجمع التأسيس النظري، التطبيق العملي، وتسليم المشاريع النهائية',
-                'شهادة مهنية مدفوعة ومعتمدة توثّق كافة المهارات والمشاريع التي أنجزتها لتقوية سيرتك الذاتية (CV)',
-                'تحقق رقمي فوري ببصمة تشفيرية تمنح أصحاب العمل ثقة مطلقة في كفاءتك'
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-xs sm:text-sm">
-                  <CheckCircle2
-                    size={17}
-                    className={`shrink-0 mt-0.5 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}
-                  />
-                  <span className={isLight ? 'text-slate-700' : 'text-slate-300'}>{item}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="pt-3">
-              <Link
-                to="/vault"
-                className={`px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] ${
-                  isLight
-                    ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-[0_10px_25px_rgba(4,120,87,0.22)]'
-                    : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-[0_0_30px_rgba(52,211,153,0.3)]'
-                }`}
-              >
-                <span>استكشف الشهادات المهنية ومدقق الاعتماد</span>
-                <ArrowUpLeft size={17} />
               </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* 7. الجناح الخامس: XERIV PULSE (Research Radar & Feed)     */}
-      {/* ========================================================= */}
+      {/* ===================================================================== */}
+      {/* 5. الجناح الثالث: XERIV DECKS (مسرح الشرائح التفاعلية وقصص الكاروسيل)  */}
+      {/* ===================================================================== */}
       <section
-        id="wing-pulse"
+        id="wing-decks"
         className={`relative py-24 px-6 border-b transition-colors ${
           isLight ? 'bg-[#F8FAFC] border-slate-200' : 'bg-[#030712] border-white/[0.06]'
         }`}
       >
-        <div className="max-w-7xl mx-auto space-y-14">
-          {/* الجزء العلوي: التعريف + الفيديو */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2.5">
-                <span
-                  className={`text-xs font-mono font-bold tracking-[0.2em] uppercase ${
-                    isLight ? 'text-indigo-700' : 'text-indigo-400'
-                  }`}
-                >
-                  05 // XERIV PULSE
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
-                    isLight
-                      ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                      : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
-                  }`}
-                >
-                  FREE TECHNICAL RESEARCH
-                </span>
-              </div>
-
-              <h2
-                className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-[1.3] ${
-                  isLight ? 'text-slate-950' : 'text-white'
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          {/* المحتوى الاستراتيجي (5 أعمدة) */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="inline-flex items-center gap-2">
+              <span
+                className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
+                  isLight ? 'text-purple-700' : 'text-purple-400'
                 }`}
               >
-                المرصد الهندسي والمقارنات التقنية المعمّقة
-              </h2>
-
-              <p
-                className={`text-sm sm:text-base leading-[1.85] ${
-                  isLight ? 'text-slate-600' : 'text-slate-400'
+                03 // XERIV DECKS
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  isLight
+                    ? 'bg-purple-50 text-purple-700 border-purple-200'
+                    : 'bg-purple-500/15 text-purple-300 border-purple-500/30'
                 }`}
               >
-                مكتبة معرفية مجانية بالكامل تقدّم مقالات هندسية رصينة ومقارنات تقنية موضوعية بين الأطر البرمجية، البنى المعمارية، وأدوات الذكاء الاصطناعي—مكتوبة بلغة المهندسين دون حشو تسويقي.
-              </p>
-
-              <div className="pt-2">
-                <Link
-                  to="/pulse"
-                  className={`px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all hover:scale-[1.02] ${
-                    isLight
-                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-[0_10px_25px_rgba(79,70,229,0.2)]'
-                      : 'bg-indigo-500 hover:bg-indigo-400 text-white shadow-[0_0_30px_rgba(99,102,241,0.35)]'
-                  }`}
-                >
-                  <span>تصفح جميع المقالات والمقارنات</span>
-                  <ArrowUpLeft size={17} />
-                </Link>
-              </div>
+                INTERACTIVE STORIES
+              </span>
             </div>
 
-            {/* إطار الفيديو 5: رادار التحليل المعماري (Oscilloscope Wide Frame) */}
-            <div className="lg:col-span-6">
-              <div
-                className={`relative rounded-[2rem] border overflow-hidden ${
+            <h2
+              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-snug ${
+                isLight ? 'text-slate-950' : 'text-white'
+              }`}
+            >
+              ما وراء الكاروسيل: تفكيك التجارب والقصص خطوة بخطوة
+            </h2>
+
+            <p className={`text-sm sm:text-base leading-[1.85] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+              كل قصة تقنية أو تجربة نشاركها بإيجاز على إنستغرام تجد هنا امتدادها الكامل: شرائح تفاعلية، كواليس التنفيذ الفعلي، قوالب جاهزة، وتطبيق متدرّج من الصفر حتى الإتقان.
+            </p>
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              {['شرح كواليس القصص', '6 طبقات تطبيقية', 'قوالب وأدوات جاهزة', 'تتبع التقدم الشخصي'].map(
+                (chip) => (
+                  <span
+                    key={chip}
+                    className={`text-xs font-bold px-3 py-1.5 rounded-xl border ${
+                      isLight
+                        ? 'bg-purple-50/80 text-purple-800 border-purple-200'
+                        : 'bg-purple-950/40 text-purple-300 border-purple-800/50'
+                    }`}
+                  >
+                    {chip}
+                  </span>
+                )
+              )}
+            </div>
+
+            <div className="pt-2">
+              <Link
+                to="/decks"
+                className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
-                    ? 'bg-white border-indigo-200/90 shadow-[0_22px_55px_rgba(79,70,229,0.1)]'
-                    : 'bg-[#080E1C] border-indigo-500/25 shadow-[0_22px_65px_rgba(99,102,241,0.14)]'
+                    ? 'bg-purple-700 hover:bg-purple-600 shadow-[0_10px_25px_rgba(126,34,206,0.24)] hover:shadow-[0_14px_32px_rgba(126,34,206,0.36)]'
+                    : 'bg-purple-500 hover:bg-purple-400 shadow-[0_0_30px_rgba(168,85,247,0.3)] hover:shadow-[0_12px_34px_rgba(168,85,247,0.45)]'
                 }`}
+                style={{ color: '#FFFFFF' }}
               >
-                <div className="relative aspect-[16/9] w-full bg-[#030712] overflow-hidden">
-                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(99,102,241,0.26),transparent_65%)]" />
+                <span>تصفح مكتبة Decks</span>
+                <ArrowUpLeft
+                  size={17}
+                  className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </Link>
+            </div>
+          </div>
+
+          {/* إطار الفيديو الثالث: منصة الشرائح المتراكبة (7 أعمدة) */}
+          <div className="lg:col-span-7">
+            <div className="relative mx-auto max-w-2xl pt-4 pb-4">
+              {/* بطاقتان خلفيتان توحيان بتراكم شرائح الكاروسيل */}
+              <div
+                className={`hidden sm:block absolute inset-x-8 top-0 h-full rounded-3xl border transition-colors ${
+                  isLight
+                    ? 'bg-purple-100/60 border-purple-200/80'
+                    : 'bg-purple-950/25 border-purple-500/20'
+                }`}
+              />
+              <div
+                className={`hidden sm:block absolute inset-x-4 top-2 h-full rounded-3xl border transition-colors ${
+                  isLight
+                    ? 'bg-purple-50/90 border-purple-200'
+                    : 'bg-[#0C0A1F] border-purple-500/25'
+                }`}
+              />
+
+              {/* البطاقة الأمامية الحاضنة للفيديو */}
+              <div
+                data-theme="dark"
+                className="relative rounded-3xl overflow-hidden bg-[#080714] border border-purple-500/35 shadow-[0_25px_65px_rgba(88,28,135,0.25)]"
+                style={{ backgroundColor: '#080714' }}
+              >
+                <div className="relative aspect-[16/10] w-full bg-gradient-to-br from-[#160D2E] via-[#0B0F1E] to-[#050711]">
                   <XerivDynamicSlot
-                    slotId="landing_pulse_video"
-                    variant="background"
-                    className="absolute inset-0 w-full h-full object-cover"
+                    slotId="landing_decks"
+                    className="w-full h-full object-cover"
                   />
-                  <div className="absolute top-4 left-4 z-10 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#030712]/80 backdrop-blur-md border border-indigo-400/30 text-[11px] font-mono text-indigo-300">
-                    <span className="w-2 h-2 rounded-full bg-indigo-400 animate-ping" />
-                    <span dir="ltr">PULSE RADAR // LIVE</span>
+
+                  {/* شريط شرائح القصة */}
+                  <div className="absolute top-4 inset-x-4 flex items-center gap-1.5 pointer-events-none">
+                    <span className="h-1 flex-1 rounded-full bg-purple-400" />
+                    <span className="h-1 flex-1 rounded-full bg-purple-400/60" />
+                    <span className="h-1 flex-1 rounded-full bg-white/25" />
+                    <span className="h-1 flex-1 rounded-full bg-white/25" />
+                  </div>
+
+                  <div className="absolute bottom-4 right-4 left-4 flex items-center justify-between gap-2 pointer-events-none">
+                    <span
+                      className="px-3 py-1.5 rounded-xl bg-black/75 backdrop-blur-md border border-purple-400/30 text-xs font-bold"
+                      style={{ color: '#FFFFFF' }}
+                    >
+                      من منشور إنستغرام إلى وحدة تطبيقية متكاملة
+                    </span>
+                    <span
+                      className="text-[11px] font-mono bg-black/75 px-2.5 py-1 rounded-lg border border-white/15 shrink-0 font-bold"
+                      style={{ color: '#E9D5FF' }}
+                    >
+                      06 LAYERS
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* الجزء السفلي: أحدث 3 مقالات من المرصد */}
+      {/* ===================================================================== */}
+      {/* 6. الجناح الرابع: XERIV PULSE (شريط عرض سينمائي + أحدث المقالات الحية) */}
+      {/* ===================================================================== */}
+      <section
+        id="wing-pulse"
+        className={`relative py-24 px-6 border-b transition-colors ${
+          isLight ? 'bg-[#F1F5F9]/85 border-slate-200' : 'bg-[#050A16] border-white/[0.06]'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto space-y-12">
+          {/* رأس القسم */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="inline-flex items-center gap-2">
+                <span
+                  className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
+                    isLight ? 'text-indigo-700' : 'text-indigo-400'
+                  }`}
+                >
+                  04 // XERIV PULSE
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    isLight
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                  }`}
+                >
+                  OPEN TECHNICAL RESEARCH
+                </span>
+              </div>
+              <h2
+                className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold ${
+                  isLight ? 'text-slate-950' : 'text-white'
+                }`}
+              >
+                المرصد التقني والمقارنات الهندسية المجانية
+              </h2>
+              <p className={`text-sm sm:text-base leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                مقالات بحثية رصينة ومقارنات تقنية معمّقة تُثري معرفتك الهندسية مجاناً وبأسلوب تحريري احترافي.
+              </p>
+            </div>
+
+            <Link
+              to="/pulse"
+              className={`group inline-flex items-center gap-2 text-sm font-bold border px-5 py-3 rounded-2xl w-fit transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
+                isLight
+                  ? 'bg-indigo-600 hover:bg-indigo-500 border-indigo-600 shadow-[0_10px_25px_rgba(79,70,229,0.22)] hover:shadow-[0_14px_32px_rgba(79,70,229,0.34)]'
+                  : 'text-indigo-300 hover:text-white bg-indigo-500/15 hover:bg-indigo-500/25 border-indigo-500/35'
+              }`}
+              style={{ color: isLight ? '#FFFFFF' : undefined }}
+            >
+              <span>تصفح جميع المقالات</span>
+              <ArrowUpLeft
+                size={16}
+                className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
+              />
+            </Link>
+          </div>
+
+          {/* إطار الفيديو الرابع: شريط عرض سينمائي بانورامي فوق المقالات */}
+          <div
+            data-theme="dark"
+            className={`relative rounded-3xl overflow-hidden border bg-[#070B1A] ${
+              isLight
+                ? 'border-indigo-200 shadow-[0_20px_55px_rgba(79,70,229,0.12)]'
+                : 'border-indigo-500/25 shadow-[0_0_55px_rgba(99,102,241,0.12)]'
+            }`}
+            style={{ backgroundColor: '#070B1A' }}
+          >
+            <div className="relative aspect-[16/9] md:aspect-[21/7] w-full bg-gradient-to-r from-[#0B1026] via-[#111936] to-[#070B1A]">
+              <XerivDynamicSlot
+                slotId="landing_pulse"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#030712]/90 via-[#030712]/25 to-transparent pointer-events-none" />
+              <div className="absolute bottom-4 sm:bottom-6 inset-x-5 sm:inset-x-8 flex flex-wrap items-center justify-between gap-4 pointer-events-none">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-400 animate-pulse" />
+                  <span className="text-xs sm:text-sm font-bold" style={{ color: '#FFFFFF' }}>
+                    مقارنات تقنية • تفكيك معماري • أبحاث هندسية مفتوحة للجميع
+                  </span>
+                </div>
+                <span
+                  className="text-[11px] font-mono bg-black/65 px-3 py-1 rounded-full border border-indigo-400/30 font-bold"
+                  style={{ color: '#C7D2FE' }}
+                >
+                  FREE KNOWLEDGE BASE
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* بطاقات أحدث 3 مقالات من الخادم */}
           {loadingPulse ? (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {[1, 2, 3].map((n) => (
@@ -1139,9 +1068,9 @@ const LandingPage = () => {
                 <Link
                   key={art._id}
                   to={art.isFallback ? '/pulse' : `/article/${art._id}`}
-                  className={`group border rounded-3xl p-7 flex flex-col justify-between transition-all ${
+                  className={`group border rounded-3xl p-7 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 active:scale-[0.99] ${
                     isLight
-                      ? 'bg-white border-slate-200/90 hover:border-indigo-400 shadow-[0_8px_28px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_35px_rgba(79,70,229,0.1)]'
+                      ? 'bg-white border-slate-200/90 hover:border-indigo-400 shadow-[0_8px_28px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_35px_rgba(79,70,229,0.12)]'
                       : 'bg-[#080E1C] border-white/[0.07] hover:border-indigo-500/50 hover:shadow-[0_0_35px_rgba(99,102,241,0.14)]'
                   }`}
                 >
@@ -1154,7 +1083,7 @@ const LandingPage = () => {
                             : 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20'
                         }`}
                       >
-                        {art.category || 'هندسة وتقنية'}
+                        {art.category || 'تقنية وهندسة'}
                       </span>
                       <span className="text-slate-500 flex items-center gap-1 font-mono text-[11px]">
                         <Clock size={12} />
@@ -1188,7 +1117,7 @@ const LandingPage = () => {
                         : 'border-slate-800/70 text-indigo-400'
                     }`}
                   >
-                    <span>اقرأ الدراسة الكاملة</span>
+                    <span>اقرأ التحليل الكامل</span>
                     <ArrowUpLeft
                       size={16}
                       className="group-hover:-translate-x-1 group-hover:-translate-y-1 transition-transform"
@@ -1201,319 +1130,687 @@ const LandingPage = () => {
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* 8. الجناح السادس: XERIV PRIME (Coming Soon Assessment Hub) */}
-      {/* ========================================================= */}
+      {/* ===================================================================== */}
+      {/* 7. الجناح الخامس: XERIV VAULT (أكاديمية الشهادات المهنية العالمية)     */}
+      {/* ===================================================================== */}
       <section
-        id="wing-prime"
-        className={`relative py-24 px-6 border-b overflow-hidden transition-colors ${
-          isLight ? 'bg-[#F1F5F9] border-slate-200' : 'bg-[#050A16] border-white/[0.06]'
-        }`}
-      >
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* النص التعريفي ونموذج الإشعار */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="inline-flex items-center gap-2.5">
-              <span
-                className={`text-xs font-mono font-bold tracking-[0.2em] uppercase ${
-                  isLight ? 'text-sky-700' : 'text-sky-400'
-                }`}
-              >
-                06 // XERIV PRIME
-              </span>
-              <span
-                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase ${
-                  isLight
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                }`}
-              >
-                Coming Soon • Q2 Release
-              </span>
-            </div>
-
-            <h2
-              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-[1.3] ${
-                isLight ? 'text-slate-950' : 'text-white'
-              }`}
-            >
-              مركز التقييم وتحديد المستوى والمحاكيات التفاعلية
-            </h2>
-
-            <p
-              className={`text-sm sm:text-base leading-[1.85] ${
-                isLight ? 'text-slate-600' : 'text-slate-400'
-              }`}
-            >
-              منصة تشخيص ذكية تقيس مستواك الفعلي بدقة في <strong className={isLight ? 'text-slate-900' : 'text-white'}>اللغات الأجنبية</strong> و<strong className={isLight ? 'text-slate-900' : 'text-white'}>لغات البرمجة</strong>، وتزوّدك بتقرير تفصيلي لنقاط القوة والفجوات المعرفية، مع ترشيح الشهادة المهنية الأنسب لك داخل <strong className={isLight ? 'text-slate-900' : 'text-white'}>Xeriv Vault</strong>—مدعومة بمحاكيات مجانية للتجربة الفورية.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-              {[
-                { icon: Globe, title: 'اختبارات اللغات', desc: 'تحديد دقيق للمستوى ونقاط الضعف' },
-                { icon: Code2, title: 'تقييم البرمجة', desc: 'اختبارات عملية ومحاكيات مجانية' },
-                { icon: Compass, title: 'مسار Vault المقترح', desc: 'توجيه مباشر للشهادة المناسبة' }
-              ].map((feat) => {
-                const FeatIcon = feat.icon;
-                return (
-                  <div
-                    key={feat.title}
-                    className={`p-3.5 rounded-2xl border ${
-                      isLight
-                        ? 'bg-white border-slate-200/90'
-                        : 'bg-[#080E1C] border-white/[0.07]'
-                    }`}
-                  >
-                    <FeatIcon
-                      size={18}
-                      className={`mb-2 ${isLight ? 'text-sky-700' : 'text-sky-400'}`}
-                    />
-                    <p className={`text-xs font-bold mb-0.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                      {feat.title}
-                    </p>
-                    <p className={`text-[11px] leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                      {feat.desc}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* نموذج التسجيل للوصول المبكر */}
-            <div className="pt-2">
-              {primeSubscribed ? (
-                <div
-                  className={`p-4 rounded-2xl border flex items-center gap-3 text-xs sm:text-sm font-bold ${
-                    isLight
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                  }`}
-                >
-                  <Check size={18} />
-                  <span>تم تسجيل بريدك بنجاح؛ ستصلك دعوة الوصول المبكر فور إطلاق Xeriv Prime.</span>
-                </div>
-              ) : (
-                <form onSubmit={handlePrimeNotify} className="flex flex-col sm:flex-row gap-2.5 max-w-lg">
-                  <input
-                    type="email"
-                    required
-                    value={primeEmail}
-                    onChange={(e) => setPrimeEmail(e.target.value)}
-                    placeholder="أدخل بريدك الإلكتروني لحجز أولوية الدخول..."
-                    className={`flex-1 px-4 py-3.5 rounded-2xl border text-xs sm:text-sm outline-none transition-colors ${
-                      isLight
-                        ? 'bg-white border-slate-300 text-slate-950 placeholder:text-slate-400 focus:border-sky-600'
-                        : 'bg-[#080E1C] border-slate-700 text-white placeholder:text-slate-500 focus:border-sky-400'
-                    }`}
-                  />
-                  <button
-                    type="submit"
-                    className={`px-6 py-3.5 rounded-2xl font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0 ${
-                      isLight
-                        ? 'bg-slate-950 hover:bg-slate-800 text-white'
-                        : 'bg-sky-400 hover:bg-sky-300 text-slate-950'
-                    }`}
-                  >
-                    <Bell size={16} />
-                    <span>أعلمني عند الإطلاق</span>
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
-
-          {/* إطار الفيديو 6: شاشة التشخيص والمحاكاة (Diagnostic Console Frame) */}
-          <div className="lg:col-span-6">
-            <div
-              className={`rounded-3xl border overflow-hidden relative ${
-                isLight
-                  ? 'bg-white border-slate-200/90 shadow-[0_25px_65px_rgba(15,23,42,0.1)]'
-                  : 'bg-[#080E1C] border-sky-500/25 shadow-[0_25px_70px_rgba(56,189,248,0.12)]'
-              }`}
-            >
-              <div
-                className={`px-5 py-3.5 border-b flex items-center justify-between ${
-                  isLight
-                    ? 'bg-slate-50 border-slate-200/80'
-                    : 'bg-[#050914] border-white/[0.07]'
-                }`}
-              >
-                <span
-                  className={`text-[11px] font-mono font-bold flex items-center gap-2 ${
-                    isLight ? 'text-slate-700' : 'text-sky-300'
-                  }`}
-                  dir="ltr"
-                >
-                  <ShieldCheck size={15} /> XERIV PRIME // DIAGNOSTIC ENGINE
-                </span>
-                <span
-                  className={`text-[10px] font-mono px-2.5 py-0.5 rounded-md border ${
-                    isLight
-                      ? 'bg-amber-50 text-amber-800 border-amber-200'
-                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                  }`}
-                  dir="ltr"
-                >
-                  IN CALIBRATION
-                </span>
-              </div>
-
-              <div className="relative aspect-[16/10] w-full bg-[#030712] overflow-hidden">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_right,rgba(56,189,248,0.22),transparent_65%)]" />
-                <XerivDynamicSlot
-                  slotId="landing_prime_video"
-                  variant="background"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-[#030712]/95 via-[#030712]/60 to-transparent text-white flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-bold text-sky-300">محرك القياس الذكي</p>
-                    <p className="text-[11px] text-slate-300">
-                      تحليل المستوى • كشف الفجوات • ترشيح مسار Vault
-                    </p>
-                  </div>
-                  <span className="p-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15">
-                    <Lock size={16} className="text-amber-300" />
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ========================================================= */}
-      {/* 9. مسار التطور المتكامل (Unified Ecosystem Flywheel)       */}
-      {/* ========================================================= */}
-      <section
+        id="wing-vault"
         className={`relative py-24 px-6 border-b transition-colors ${
           isLight ? 'bg-[#F8FAFC] border-slate-200' : 'bg-[#030712] border-white/[0.06]'
         }`}
       >
-        <div className="max-w-7xl mx-auto space-y-14">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <span
-              className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
-                isLight ? 'text-cyan-700' : 'text-cyan-400'
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          {/* إطار الفيديو الخامس: خزنة الاعتماد التشفيرية (7 أعمدة) */}
+          <div className="lg:col-span-7 order-2 lg:order-1">
+            <div
+              data-theme="dark"
+              className={`rounded-3xl border overflow-hidden bg-[#050D11] ${
+                isLight
+                  ? 'border-emerald-300/90 shadow-[0_24px_65px_rgba(5,150,105,0.14)]'
+                  : 'border-emerald-500/30 shadow-[0_0_65px_rgba(16,185,129,0.13)]'
               }`}
+              style={{ backgroundColor: '#050D11' }}
             >
-              ECOSYSTEM ARCHITECTURE
-            </span>
+              {/* رأس الخزنة التشفيرية */}
+              <div className="px-5 py-3.5 bg-[#08151B] border-b border-emerald-500/20 flex items-center justify-between">
+                <div className="flex items-center gap-2" style={{ color: '#34D399' }}>
+                  <Lock size={14} />
+                  <span className="text-[11px] font-mono font-bold tracking-wider">
+                    XERIV VAULT // VERIFIED CREDENTIAL SANCTUARY
+                  </span>
+                </div>
+                <span
+                  className="text-[10px] font-mono px-2.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-bold"
+                  style={{ color: '#6EE7B7' }}
+                >
+                  CV-READY PROOF
+                </span>
+              </div>
+
+              <div className="relative aspect-video w-full bg-gradient-to-br from-[#061A17] via-[#091522] to-[#04090D]">
+                <XerivDynamicSlot
+                  slotId="landing_vault"
+                  className="w-full h-full object-cover"
+                />
+
+                {/* بطاقة نموذج شهادة مهنية عائمة */}
+                <div className="absolute bottom-4 inset-x-4 rounded-2xl bg-[#040C10]/90 backdrop-blur-xl border border-emerald-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pointer-events-none">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                      <Award size={20} />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold" style={{ color: '#FFFFFF' }}>
+                        شهادة مهنية شاملة موثّقة بالمهارات والمشاريع المنجزة
+                      </p>
+                      <p
+                        className="text-[11px] font-mono mt-0.5"
+                        dir="ltr"
+                        style={{ color: '#6EE7B7' }}
+                      >
+                        HASH: SHA256 • 7 WORLD LANGUAGES • SOFTWARE ENGINEERING
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* المحتوى الاستراتيجي (5 أعمدة) */}
+          <div className="lg:col-span-5 order-1 lg:order-2 space-y-6">
+            <div className="inline-flex items-center gap-2">
+              <span
+                className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
+                  isLight ? 'text-emerald-700' : 'text-emerald-400'
+                }`}
+              >
+                05 // XERIV VAULT
+              </span>
+              <span
+                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  isLight
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                }`}
+              >
+                PROFESSIONAL ACADEMY
+              </span>
+            </div>
+
             <h2
-              className={`heading-xeriv text-2xl md:text-3xl font-bold ${
+              className={`heading-xeriv text-2xl sm:text-3xl md:text-4xl font-bold leading-snug ${
                 isLight ? 'text-slate-950' : 'text-white'
               }`}
             >
-              كيف تترابط أجنحة XERIV لخدمتك؟
+              شهادات مهنية عالمية تُرافقك من الصفر حتى الاحتراف
             </h2>
-            <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-              صُمّمت المنصة كدورة متكاملة تنقلك من الاستكشاف المعرفي المجاني إلى الاحتراف المعتمد أو امتلاك برمجياتك الخاصة.
+
+            <p className={`text-sm sm:text-base leading-[1.85] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+              أكاديمية تأهيل احترافية شاملة تجمع عشرات الدروس والكراش كورسات المترابطة ضمن مسار واحد في{' '}
+              <strong className={isLight ? 'text-slate-900' : 'text-white'}>اللغات السبع العالمية</strong>،{' '}
+              <strong className={isLight ? 'text-slate-900' : 'text-white'}>لغات البرمجة</strong>، وبناء{' '}
+              <strong className={isLight ? 'text-slate-900' : 'text-white'}>المشاريع الإنتاجية</strong>، وتُتوّج بشهادة موثّقة تفصّل كل ما أتقنته لتعزيز سيرتك الذاتية.
             </p>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div
-              className={`border rounded-3xl p-8 relative ${
-                isLight
-                  ? 'bg-white border-slate-200/90 shadow-sm'
-                  : 'bg-[#080E1C] border-white/[0.07]'
-              }`}
-            >
-              <span
-                className={`text-4xl font-bold font-mono absolute top-6 left-6 ${
-                  isLight ? 'text-slate-200' : 'text-slate-800/90'
-                }`}
-              >
-                01
-              </span>
+            <div className="grid grid-cols-2 gap-3 pt-1">
               <div
-                className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-6 ${
-                  isLight
-                    ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
-                    : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
+                className={`p-4 rounded-2xl border flex items-start gap-3 ${
+                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#080E1C] border-white/[0.07]'
                 }`}
               >
-                <Workflow size={23} />
+                <Globe
+                  size={18}
+                  className={`shrink-0 mt-0.5 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}
+                />
+                <div>
+                  <p className={`text-xs font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                    اللغات السبع العالمية
+                  </p>
+                  <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    مسارات إتقان متدرجة بشهادات مستوى معتمدة.
+                  </p>
+                </div>
               </div>
-              <h3 className={`heading-xeriv text-lg font-bold mb-2.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                استكشف وتعلّم مجاناً
-              </h3>
-              <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                تعمّق في مقالات ومقارنات <strong className={isLight ? 'text-slate-900' : 'text-slate-200'}>Pulse</strong>، وتابع كواليس القصص في <strong className={isLight ? 'text-slate-900' : 'text-slate-200'}>Decks</strong>، وطبّق خرائط <strong className={isLight ? 'text-slate-900' : 'text-slate-200'}>Forge</strong>.
-              </p>
+
+              <div
+                className={`p-4 rounded-2xl border flex items-start gap-3 ${
+                  isLight ? 'bg-white border-slate-200/90' : 'bg-[#080E1C] border-white/[0.07]'
+                }`}
+              >
+                <GraduationCap
+                  size={18}
+                  className={`shrink-0 mt-0.5 ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}
+                />
+                <div>
+                  <p className={`text-xs font-bold ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                    البرمجة والمشاريع
+                  </p>
+                  <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    سجل إنجازات موثّق ببصمة SHA-256 للشركات.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div
-              className={`border rounded-3xl p-8 relative ${
-                isLight
-                  ? 'bg-white border-slate-200/90 shadow-sm'
-                  : 'bg-[#080E1C] border-white/[0.07]'
-              }`}
-            >
-              <span
-                className={`text-4xl font-bold font-mono absolute top-6 left-6 ${
-                  isLight ? 'text-slate-200' : 'text-slate-800/90'
-                }`}
-              >
-                02
-              </span>
-              <div
-                className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-6 ${
+            <div className="pt-2">
+              <Link
+                to="/vault"
+                className={`group px-6 py-3.5 rounded-2xl font-bold text-sm inline-flex items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                    : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                    ? 'bg-emerald-700 hover:bg-emerald-600 shadow-[0_10px_25px_rgba(4,120,87,0.24)] hover:shadow-[0_14px_32px_rgba(4,120,87,0.36)]'
+                    : 'bg-emerald-400 hover:bg-emerald-300 shadow-[0_0_30px_rgba(16,185,129,0.28)] hover:shadow-[0_12px_34px_rgba(16,185,129,0.45)]'
                 }`}
+                style={{ color: isLight ? '#FFFFFF' : '#020617' }}
               >
-                <Award size={23} />
-              </div>
-              <h3 className={`heading-xeriv text-lg font-bold mb-2.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                قِس مستواك وتوّج مسارك بشهادة
-              </h3>
-              <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                حدّد مستواك عبر <strong className={isLight ? 'text-slate-900' : 'text-slate-200'}>Prime</strong>، والتحق ببرامج <strong className={isLight ? 'text-slate-900' : 'text-slate-200'}>Vault</strong> الشاملة لنيل شهادة مهنية مشفّرة تعزّز سيرتك الذاتية.
-              </p>
-            </div>
-
-            <div
-              className={`border rounded-3xl p-8 relative ${
-                isLight
-                  ? 'bg-white border-slate-200/90 shadow-sm'
-                  : 'bg-[#080E1C] border-white/[0.07]'
-              }`}
-            >
-              <span
-                className={`text-4xl font-bold font-mono absolute top-6 left-6 ${
-                  isLight ? 'text-slate-200' : 'text-slate-800/90'
-                }`}
-              >
-                03
-              </span>
-              <div
-                className={`w-12 h-12 rounded-2xl border flex items-center justify-center mb-6 ${
-                  isLight
-                    ? 'bg-cyan-50 border-cyan-200 text-cyan-700'
-                    : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400'
-                }`}
-              >
-                <Server size={23} />
-              </div>
-              <h3 className={`heading-xeriv text-lg font-bold mb-2.5 ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                أطلق برمجيات شركتك الخاصة
-              </h3>
-              <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                إذا كنت تدير مؤسسة أو مشروعاً طموحاً، يتولى فريق <strong className={isLight ? 'text-slate-900' : 'text-slate-200'}>Xeriv Systems</strong> بناء منظومتك البرمجية بالكامل.
-              </p>
+                <span>استكشف خزنة الاعتمادات</span>
+                <ArrowUpLeft
+                  size={17}
+                  className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ========================================================= */}
-      {/* 10. دعوة الانضمام النهائية (Final CTA)                    */}
-      {/* ========================================================= */}
+      {/* ===================================================================== */}
+      {/* 8. الجناح السادس: XERIV PRIME (مختبر التقييم والمحاكيات - قريباً)     */}
+      {/* ===================================================================== */}
+      <section
+        id="wing-prime"
+        className={`relative py-24 px-6 border-b transition-colors ${
+          isLight ? 'bg-[#F1F5F9]/85 border-slate-200' : 'bg-[#050A16] border-white/[0.06]'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto">
+          <div
+            className={`rounded-[2rem] border p-8 sm:p-10 lg:p-12 relative overflow-hidden ${
+              isLight
+                ? 'bg-white border-sky-200/90 shadow-[0_24px_65px_rgba(2,132,199,0.08)]'
+                : 'bg-[#070D1B] border-sky-500/25 shadow-[0_0_70px_rgba(14,165,233,0.1)]'
+            }`}
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              {/* المحتوى والمحاكي المصغّر (6 أعمدة) */}
+              <div className="lg:col-span-6 space-y-6">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span
+                    className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
+                      isLight ? 'text-sky-700' : 'text-sky-400'
+                    }`}
+                  >
+                    06 // XERIV PRIME
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold px-3 py-1 rounded-full uppercase border ${
+                      isLight
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                    }`}
+                  >
+                    COMING SOON • Q2 RELEASE
+                  </span>
+                </div>
+
+                <h2
+                  className={`heading-xeriv text-2xl sm:text-3xl font-bold leading-snug ${
+                    isLight ? 'text-slate-950' : 'text-white'
+                  }`}
+                >
+                  اختبارات تحديد المستوى الاحترافية والمحاكيات التطبيقية
+                </h2>
+
+                <p className={`text-sm leading-[1.85] ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                  منصة تشخيص ذكية تقيس مستواك الفعلي في{' '}
+                  <strong className={isLight ? 'text-slate-900' : 'text-white'}>اللغات الأجنبية</strong> و
+                  <strong className={isLight ? 'text-slate-900' : 'text-white'}>لغات البرمجة</strong>، تحدّد بدقة ما ينقصك، وترشّح لك الشهادة المهنية الأنسب في{' '}
+                  <strong className={isLight ? 'text-slate-900' : 'text-white'}>Xeriv Vault</strong> مع محاكيات مجانية للتدريب العملي.
+                </p>
+
+                {/* معاينة تفاعلية مصغرة لنتيجة التشخيص */}
+                <div
+                  className={`rounded-2xl border p-4 sm:p-5 space-y-4 ${
+                    isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#0B1224] border-white/10'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`text-[11px] font-mono font-bold ${
+                        isLight ? 'text-slate-500' : 'text-slate-400'
+                      }`}
+                    >
+                      LIVE DIAGNOSTIC PREVIEW
+                    </span>
+                    <div
+                      className={`inline-flex rounded-xl p-1 border ${
+                        isLight
+                          ? 'bg-slate-200/80 border-slate-300/80'
+                          : 'bg-black/40 border-white/10'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPrimeTab('languages')}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 active:scale-95 cursor-pointer ${
+                          primeTab === 'languages'
+                            ? isLight
+                              ? 'bg-sky-700 shadow-sm'
+                              : 'bg-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.4)]'
+                            : isLight
+                            ? 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                        style={{
+                          color:
+                            primeTab === 'languages'
+                              ? isLight
+                                ? '#FFFFFF'
+                                : '#020617'
+                              : undefined
+                        }}
+                      >
+                        اللغات الأجنبية
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPrimeTab('coding')}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 active:scale-95 cursor-pointer ${
+                          primeTab === 'coding'
+                            ? isLight
+                              ? 'bg-sky-700 shadow-sm'
+                              : 'bg-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.4)]'
+                            : isLight
+                            ? 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                        style={{
+                          color:
+                            primeTab === 'coding'
+                              ? isLight
+                                ? '#FFFFFF'
+                                : '#020617'
+                              : undefined
+                        }}
+                      >
+                        البرمجة والمحاكيات
+                      </button>
+                    </div>
+                  </div>
+
+                  {primeTab === 'languages' ? (
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>
+                          النتيجة التشخيصية:
+                        </span>
+                        <span
+                          className={`font-mono font-bold ${
+                            isLight ? 'text-sky-700' : 'text-sky-400'
+                          }`}
+                        >
+                          CEFR B2 • Upper-Intermediate (82%)
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>
+                          نقاط التحسين المطلوبة:
+                        </span>
+                        <span className={`font-bold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+                          الصياغة الأكاديمية والمحادثة المهنية
+                        </span>
+                      </div>
+                      <div
+                        className={`pt-2 border-t flex items-center justify-between gap-2 ${
+                          isLight ? 'border-slate-200' : 'border-white/10'
+                        }`}
+                      >
+                        <span
+                          className={`font-bold ${
+                            isLight ? 'text-emerald-700' : 'text-emerald-400'
+                          }`}
+                        >
+                          الشهادة المقترحة في Vault:
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] px-2.5 py-0.5 rounded font-bold border ${
+                            isLight
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          XRV-LANG-PRO-C1
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>
+                          النتيجة التشخيصية:
+                        </span>
+                        <span
+                          className={`font-mono font-bold ${
+                            isLight ? 'text-sky-700' : 'text-sky-400'
+                          }`}
+                        >
+                          Full-Stack Architect • Level 04 (88%)
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>
+                          نقاط التحسين المطلوبة:
+                        </span>
+                        <span className={`font-bold ${isLight ? 'text-slate-900' : 'text-slate-200'}`}>
+                          تحسين استعلامات قواعد البيانات الموزعة
+                        </span>
+                      </div>
+                      <div
+                        className={`pt-2 border-t flex items-center justify-between gap-2 ${
+                          isLight ? 'border-slate-200' : 'border-white/10'
+                        }`}
+                      >
+                        <span
+                          className={`font-bold ${
+                            isLight ? 'text-emerald-700' : 'text-emerald-400'
+                          }`}
+                        >
+                          الشهادة المقترحة في Vault:
+                        </span>
+                        <span
+                          className={`font-mono text-[11px] px-2.5 py-0.5 rounded font-bold border ${
+                            isLight
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          XRV-SYS-ENG-02
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* تسجيل الإشعار عند الإطلاق */}
+                {primeSubscribed ? (
+                  <div
+                    className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center gap-2 ${
+                      isLight
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                    }`}
+                  >
+                    <CheckCircle2 size={16} />
+                    <span>تم تسجيل بريدك بنجاح في قائمة الوصول المبكر لمنصة Xeriv Prime.</span>
+                  </div>
+                ) : (
+                  <form onSubmit={handlePrimeNotify} className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="email"
+                      required
+                      value={primeEmail}
+                      onChange={(e) => setPrimeEmail(e.target.value)}
+                      placeholder="أدخل بريدك الإلكتروني لحجز الوصول المبكر..."
+                      className={`flex-1 px-4 py-3 rounded-2xl border text-xs outline-none transition-colors ${
+                        isLight
+                          ? 'bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:bg-white'
+                          : 'bg-[#0B1224] border-white/15 text-white placeholder:text-slate-500 focus:border-sky-400'
+                      }`}
+                    />
+                    <button
+                      type="submit"
+                      className={`px-6 py-3 rounded-2xl font-bold text-xs shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] cursor-pointer ${
+                        isLight
+                          ? 'bg-sky-700 hover:bg-sky-600 shadow-[0_10px_24px_rgba(3,105,161,0.25)] hover:shadow-[0_14px_30px_rgba(3,105,161,0.36)]'
+                          : 'bg-sky-400 hover:bg-sky-300 shadow-[0_0_25px_rgba(56,189,248,0.3)]'
+                      }`}
+                      style={{ color: isLight ? '#FFFFFF' : '#020617' }}
+                    >
+                      أعلمني عند الإطلاق
+                    </button>
+                  </form>
+                )}
+              </div>
+
+              {/* إطار الفيديو السادس: شاشة مختبر Prime والمحاكيات (6 أعمدة) */}
+              <div className="lg:col-span-6">
+                <div
+                  data-theme="dark"
+                  className="relative rounded-3xl overflow-hidden border border-sky-500/30 bg-[#050A14] shadow-[0_25px_65px_rgba(2,132,199,0.18)]"
+                  style={{ backgroundColor: '#050A14' }}
+                >
+                  <div className="relative aspect-[4/3] w-full bg-gradient-to-br from-[#071929] via-[#0B1326] to-[#040710]">
+                    <XerivDynamicSlot
+                      slotId="landing_prime"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-4 right-4 flex items-center gap-2 pointer-events-none">
+                      <span
+                        className="px-3 py-1 rounded-xl bg-black/75 backdrop-blur-md border border-sky-400/30 text-[11px] font-mono font-bold flex items-center gap-1.5"
+                        style={{ color: '#7DD3FC' }}
+                      >
+                        <Sliders size={13} />
+                        ADAPTIVE SKILL ENGINE
+                      </span>
+                    </div>
+                    <div className="absolute bottom-4 inset-x-4 rounded-2xl bg-black/80 backdrop-blur-md border border-white/15 p-3.5 flex items-center justify-between gap-2 pointer-events-none">
+                      <span className="text-xs font-bold" style={{ color: '#FFFFFF' }}>
+                        محاكيات تفاعلية مجانية + تقييم مستوى شامل
+                      </span>
+                      <Target size={16} className="text-sky-400 shrink-0" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 9. الفلسفة الهندسية وطبقات النظام (Architecture + Topology Terminal)    */}
+      {/* ===================================================================== */}
+      <section
+        className={`relative py-24 px-6 border-b overflow-hidden transition-colors ${
+          isLight ? 'bg-[#F8FAFC] border-slate-200' : 'bg-[#030712] border-white/[0.06]'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center relative z-10">
+          <div className="lg:col-span-6 space-y-7">
+            <div className="space-y-2.5">
+              <span
+                className={`text-xs font-bold tracking-[0.2em] uppercase font-mono ${
+                  isLight ? 'text-cyan-700' : 'text-cyan-400'
+                }`}
+              >
+                07 // ENGINEERING STANDARDS
+              </span>
+              <h2
+                className={`heading-xeriv text-2xl md:text-3xl font-bold leading-snug ${
+                  isLight ? 'text-slate-950' : 'text-white'
+                }`}
+              >
+                معايير هندسية مصممة للاستمرارية والأداء
+              </h2>
+              <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                نعتمد بنية معيارية صارمة تضمن سرعة التنفيذ، حماية البيانات، وقابلية التوسع دون تعقيد.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div
+                className={`border p-5 rounded-2xl flex items-start gap-4 ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 shadow-sm'
+                    : 'bg-[#080E1C] border-white/[0.07]'
+                }`}
+              >
+                <div
+                  className={`p-3 rounded-xl border shrink-0 ${
+                    isLight
+                      ? 'bg-cyan-50 border-cyan-200 text-cyan-700'
+                      : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400'
+                  }`}
+                >
+                  <Server size={21} />
+                </div>
+                <div>
+                  <h3 className={`font-bold text-base mb-1 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                    معمارية Offline-First عالية التحمّل
+                  </h3>
+                  <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    عمل محلي فوري مع مزامنة لحظية مشفرة تضمن عدم توقف العمليات المالية والتشغيلية.
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={`border p-5 rounded-2xl flex items-start gap-4 ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 shadow-sm'
+                    : 'bg-[#080E1C] border-white/[0.07]'
+                }`}
+              >
+                <div
+                  className={`p-3 rounded-xl border shrink-0 ${
+                    isLight
+                      ? 'bg-indigo-50 border-indigo-200 text-indigo-700'
+                      : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
+                  }`}
+                >
+                  <Sparkles size={21} />
+                </div>
+                <div>
+                  <h3 className={`font-bold text-base mb-1 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                    ذكاء اصطناعي مدمج في النواة
+                  </h3>
+                  <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    محركات تحليل وأتمتة ذكية تختصر المهام المعقدة وتدعم اتخاذ القرار بدقة.
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={`border p-5 rounded-2xl flex items-start gap-4 ${
+                  isLight
+                    ? 'bg-white border-slate-200/90 shadow-sm'
+                    : 'bg-[#080E1C] border-white/[0.07]'
+                }`}
+              >
+                <div
+                  className={`p-3 rounded-xl border shrink-0 ${
+                    isLight
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400'
+                  }`}
+                >
+                  <Code2 size={21} />
+                </div>
+                <div>
+                  <h3 className={`font-bold text-base mb-1 ${isLight ? 'text-slate-950' : 'text-white'}`}>
+                    من المخطط الهندسي إلى الاعتماد المهني
+                  </h3>
+                  <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    مسارات تطبيقية مرتبطة ببنية مشاريع حقيقية وشهادات موثّقة ترفع القيمة المهنية.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6">
+            <div
+              data-theme="dark"
+              className={`bg-[#070B16] border border-slate-800 rounded-3xl p-6 sm:p-8 relative overflow-hidden ${
+                isLight
+                  ? 'shadow-[0_25px_60px_rgba(15,23,42,0.16)]'
+                  : 'shadow-[0_25px_70px_rgba(0,0,0,0.75)]'
+              }`}
+              style={{ backgroundColor: '#070B16', borderColor: '#1E293B' }}
+            >
+              <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
+
+              <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-rose-500/80" />
+                  <span className="w-3 h-3 rounded-full bg-amber-500/80" />
+                  <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
+                </div>
+                <span
+                  className="text-xs font-mono"
+                  dir="ltr"
+                  style={{ color: '#94A3B8' }}
+                >
+                  xeriv-core // system-topology.json
+                </span>
+              </div>
+
+              <div className="space-y-4 font-mono text-xs" dir="ltr">
+                <div
+                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                  style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
+                >
+                  <div className="flex items-center justify-between" style={{ color: '#22D3EE' }}>
+                    <span className="font-bold flex items-center gap-2">
+                      <Terminal size={14} /> LAYER 01: ENTERPRISE SYSTEMS
+                    </span>
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded font-bold"
+                      style={{ backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399' }}
+                    >
+                      ACTIVE
+                    </span>
+                  </div>
+                  <p style={{ color: '#94A3B8' }}>
+                    Custom Platforms • ERP &amp; POS • Offline-First • RBAC Security
+                  </p>
+                </div>
+
+                <div
+                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                  style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
+                >
+                  <div className="flex items-center justify-between" style={{ color: '#818CF8' }}>
+                    <span className="font-bold flex items-center gap-2">
+                      <Zap size={14} /> LAYER 02: PULSE, FORGE &amp; DECKS
+                    </span>
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded font-bold"
+                      style={{ backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#34D399' }}
+                    >
+                      SYNCED
+                    </span>
+                  </div>
+                  <p style={{ color: '#94A3B8' }}>
+                    Open Research • SaaS Crash Courses • Interactive Carousel Stories
+                  </p>
+                </div>
+
+                <div
+                  className="bg-[#0B1120] border border-slate-800/90 rounded-2xl p-4 space-y-2"
+                  style={{ backgroundColor: '#0B1120', borderColor: '#1E293B' }}
+                >
+                  <div className="flex items-center justify-between" style={{ color: '#34D399' }}>
+                    <span className="font-bold flex items-center gap-2">
+                      <Compass size={14} /> LAYER 03: VAULT &amp; PRIME
+                    </span>
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded font-bold"
+                      style={{ backgroundColor: 'rgba(6, 182, 212, 0.12)', color: '#22D3EE' }}
+                    >
+                      VERIFIED
+                    </span>
+                  </div>
+                  <p style={{ color: '#94A3B8' }}>
+                    7 World Languages • Coding Certifications • SHA-256 Proof • Skill Audits
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5" style={{ color: '#94A3B8' }}>
+                  <CheckCircle2 size={15} className="text-emerald-400" />
+                  جميع الوحدات مترابطة ومؤمّنة بالكامل
+                </span>
+                <Link
+                  to="/auth"
+                  className="font-bold hover:underline"
+                  style={{ color: '#22D3EE' }}
+                >
+                  افتح حسابك ←
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 10. دعوة الانضمام النهائية (Final CTA)                                 */}
+      {/* ===================================================================== */}
       <section
         className={`relative py-24 px-6 transition-colors ${
-          isLight ? 'bg-[#F1F5F9]' : 'bg-[#050A16]'
+          isLight ? 'bg-[#F1F5F9]/70' : 'bg-[#030712]'
         }`}
       >
         <div
@@ -1536,41 +1833,49 @@ const LandingPage = () => {
                   isLight ? 'text-cyan-700' : 'text-cyan-400'
                 }`}
               >
-                START WITH XERIV
+                JOIN XERIV
               </span>
               <h2
                 className={`heading-xeriv text-2xl md:text-3xl font-bold leading-snug ${
                   isLight ? 'text-slate-950' : 'text-white'
                 }`}
               >
-                اختر مسارك وابدأ التنفيذ الآن
+                ابدأ رحلتك الهندسية أو ابنِ نظام شركتك اليوم
               </h2>
               <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                أنشئ حسابك الموحّد لحفظ تقدمك في المسارات التطبيقية، الوصول إلى الموارد الهندسية، أو طلب تطوير نظام مخصص لأعمالك.
+                سواء كنت تبحث عن نظام برمجي متكامل لأعمالك، أو شهادة مهنية تعزّز مسارك، فإن منظومة XERIV تضع الأدوات الاحترافية بين يديك.
               </p>
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-3.5 shrink-0 w-full lg:w-auto justify-center">
-              <Link
+<Link
                 to="/auth"
-                className={`w-full sm:w-auto font-bold px-7 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all hover:scale-[1.02] ${
+                className={`group w-full sm:w-auto font-bold px-7 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
-                    ? 'bg-slate-950 hover:bg-slate-800 text-white shadow-[0_10px_25px_rgba(15,23,42,0.18)]'
-                    : 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-[0_0_30px_rgba(34,211,238,0.35)]'
+                    ? 'bg-cyan-700 hover:bg-cyan-600 shadow-[0_12px_28px_rgba(14,116,144,0.28)] hover:shadow-[0_16px_34px_rgba(14,116,144,0.4)]'
+                    : 'bg-cyan-400 hover:bg-cyan-300 shadow-[0_0_30px_rgba(34,211,238,0.35)] hover:shadow-[0_12px_34px_rgba(34,211,238,0.5)]'
                 }`}
+                style={{
+                  backgroundColor: isLight ? '#0E7490' : '#22D3EE',
+                  color: isLight ? '#FFFFFF' : '#020617'
+                }}
               >
-                <span>أنشئ حسابك مجاناً</span>
-                <ArrowUpLeft size={17} />
+                <span>إنشاء حساب مجاني</span>
+                <ArrowUpLeft
+                  size={17}
+                  className="transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5"
+                />
               </Link>
               <Link
-                to="/systems"
-                className={`w-full sm:w-auto border font-bold px-7 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all ${
+                to="/vault"
+                className={`w-full sm:w-auto border font-bold px-7 py-3.5 rounded-2xl text-sm flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97] ${
                   isLight
-                    ? 'bg-white hover:bg-slate-50 text-slate-900 border-slate-300 shadow-sm'
-                    : 'bg-slate-950 hover:bg-slate-900 text-slate-200 border-slate-700'
+                    ? 'bg-white hover:bg-cyan-50/80 border-slate-300 hover:border-cyan-500 shadow-sm hover:shadow-[0_10px_24px_rgba(8,145,178,0.12)]'
+                    : 'bg-slate-950 hover:bg-slate-900 border-slate-700 hover:border-cyan-400/50'
                 }`}
+                style={{ color: isLight ? '#0F172A' : '#E2E8F0' }}
               >
-                <span>اطلب مشروعاً برمجياً</span>
+                <span>تصفح الشهادات المهنية</span>
               </Link>
             </div>
           </div>
