@@ -177,7 +177,6 @@ const resolveContentRoute = (item) => {
    ============================================================================ */
 const HERO_STATEMENTS = [
   {
-    tag: 'XERIV ECOSYSTEM // هندسة البرمجيات والمعرفة',
     line1: 'نصنع برمجيات المؤسسات الذكية',
     line2: 'ونبني البنية التحتية للجيل القادم',
     desc: 'منظومة تقنية متكاملة تجمع تطوير الأنظمة حسب الطلب، الأبحاث الهندسية، والتأهيل المهني المعتمد.',
@@ -185,7 +184,6 @@ const HERO_STATEMENTS = [
     ctaRoute: APP_ROUTES.systems
   },
   {
-    tag: 'XERIV SYSTEMS // هندسة الحلول المتكاملة',
     line1: 'نحوّل الرؤى المعقدة إلى أنظمة إنتاجية',
     line2: 'تعمل بكفاءة واستقلالية تامة',
     desc: 'تصميم وبناء المنصات الرقمية وبرمجيات الشركات من الفكرة الأولى حتى التشغيل الكامل.',
@@ -193,7 +191,6 @@ const HERO_STATEMENTS = [
     ctaRoute: APP_ROUTES.systems
   },
   {
-    tag: 'XERIV VAULT & PRIME // التأهيل والاعتماد المهني',
     line1: 'نرتقي بالكفاءات التقنية واللغوية',
     line2: 'عبر مسارات تطبيقية وشهادات موثّقة',
     desc: 'اختبارات تشخيصية دقيقة وشهادات مهنية شاملة في اللغات السبع والبرمجة تعزّز حضورك العالمي.',
@@ -201,7 +198,6 @@ const HERO_STATEMENTS = [
     ctaRoute: APP_ROUTES.vault
   },
   {
-    tag: 'XERIV FORGE & DECKS // المعرفة الهندسية التطبيقية',
     line1: 'نختصر المسافة بين الفكرة والتنفيذ',
     line2: 'بمنهجية هندسية دقيقة ومحتوى رصين',
     desc: 'مخططات بناء مشاريع SaaS، خرائط تنفيذ تقنية، وتفكيك تفاعلي معمّق لكل تجربة.',
@@ -464,19 +460,7 @@ const LandingPage = () => {
           onMouseLeave={() => setHeroPaused(false)}
           className="relative z-10 text-center px-6 max-w-4xl mx-auto my-auto flex flex-col items-center py-10"
         >
-          {/* شارة الجناح النشط */}
-          <div
-            key={`tag-${heroIdx}`}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 backdrop-blur-md mb-6 animate-fade-in-up"
-          >
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span
-              className="text-[11px] font-mono tracking-wider font-bold"
-              style={{ color: '#A5F3FC' }}
-            >
-              {activeHero.tag}
-            </span>
-          </div>
+
 
           {/* العنوان المتغير */}
           <div
