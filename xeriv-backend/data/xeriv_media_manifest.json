@@ -27,17 +27,17 @@
       "publishedAt": "2026-12-11T00:10:36.170Z"
     },
     "forge_hero": {
-      "id": "asset_1797534265677",
+      "id": "asset_1797588420609",
       "targetSlot": "forge_hero",
       "mediaType": "video",
-      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797534263/xeriv_ecosystem/forge_hero/i35v2wjz2keeb6afcqva.mp4",
-      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797534265/xeriv_ecosystem/forge_hero/posters/kjspejxutqxhtmdt4ypc.jpg",
-      "cloudinaryPublicId": "xeriv_ecosystem/forge_hero/i35v2wjz2keeb6afcqva",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797588418/xeriv_ecosystem/forge_hero/vq2bsosvgdljevnjtsfs.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797588419/xeriv_ecosystem/forge_hero/posters/jjv92z0wty5srvrn4wur.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/forge_hero/vq2bsosvgdljevnjtsfs",
       "title": "المهندس المعماري وراء الكود",
       "linkedCourseSlug": "",
       "ctaText": "ابدأ التخطيط مع المهندس ←",
       "ctaLink": "/forge/strategist",
-      "publishedAt": "2026-12-17T19:04:25.677Z"
+      "publishedAt": "2026-12-18T10:07:00.609Z"
     },
     "systems_hero": {
       "id": "asset_1797008872244",
@@ -80,6 +80,19 @@
     }
   },
   "history": [
+    {
+      "id": "asset_1797588420609",
+      "targetSlot": "forge_hero",
+      "mediaType": "video",
+      "mediaUrl": "https://res.cloudinary.com/dalp9dyi4/video/upload/v1797588418/xeriv_ecosystem/forge_hero/vq2bsosvgdljevnjtsfs.mp4",
+      "posterUrl": "https://res.cloudinary.com/dalp9dyi4/image/upload/v1797588419/xeriv_ecosystem/forge_hero/posters/jjv92z0wty5srvrn4wur.jpg",
+      "cloudinaryPublicId": "xeriv_ecosystem/forge_hero/vq2bsosvgdljevnjtsfs",
+      "title": "المهندس المعماري وراء الكود",
+      "linkedCourseSlug": "",
+      "ctaText": "ابدأ التخطيط مع المهندس ←",
+      "ctaLink": "/forge/strategist",
+      "publishedAt": "2026-12-18T10:07:00.609Z"
+    },
     {
       "id": "asset_1797534265677",
       "targetSlot": "forge_hero",

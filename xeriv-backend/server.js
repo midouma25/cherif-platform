@@ -10,23 +10,25 @@ const contentRoutes = require('./routes/contentRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
-
 if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
     console.error('🚨 خطأ قاتل: تأكد من تعريف MONGO_URI و JWT_SECRET داخل ملف .env');
     process.exit(1);
 }
 
+const dashboardRoutes = require('./routes/dashboardRoutes');
 const app = express();
+
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/dynamic_media', express.static(path.join(__dirname, 'public', 'dynamic_media')));
+
 app.use('/api/media', require('./routes/mediaRoutes'));
-
-
-
+app.use('/api/xeriv-media', require('./routes/xerivMediaRoutes'));
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use(['/api/superadmin', '/api/super-admin'], superAdminRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/content', contentRoutes);
 app.use('/api', contentRoutes);
 
@@ -91,9 +93,3 @@ mongoose
         console.error('❌ MongoDB Connection Error:', err);
         process.exit(1);
     });
-
-
-
-
-app.use('/dynamic_media', express.static(path.join(__dirname, 'public', 'dynamic_media')));
-app.use('/api/xeriv-media', require('./routes/xerivMediaRoutes'));
