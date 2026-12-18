@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
 import {
   LayoutDashboard,
   Terminal,
@@ -26,7 +25,6 @@ import {
   AlertTriangle,
   Sparkles,
   Bookmark,
-  ExternalLink,
   LifeBuoy,
   KeyRound,
   Layers,
@@ -37,12 +35,19 @@ import {
   Building2,
   Shield,
   Check,
+  Play,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { dashboardService, extractApiError } from '../services/dashboardService';
+import {
+  createDashboardService,
+  isRequestCanceled,
+  extractApiError,
+} from '../services/dashboardService';
 import LicenseCard from '../components/dashboard/LicenseCard';
 import LicensesTab from '../components/dashboard/LicensesTab';
+import PulseTab from '../components/dashboard/PulseTab';
+import AcademyTab from '../components/dashboard/AcademyTab';
 import {
   ALLOWED_TABS,
   STORAGE_KEYS,
@@ -53,7 +58,17 @@ import {
   maskLicenseKey,
   getArticleTitle,
   getArticleExcerpt,
-  getDeckPath,
+  getArticleReadMinutes,
+  hasCompletedReadMigration,
+  markReadMigrationComplete,
+  clearLegacyReadArticles,
+  getAcademyItemPath,
+  readLocalCourseProgressEntries,
+  computePendingCourseProgressSync,
+  writeLocalCourseProgressMirror,
+  mirrorAllCourseProgressToLocal,
+  computeAcademySummaryFromItems,
+  sanitizeModuleList,
   getAuthProviderLabel,
   getRoleLabel,
   computeRank,
@@ -62,8 +77,7 @@ import {
   getSurfaceClasses,
 } from '../components/dashboard/dashboardUtils';
 
-const isCanceled = (err) =>
-  axios.isCancel(err) || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError';
+const COURSE_SYNC_OWNER_KEY = 'xeriv_course_sync_owner_v1';
 
 const Dashboard = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -76,7 +90,7 @@ const Dashboard = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
 
-  // بيانات الداشبورد الحقيقية من الباك إند
+  // بيانات الداشبورد الأساسية من /api/dashboard/overview
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState('');
   const [serverUser, setServerUser] = useState(null);
@@ -87,27 +101,34 @@ const Dashboard = () => {
   const [recentCourses, setRecentCourses] = useState([]);
   const [recentDecks, setRecentDecks] = useState([]);
   const [savedArticleIds, setSavedArticleIds] = useState([]);
-  const [savedArticlesList, setSavedArticlesList] = useState([]);
+  const [readArticleIds, setReadArticleIds] = useState([]);
+  const [courseProgress, setCourseProgress] = useState([]);
+  const [serverLearningSummary, setServerLearningSummary] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // تحميل أرشيف Pulse الكامل عند الدخول لتبويب القراءة
-  const [allArticles, setAllArticles] = useState([]);
-  const [allArticlesLoaded, setAllArticlesLoaded] = useState(false);
-  const [articlesLoading, setArticlesLoading] = useState(false);
-  const [articlesError, setArticlesError] = useState('');
-  const [articleQuery, setArticleQuery] = useState('');
-  const [articleView, setArticleView] = useState('all');
+  // بيانات تبويب Pulse (/api/dashboard/reading)
+  const [readingItems, setReadingItems] = useState([]);
+  const [readingFacets, setReadingFacets] = useState({ categories: [], tags: [] });
+  const [readingLoaded, setReadingLoaded] = useState(false);
+  const [readingLoading, setReadingLoading] = useState(false);
+  const [readingError, setReadingError] = useState('');
 
-  // حالة التفاعل على التراخيص والتنبيهات
+  // بيانات تبويب التعلّم (/api/dashboard/academy)
+  const [academyItems, setAcademyItems] = useState([]);
+  const [academyFacets, setAcademyFacets] = useState({ categories: [] });
+  const [academyLoaded, setAcademyLoaded] = useState(false);
+  const [academyLoading, setAcademyLoading] = useState(false);
+  const [academyError, setAcademyError] = useState('');
+
+  // حالات التفاعل
   const [revealedKeys, setRevealedKeys] = useState({});
   const [copiedId, setCopiedId] = useState('');
   const [copiedSupportId, setCopiedSupportId] = useState('');
   const [savingId, setSavingId] = useState('');
+  const [togglingReadId, setTogglingReadId] = useState('');
+  const [savingProgressId, setSavingProgressId] = useState('');
   const [toast, setToast] = useState(null);
 
-  const [readArticles, setReadArticles] = useState(() =>
-    safeReadStorage(STORAGE_KEYS.readArticles, [])
-  );
   const [readNotifIds, setReadNotifIds] = useState(() =>
     safeReadStorage(STORAGE_KEYS.readNotifs, [])
   );
@@ -120,12 +141,19 @@ const Dashboard = () => {
   const copyTimerRef = useRef(null);
   const supportTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const readSyncAttemptedRef = useRef(false);
+  const courseSyncAttemptedRef = useRef(false);
 
-  const { user: authUser, logout } = useAuth();
+  const { user: authUser, logout, authAxios, patchUser } = useAuth();
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const surfaces = useMemo(() => getSurfaceClasses(isLight), [isLight]);
   const navigate = useNavigate();
+
+  const service = useMemo(
+    () => createDashboardService(authAxios, { attachToken: false }),
+    [authAxios]
+  );
 
   const user = serverUser || authUser;
 
@@ -147,15 +175,21 @@ const Dashboard = () => {
     [searchParams, setSearchParams]
   );
 
-  // 1. تحميل البيانات الموحّدة من /api/dashboard/overview
+  // 1. تحميل البيانات الموحّدة من /api/dashboard/overview ومزامنة التقدم القديم لمرة واحدة بأمان
   useEffect(() => {
     const controller = new AbortController();
     setOverviewLoading(true);
     setOverviewError('');
 
-    dashboardService
+    service
       .fetchOverview(controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return;
+
+        const nextSavedIds = Array.isArray(data.savedArticleIds) ? data.savedArticleIds : [];
+        const nextReadIds = Array.isArray(data.readArticleIds) ? data.readArticleIds : [];
+        const nextCourseProgress = Array.isArray(data.courseProgress) ? data.courseProgress : [];
+
         setServerUser(data.user || null);
         setServerStats(data.stats || null);
         setLicenses(
@@ -168,11 +202,95 @@ const Dashboard = () => {
         setRecentArticles(Array.isArray(data.recentArticles) ? data.recentArticles : []);
         setRecentCourses(Array.isArray(data.recentCourses) ? data.recentCourses : []);
         setRecentDecks(Array.isArray(data.recentDecks) ? data.recentDecks : []);
-        setSavedArticleIds(Array.isArray(data.savedArticleIds) ? data.savedArticleIds : []);
-        setSavedArticlesList(Array.isArray(data.savedArticles) ? data.savedArticles : []);
+        setSavedArticleIds(nextSavedIds);
+        setReadArticleIds(nextReadIds);
+        setCourseProgress(nextCourseProgress);
+        setServerLearningSummary(data.learningSummary || null);
+
+        patchUser?.({
+          fullName: data.user?.fullName,
+          companyName: data.user?.companyName,
+          avatar: data.user?.avatar,
+          exp: data.user?.exp,
+          role: data.user?.role,
+          savedArticles: nextSavedIds,
+          readArticles: nextReadIds,
+          courseProgress: nextCourseProgress,
+        });
+
+        const currentUserId = String(data.user?._id || data.user?.id || '');
+
+        // ترحيل سجل المقالات المقروءة القديم من localStorage إلى MongoDB لمرة واحدة
+        if (currentUserId && !hasCompletedReadMigration(currentUserId) && !readSyncAttemptedRef.current) {
+          readSyncAttemptedRef.current = true;
+          const legacyReadIds = safeReadStorage(STORAGE_KEYS.readArticles, []);
+          const cleanLegacy = Array.isArray(legacyReadIds)
+            ? legacyReadIds.map((id) => String(id || '').trim()).filter(Boolean)
+            : [];
+
+          if (cleanLegacy.length > 0) {
+            service
+              .syncReadArticles(cleanLegacy)
+              .then((res) => {
+                if (controller.signal.aborted) return;
+                const merged = Array.isArray(res?.readArticleIds)
+                  ? res.readArticleIds
+                  : nextReadIds;
+                setReadArticleIds(merged);
+                patchUser?.({ readArticles: merged });
+                markReadMigrationComplete(currentUserId);
+                clearLegacyReadArticles();
+              })
+              .catch(() => {
+                readSyncAttemptedRef.current = false;
+              });
+          } else {
+            markReadMigrationComplete(currentUserId);
+          }
+        }
+
+        // مزامنة تقدّم الكورسات المحلي بدمج Union مع منع خلط بيانات حسابات مختلفة على نفس المتصفح
+        if (currentUserId) {
+          const storedOwner = safeReadStorage(COURSE_SYNC_OWNER_KEY, '');
+          const canUploadLocal = !storedOwner || storedOwner === currentUserId;
+
+          if (canUploadLocal) {
+            const localEntries = readLocalCourseProgressEntries();
+            const pending = computePendingCourseProgressSync(localEntries, nextCourseProgress);
+
+            if (pending.length > 0 && !courseSyncAttemptedRef.current) {
+              courseSyncAttemptedRef.current = true;
+              service
+                .syncCourseProgress(pending)
+                .then((res) => {
+                  if (controller.signal.aborted) return;
+                  const merged = Array.isArray(res?.courseProgress)
+                    ? res.courseProgress
+                    : nextCourseProgress;
+                  setCourseProgress(merged);
+                  patchUser?.({ courseProgress: merged });
+                  safeWriteStorage(COURSE_SYNC_OWNER_KEY, currentUserId);
+                  mirrorAllCourseProgressToLocal(merged);
+                  if (res?.syncedCount > 0) {
+                    setAcademyLoaded(false);
+                    setRefreshKey((k) => k + 1);
+                  }
+                })
+                .catch(() => {
+                  courseSyncAttemptedRef.current = false;
+                });
+            } else {
+              safeWriteStorage(COURSE_SYNC_OWNER_KEY, currentUserId);
+              mirrorAllCourseProgressToLocal(nextCourseProgress);
+            }
+          } else {
+            safeWriteStorage(COURSE_SYNC_OWNER_KEY, currentUserId);
+            mirrorAllCourseProgressToLocal(nextCourseProgress);
+          }
+        }
       })
       .catch((err) => {
-        if (isCanceled(err)) return;
+        if (isRequestCanceled(err)) return;
         setOverviewError(extractApiError(err, 'تعذر تحميل بيانات لوحة التحكم من الخادم.'));
       })
       .finally(() => {
@@ -180,32 +298,68 @@ const Dashboard = () => {
       });
 
     return () => controller.abort();
-  }, [refreshKey]);
+  }, [service, patchUser, refreshKey]);
 
-  // 2. تحميل أرشيف Pulse الكامل عند الحاجة (مرة واحدة أو عند التحديث)
+  // 2. تحميل أرشيف Pulse مع التصنيفات والوسوم عند فتح تبويب القراءة
   useEffect(() => {
-    if (activeTab !== 'reading' || allArticlesLoaded) return undefined;
+    if (activeTab !== 'reading' || readingLoaded) return undefined;
 
     const controller = new AbortController();
-    setArticlesLoading(true);
-    setArticlesError('');
+    setReadingLoading(true);
+    setReadingError('');
 
-    dashboardService
-      .fetchPulseArticles(controller.signal)
-      .then((items) => {
-        setAllArticles(items);
-        setAllArticlesLoaded(true);
+    service
+      .fetchReading(controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setReadingItems(Array.isArray(res.data) ? res.data : []);
+        setReadingFacets(res.facets || { categories: [], tags: [] });
+        if (Array.isArray(res.savedArticleIds)) setSavedArticleIds(res.savedArticleIds);
+        if (Array.isArray(res.readArticleIds)) setReadArticleIds(res.readArticleIds);
+        setReadingLoaded(true);
       })
       .catch((err) => {
-        if (isCanceled(err)) return;
-        setArticlesError('تعذر جلب الأرشيف الكامل لمقالات Pulse. حاول مرة أخرى.');
+        if (isRequestCanceled(err)) return;
+        setReadingError(extractApiError(err, 'تعذر جلب أرشيف Pulse وحالة القراءة.'));
       })
       .finally(() => {
-        if (!controller.signal.aborted) setArticlesLoading(false);
+        if (!controller.signal.aborted) setReadingLoading(false);
       });
 
     return () => controller.abort();
-  }, [activeTab, allArticlesLoaded]);
+  }, [activeTab, readingLoaded, service]);
+
+  // 3. تحميل مركز التعلّم الموحد (Forge & Decks) عند فتح تبويب التعلّم
+  useEffect(() => {
+    if (activeTab !== 'academy' || academyLoaded) return undefined;
+
+    const controller = new AbortController();
+    setAcademyLoading(true);
+    setAcademyError('');
+
+    service
+      .fetchAcademy(controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        const nextItems = Array.isArray(res.data) ? res.data : [];
+        const nextProgress = Array.isArray(res.courseProgress) ? res.courseProgress : [];
+        setAcademyItems(nextItems);
+        setAcademyFacets(res.facets || { categories: [] });
+        setCourseProgress(nextProgress);
+        setServerLearningSummary(res.summary || null);
+        mirrorAllCourseProgressToLocal(nextProgress);
+        setAcademyLoaded(true);
+      })
+      .catch((err) => {
+        if (isRequestCanceled(err)) return;
+        setAcademyError(extractApiError(err, 'تعذر تحميل بيانات التعلّم والتقدّم.'));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAcademyLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [activeTab, academyLoaded, service]);
 
   // اختصارات لوحة المفاتيح (Ctrl/Cmd + K و Escape)
   useEffect(() => {
@@ -251,7 +405,7 @@ const Dashboard = () => {
     []
   );
 
-  // قيم مشتقة مطابقة لنموذج User.js
+  // القيم المشتقة الموحدة
   const role = String(user?.role || 'client').toLowerCase();
   const isSuperAdmin = role === 'superadmin';
   const isAdmin = isSuperAdmin || role === 'admin';
@@ -264,23 +418,27 @@ const Dashboard = () => {
     serverStats?.suspendedLicenses ?? licenses.filter((l) => l.status === 'suspended').length;
   const totalLicensesCount = serverStats?.totalLicenses ?? licenses.length;
 
-  const articlesPool = allArticlesLoaded ? allArticles : recentArticles;
+  const learningSummary = useMemo(() => {
+    if (academyLoaded) {
+      return computeAcademySummaryFromItems(academyItems);
+    }
+    return (
+      serverLearningSummary || {
+        totalItems:
+          (serverStats?.availableCoursesCount ?? recentCourses.length) +
+          (serverStats?.availableDecksCount ?? recentDecks.length),
+        startedCount: serverStats?.startedLearningCount ?? 0,
+        completedCount: serverStats?.completedLearningCount ?? 0,
+        avgProgress: serverStats?.avgLearningProgress ?? 0,
+        resumeItem: null,
+      }
+    );
+  }, [academyLoaded, academyItems, serverLearningSummary, serverStats, recentCourses.length, recentDecks.length]);
+
+  const articlesPool = readingLoaded ? readingItems : recentArticles;
   const overviewArticles = useMemo(() => recentArticles.slice(0, 3), [recentArticles]);
 
-  const filteredArticles = useMemo(() => {
-    const sourceList = articleView === 'saved' ? savedArticlesList : articlesPool;
-    const q = articleQuery.trim().toLowerCase();
-    return sourceList.filter((art) => {
-      if (!q) return true;
-      return (
-        getArticleTitle(art).toLowerCase().includes(q) ||
-        getArticleExcerpt(art).toLowerCase().includes(q) ||
-        (art?.category || '').toLowerCase().includes(q)
-      );
-    });
-  }, [articleView, savedArticlesList, articlesPool, articleQuery]);
-
-  // إشعارات ديناميكية مشتقة من حالة MongoDB الفعلية
+  // إشعارات ديناميكية من حالة MongoDB الفعلية
   const notifications = useMemo(() => {
     const list = [];
     if (suspendedLicensesCount > 0) {
@@ -292,6 +450,15 @@ const Dashboard = () => {
         action: () => setActiveTab('licenses'),
       });
     }
+    if (learningSummary.resumeItem) {
+      list.push({
+        id: `resume-${learningSummary.resumeItem._id}-${learningSummary.resumeItem.percent}`,
+        title: `واصل مسارك (${learningSummary.resumeItem.percent}%)`,
+        desc: learningSummary.resumeItem.title,
+        time: 'تقدّمك النشط',
+        action: () => setActiveTab('academy'),
+      });
+    }
     if (recentArticles[0]) {
       list.push({
         id: `article-${recentArticles[0]._id}`,
@@ -301,33 +468,31 @@ const Dashboard = () => {
         action: () => navigate(`/article/${recentArticles[0]._id}`),
       });
     }
-    if (recentDecks[0]) {
-      list.push({
-        id: `deck-${recentDecks[0]._id}`,
-        title: 'كورس تطبيقي جديد متاح',
-        desc: recentDecks[0].title,
-        time: getRelativeTimeLabel(recentDecks[0].createdAt),
-        action: () => navigate(getDeckPath(recentDecks[0])),
-      });
-    }
     if (user?.email) {
       list.push({
         id: 'account-ready',
-        title: 'حسابك موثّق وجاهز',
-        desc: `${user.email} — مزامنة المحفوظات والتراخيص نشطة.`,
+        title: 'مزامنة حسابك نشطة',
+        desc: `${user.email} — المحفوظات وسجل القراءة والتقدّم محفوظة في MongoDB.`,
         time: 'حالة الحساب',
         action: () => setActiveTab('settings'),
       });
     }
     return list;
-  }, [navigate, recentArticles, recentDecks, setActiveTab, suspendedLicensesCount, user?.email]);
+  }, [
+    learningSummary.resumeItem,
+    navigate,
+    recentArticles,
+    setActiveTab,
+    suspendedLicensesCount,
+    user?.email,
+  ]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !readNotifIds.includes(n.id)).length,
     [notifications, readNotifIds]
   );
 
-  // خطوات التهيئة
+  // خطوات البداية السريعة (مرتبطة بحقائق MongoDB)
   const onboardingSteps = useMemo(
     () => [
       {
@@ -347,22 +512,22 @@ const Dashboard = () => {
       {
         id: 'read',
         label: 'قراءة أول مقال من مرصد Pulse',
-        done: readArticles.length > 0,
+        done: readArticleIds.length > 0,
         actionLabel: 'فتح Pulse',
         onClick: () => setActiveTab('reading'),
       },
       {
-        id: 'save',
-        label: 'حفظ مقال في مكتبة حسابك',
-        done: savedArticleIds.length > 0,
-        actionLabel: 'استعراض المقالات',
-        onClick: () => setActiveTab('reading'),
+        id: 'learn',
+        label: 'إكمال أول وحدة في Forge أو Decks',
+        done: learningSummary.startedCount > 0,
+        actionLabel: 'مركز التعلّم',
+        onClick: () => setActiveTab('academy'),
       },
     ],
     [
+      learningSummary.startedCount,
       navigate,
-      readArticles.length,
-      savedArticleIds.length,
+      readArticleIds.length,
       setActiveTab,
       totalLicensesCount,
       user?.email,
@@ -386,34 +551,194 @@ const Dashboard = () => {
         name: 'مرصد Pulse',
         icon: <Activity size={18} />,
         badge:
-          (serverStats?.availableArticlesCount ?? recentArticles.length) > 0
-            ? String(serverStats?.availableArticlesCount ?? recentArticles.length)
+          (serverStats?.availableArticlesCount ?? articlesPool.length) > 0
+            ? String(serverStats?.availableArticlesCount ?? articlesPool.length)
             : null,
       },
       {
         id: 'academy',
         name: 'التعلّم (Forge & Decks)',
         icon: <BookOpen size={18} />,
+        badge:
+          learningSummary.startedCount > 0
+            ? `${learningSummary.avgProgress}%`
+            : null,
       },
       { id: 'billing', name: 'الفواتير والاشتراكات', icon: <CreditCard size={18} /> },
       { id: 'settings', name: 'إعدادات الحساب', icon: <Settings size={18} /> },
     ],
-    [recentArticles.length, serverStats?.availableArticlesCount, totalLicensesCount]
+    [
+      articlesPool.length,
+      learningSummary.avgProgress,
+      learningSummary.startedCount,
+      serverStats?.availableArticlesCount,
+      totalLicensesCount,
+    ]
   );
 
-  const markArticleRead = useCallback((id) => {
-    if (!id) return;
-    setReadArticles((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      safeWriteStorage(STORAGE_KEYS.readArticles, next);
-      return next;
-    });
-  }, []);
+  // ==================== معالجات التفاعل المتزامنة مع MongoDB ====================
 
-  // نتائج البحث السريع (Command Palette) تشمل المسارات الفعلية من App_4.jsx
+  const handleToggleSaveArticle = useCallback(
+    async (articleObj) => {
+      const articleId = String(articleObj?._id || '');
+      if (!articleId || savingId === articleId) return;
+
+      const prevIds = savedArticleIds;
+      const isCurrentlySaved = prevIds.includes(articleId);
+      const optimisticIds = isCurrentlySaved
+        ? prevIds.filter((id) => id !== articleId)
+        : [...prevIds, articleId];
+
+      setSavingId(articleId);
+      setSavedArticleIds(optimisticIds);
+      patchUser?.({ savedArticles: optimisticIds });
+
+      try {
+        const result = await service.toggleSavedArticle(articleId);
+        setSavedArticleIds(result.savedArticleIds);
+        patchUser?.({ savedArticles: result.savedArticleIds });
+        showToast(
+          result.saved ? 'تم حفظ المقال في حسابك.' : 'تمت إزالة المقال من المحفوظات.',
+          'success'
+        );
+      } catch (err) {
+        setSavedArticleIds(prevIds);
+        patchUser?.({ savedArticles: prevIds });
+        showToast(extractApiError(err, 'تعذر تحديث المحفوظات على الخادم.'), 'error');
+      } finally {
+        setSavingId('');
+      }
+    },
+    [patchUser, savedArticleIds, savingId, service, showToast]
+  );
+
+  const handleToggleReadArticle = useCallback(
+    async (articleIdRaw, forcedState, { silent = false } = {}) => {
+      const articleId = String(articleIdRaw || '');
+      if (!articleId || togglingReadId === articleId) return;
+
+      const prevIds = readArticleIds;
+      const alreadyRead = prevIds.includes(articleId);
+      const targetState = typeof forcedState === 'boolean' ? forcedState : !alreadyRead;
+
+      if (targetState === alreadyRead) return;
+
+      const optimisticIds = targetState
+        ? Array.from(new Set([...prevIds, articleId]))
+        : prevIds.filter((id) => id !== articleId);
+
+      setTogglingReadId(articleId);
+      setReadArticleIds(optimisticIds);
+      patchUser?.({ readArticles: optimisticIds });
+
+      try {
+        const result = await service.toggleReadArticle(articleId, targetState);
+        setReadArticleIds(result.readArticleIds);
+        patchUser?.({ readArticles: result.readArticleIds });
+        if (!silent) {
+          showToast(
+            result.isRead ? 'تم تعليم المقال كمقروء وحفظه في حسابك.' : 'أُعيد المقال إلى غير مقروء.',
+            'success'
+          );
+        }
+      } catch (err) {
+        setReadArticleIds(prevIds);
+        patchUser?.({ readArticles: prevIds });
+        if (!silent) {
+          showToast(extractApiError(err, 'تعذر تحديث حالة قراءة المقال.'), 'error');
+        }
+      } finally {
+        setTogglingReadId('');
+      }
+    },
+    [patchUser, readArticleIds, service, showToast, togglingReadId]
+  );
+
+  const handleMarkArticleRead = useCallback(
+    (articleId) => {
+      handleToggleReadArticle(articleId, true, { silent: true });
+    },
+    [handleToggleReadArticle]
+  );
+
+  const handleSaveCourseProgress = useCallback(
+    async (item, nextRawModules) => {
+      const itemId = String(item?._id || '');
+      if (!itemId || savingProgressId === itemId) return;
+
+      const totalModules = Number(item.modulesCount) || 0;
+      const nextModules = sanitizeModuleList(nextRawModules, totalModules);
+      const nextPercent =
+        totalModules > 0 ? Math.min(100, Math.round((nextModules.length / totalModules) * 100)) : 0;
+
+      const prevItems = academyItems;
+      const prevCourseProgress = courseProgress;
+      const prevModules = Array.isArray(item.progress?.completedModules)
+        ? item.progress.completedModules
+        : [];
+      const aliases = Array.isArray(item.aliases) ? item.aliases : item.slug ? [item.slug] : [];
+
+      const optimisticProgress = {
+        completedModules: nextModules,
+        totalModules,
+        percent: nextPercent,
+        isStarted: nextModules.length > 0,
+        isCompleted: totalModules > 0 && nextPercent >= 100,
+        lastAccessedAt: new Date().toISOString(),
+        completedAt: nextPercent >= 100 ? item.progress?.completedAt || new Date().toISOString() : null,
+      };
+
+      setSavingProgressId(itemId);
+      setAcademyItems((prev) =>
+        prev.map((entry) =>
+          entry._id === itemId ? { ...entry, progress: optimisticProgress } : entry
+        )
+      );
+      writeLocalCourseProgressMirror(itemId, nextModules, totalModules, aliases);
+
+      try {
+        const res = await service.saveCourseProgress(itemId, nextModules, totalModules);
+        const serverProgress = Array.isArray(res?.courseProgress) ? res.courseProgress : prevCourseProgress;
+        setCourseProgress(serverProgress);
+        patchUser?.({ courseProgress: serverProgress });
+        if (res?.item) {
+          writeLocalCourseProgressMirror(
+            res.item.itemId || itemId,
+            res.item.completedModules || nextModules,
+            Number(res.item.totalModules) || totalModules,
+            aliases
+          );
+        }
+        showToast(
+          nextPercent >= 100
+            ? 'أحسنت! تم إكمال جميع وحدات المسار 100%.'
+            : nextModules.length === 0
+            ? 'تم تصفير تقدّم المسار.'
+            : `تم حفظ تقدّمك (${nextPercent}%).`,
+          'success'
+        );
+      } catch (err) {
+        setAcademyItems(prevItems);
+        setCourseProgress(prevCourseProgress);
+        writeLocalCourseProgressMirror(itemId, prevModules, totalModules, aliases);
+        showToast(extractApiError(err, 'تعذر حفظ تقدّم الوحدات على الخادم.'), 'error');
+      } finally {
+        setSavingProgressId('');
+      }
+    },
+    [academyItems, courseProgress, patchUser, savingProgressId, service, showToast]
+  );
+
+  // البحث السريع (Command Palette)
   const paletteResults = useMemo(() => {
     const q = paletteQuery.trim().toLowerCase();
+    const learningPool = academyLoaded
+      ? academyItems
+      : [
+          ...recentCourses.map((c) => ({ ...c, source: 'forge', url: `/forge/${c._id}` })),
+          ...recentDecks.map((d) => ({ ...d, source: 'decks', url: `/decks/${d._id}` })),
+        ];
+
     const items = [
       ...sidebarLinks.map((link) => ({
         id: `tab-${link.id}`,
@@ -463,14 +788,25 @@ const Dashboard = () => {
         icon: <KeyRound size={16} />,
         onSelect: () => setActiveTab('licenses'),
       })),
+      ...learningPool.slice(0, 12).map((item) => ({
+        id: `learn-${item.source}-${item._id}`,
+        group: item.source === 'forge' ? 'Forge' : 'Decks',
+        title: item.title || item.articleTitle || 'مسار تطبيقي',
+        subtitle:
+          item.progress?.totalModules > 0
+            ? `التقدّم: ${item.progress.percent}%`
+            : item.category || 'فتح المسار',
+        icon: item.source === 'forge' ? <GraduationCap size={16} /> : <Presentation size={16} />,
+        onSelect: () => navigate(getAcademyItemPath(item)),
+      })),
       ...articlesPool.slice(0, 12).map((art) => ({
         id: `art-${art._id}`,
         group: 'مقالات Pulse',
         title: getArticleTitle(art),
-        subtitle: formatSafeDate(art.createdAt),
+        subtitle: `${getArticleReadMinutes(art)} د قراءة • ${formatSafeDate(art.createdAt)}`,
         icon: <Activity size={16} />,
         onSelect: () => {
-          markArticleRead(art._id);
+          handleMarkArticleRead(art._id);
           navigate(`/article/${art._id}`);
         },
       })),
@@ -484,8 +820,20 @@ const Dashboard = () => {
           (item.subtitle || '').toLowerCase().includes(q) ||
           (item.group || '').toLowerCase().includes(q)
       )
-      .slice(0, 12);
-  }, [articlesPool, licenses, markArticleRead, navigate, paletteQuery, setActiveTab, sidebarLinks]);
+      .slice(0, 14);
+  }, [
+    academyItems,
+    academyLoaded,
+    articlesPool,
+    handleMarkArticleRead,
+    licenses,
+    navigate,
+    paletteQuery,
+    recentCourses,
+    recentDecks,
+    setActiveTab,
+    sidebarLinks,
+  ]);
 
   const handleLogout = () => {
     logout();
@@ -521,41 +869,6 @@ const Dashboard = () => {
     supportTimerRef.current = window.setTimeout(() => setCopiedSupportId(''), 1800);
   };
 
-  // حفظ / إزالة المقال من MongoDB مباشرةً مع تحديث فوري (Optimistic UI)
-  const handleToggleSaveArticle = async (articleObj) => {
-    const articleId = String(articleObj?._id || '');
-    if (!articleId || savingId === articleId) return;
-
-    const prevIds = savedArticleIds;
-    const prevList = savedArticlesList;
-    const isCurrentlySaved = prevIds.includes(articleId);
-
-    setSavingId(articleId);
-    setSavedArticleIds(
-      isCurrentlySaved ? prevIds.filter((id) => id !== articleId) : [...prevIds, articleId]
-    );
-    setSavedArticlesList(
-      isCurrentlySaved
-        ? prevList.filter((item) => String(item._id) !== articleId)
-        : [articleObj, ...prevList]
-    );
-
-    try {
-      const result = await dashboardService.toggleSavedArticle(articleId);
-      setSavedArticleIds(result.savedArticleIds);
-      showToast(
-        result.saved ? 'تم حفظ المقال في حسابك.' : 'تمت إزالة المقال من المحفوظات.',
-        'success'
-      );
-    } catch (err) {
-      setSavedArticleIds(prevIds);
-      setSavedArticlesList(prevList);
-      showToast(extractApiError(err, 'تعذر تحديث المحفوظات على الخادم.'), 'error');
-    } finally {
-      setSavingId('');
-    }
-  };
-
   const markAllNotificationsRead = () => {
     const allIds = notifications.map((n) => n.id);
     setReadNotifIds(allIds);
@@ -577,14 +890,15 @@ const Dashboard = () => {
   };
 
   const handleRefreshAll = () => {
-    setAllArticlesLoaded(false);
+    setReadingLoaded(false);
+    setAcademyLoaded(false);
     setRefreshKey((k) => k + 1);
   };
 
-  const renderArticleCard = (art) => {
+  const renderCompactArticleCard = (art) => {
     const artId = String(art._id);
     const isSaved = savedArticleIds.includes(artId);
-    const isRead = readArticles.includes(artId);
+    const isRead = readArticleIds.includes(artId);
     const excerpt = getArticleExcerpt(art);
 
     return (
@@ -598,14 +912,14 @@ const Dashboard = () => {
       >
         <Link
           to={`/article/${artId}`}
-          onClick={() => markArticleRead(artId)}
+          onClick={() => handleMarkArticleRead(artId)}
           className="flex-1 min-w-0"
         >
           <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold text-slate-500 mb-1.5">
             <span className="inline-flex items-center gap-1">
               <Clock size={11} /> {getRelativeTimeLabel(art.createdAt)}
             </span>
-            {art.readingTime && <span>• {art.readingTime} د قراءة</span>}
+            <span>• {getArticleReadMinutes(art)} د قراءة</span>
             {art.category && (
               <span
                 className={`px-2 py-0.5 rounded-md ${
@@ -936,7 +1250,7 @@ const Dashboard = () => {
           }`}
         />
 
-        {/* الشريط العلوي (أزلنا AccessibilityControls المكرر لأن App_4.jsx يعرضه عالمياً) */}
+        {/* الشريط العلوي */}
         <header
           className={`h-20 border-b backdrop-blur-xl flex items-center justify-between gap-3 px-4 sm:px-8 relative z-20 shrink-0 ${
             isLight
@@ -996,7 +1310,10 @@ const Dashboard = () => {
                   : 'bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800'
               }`}
             >
-              <RefreshCw size={16} className={overviewLoading ? 'animate-spin' : ''} />
+              <RefreshCw
+                size={16}
+                className={overviewLoading || readingLoading || academyLoading ? 'animate-spin' : ''}
+              />
             </button>
 
             <div
@@ -1118,7 +1435,6 @@ const Dashboard = () => {
 
         {/* جسم الصفحة */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 relative z-10 custom-scrollbar">
-          {/* شريط خطأ مركزي عند تعذر الاتصال بـ /api/dashboard/overview */}
           {overviewError && (
             <div
               className={`max-w-7xl mx-auto mb-6 border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
@@ -1178,22 +1494,22 @@ const Dashboard = () => {
                       isLight ? 'text-slate-600' : 'text-slate-400'
                     }`}
                   >
-                    متابعة مباشرة لتراخيص الأنظمة، المحفوظات المرتبطة بحسابك في MongoDB، وإصدارات
-                    Pulse وForge وDecks.
+                    متابعة مباشرة لتراخيصك، سجل القراءة والمحفوظات، وتقدّم الوحدات المتزامن مع MongoDB عبر جميع أجهزتك.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 shrink-0">
-                  <Link
-                    to="/forge"
-                    className={`border px-4 py-2.5 rounded-xl font-bold text-sm inline-flex items-center gap-2 ${
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('academy')}
+                    className={`border px-4 py-2.5 rounded-xl font-bold text-sm inline-flex items-center gap-2 cursor-pointer ${
                       isLight
                         ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                         : 'bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800'
                     }`}
                   >
-                    <GraduationCap size={16} /> كراش كورسات Forge
-                  </Link>
+                    <GraduationCap size={16} /> متابعة التعلّم
+                  </button>
                   <Link
                     to="/systems"
                     className="bg-cyan-600 hover:bg-cyan-500 text-white px-5 py-2.5 rounded-xl font-['Alexandria',sans-serif] font-bold text-sm flex items-center gap-2"
@@ -1253,7 +1569,9 @@ const Dashboard = () => {
                     >
                       <Activity size={20} />
                     </div>
-                    <span className="text-[10px] font-black text-slate-500">Pulse</span>
+                    <span className="text-[10px] font-bold text-indigo-500">
+                      {readArticleIds.length} مقروء
+                    </span>
                   </div>
                   <p
                     className={`text-3xl font-black font-mono ${
@@ -1262,7 +1580,36 @@ const Dashboard = () => {
                   >
                     {overviewLoading ? '—' : serverStats?.availableArticlesCount ?? 0}
                   </p>
-                  <p className="text-xs font-bold mt-1 text-slate-500">مقالات منشورة متاحة</p>
+                  <p className="text-xs font-bold mt-1 text-slate-500">
+                    مقالات Pulse ({savedArticleIds.length} محفوظ)
+                  </p>
+                </div>
+
+                <div className={`border p-5 rounded-2xl ${surfaces.card}`}>
+                  <div className="flex justify-between items-start mb-4">
+                    <div
+                      className={`p-2.5 rounded-xl ${
+                        isLight
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-emerald-500/12 text-emerald-400'
+                      }`}
+                    >
+                      <BookOpen size={20} />
+                    </div>
+                    <span className="text-[10px] font-mono font-bold text-emerald-500">
+                      {learningSummary.completedCount} مكتمل
+                    </span>
+                  </div>
+                  <p
+                    className={`text-3xl font-black font-mono ${
+                      isLight ? 'text-slate-900' : 'text-white'
+                    }`}
+                  >
+                    {overviewLoading ? '—' : `${learningSummary.avgProgress}%`}
+                  </p>
+                  <p className="text-xs font-bold mt-1 text-slate-500">
+                    متوسط التقدّم ({learningSummary.startedCount} مسار نشط)
+                  </p>
                 </div>
 
                 <div className={`border p-5 rounded-2xl ${surfaces.card}`}>
@@ -1294,29 +1641,6 @@ const Dashboard = () => {
                     )}
                   </div>
                 </div>
-
-                <div className={`border p-5 rounded-2xl ${surfaces.card}`}>
-                  <div className="flex justify-between items-start mb-4">
-                    <div
-                      className={`p-2.5 rounded-xl ${
-                        isLight
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-emerald-500/12 text-emerald-400'
-                      }`}
-                    >
-                      <Bookmark size={20} />
-                    </div>
-                    <span className="text-[10px] font-bold text-emerald-500">مُزامن مع الحساب</span>
-                  </div>
-                  <p
-                    className={`text-3xl font-black font-mono ${
-                      isLight ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    {overviewLoading ? '—' : savedArticleIds.length}
-                  </p>
-                  <p className="text-xs font-bold mt-1 text-slate-500">مقالات محفوظة في مكتبتك</p>
-                </div>
               </div>
 
               {!onboardingDismissed && onboardingPercent < 100 && (
@@ -1331,7 +1655,7 @@ const Dashboard = () => {
                         خطوات البداية السريعة ({completedOnboarding}/{onboardingSteps.length})
                       </h2>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        تحديث حالة التراخيص والمحفوظات يتم مباشرةً من قاعدة البيانات.
+                        تحديث حالة التراخيص والقراءة وتقدّم الوحدات يتم مباشرةً من قاعدة البيانات.
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -1405,6 +1729,54 @@ const Dashboard = () => {
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7 space-y-6">
+                  {learningSummary.resumeItem && (
+                    <div
+                      className={`border rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                        isLight
+                          ? 'bg-gradient-to-l from-emerald-50 via-white to-cyan-50 border-emerald-200'
+                          : 'bg-gradient-to-l from-emerald-950/35 via-[#0b1120] to-cyan-950/20 border-emerald-500/30'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <span
+                          className={`text-[11px] font-black inline-flex items-center gap-1.5 ${
+                            isLight ? 'text-emerald-700' : 'text-emerald-400'
+                          }`}
+                        >
+                          <Play size={13} /> واصل مسارك التعلّمي
+                        </span>
+                        <h3
+                          className={`font-['Alexandria',sans-serif] text-base font-black truncate ${
+                            isLight ? 'text-slate-900' : 'text-white'
+                          }`}
+                        >
+                          {learningSummary.resumeItem.title}
+                        </h3>
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`h-2 flex-1 rounded-full overflow-hidden ${
+                              isLight ? 'bg-emerald-100' : 'bg-slate-800'
+                            }`}
+                          >
+                            <div
+                              className="h-full rounded-full bg-gradient-to-l from-emerald-500 to-cyan-500"
+                              style={{ width: `${learningSummary.resumeItem.percent}%` }}
+                            />
+                          </div>
+                          <span className="font-mono text-xs font-black text-emerald-500 shrink-0">
+                            {learningSummary.resumeItem.percent}%
+                          </span>
+                        </div>
+                      </div>
+                      <Link
+                        to={learningSummary.resumeItem.url}
+                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 w-fit"
+                      >
+                        استكمال <ArrowUpLeft size={14} />
+                      </Link>
+                    </div>
+                  )}
+
                   <div className={`border rounded-3xl p-5 sm:p-6 ${surfaces.card}`}>
                     <div className="flex items-center justify-between gap-3 mb-5">
                       <h2
@@ -1477,7 +1849,6 @@ const Dashboard = () => {
                     )}
                   </div>
 
-                  {/* إجراءات سريعة */}
                   <div className={`border rounded-3xl p-5 sm:p-6 ${surfaces.card}`}>
                     <h2
                       className={`font-['Alexandria',sans-serif] text-base font-black mb-4 ${
@@ -1493,28 +1864,24 @@ const Dashboard = () => {
                           title: 'XERIV Forge',
                           desc: `${serverStats?.availableCoursesCount ?? 0} كراش كورس تطبيقي`,
                           icon: <GraduationCap size={18} />,
-                          tone: 'cyan',
                         },
                         {
                           to: '/decks',
                           title: 'Mastery Decks',
                           desc: `${serverStats?.availableDecksCount ?? 0} دليل وكورس بصري`,
                           icon: <Presentation size={18} />,
-                          tone: 'indigo',
                         },
                         {
                           to: '/vault',
                           title: 'خزنة XERIV',
                           desc: 'الأصول والموارد المتاحة',
                           icon: <Shield size={18} />,
-                          tone: 'emerald',
                         },
                         {
                           to: '/systems',
                           title: 'متجر الأنظمة',
                           desc: `${serverStats?.availableSystemsCount ?? 0} نظام B2B جاهز`,
                           icon: <Layers size={18} />,
-                          tone: 'amber',
                         },
                       ].map((item) => (
                         <Link
@@ -1603,14 +1970,15 @@ const Dashboard = () => {
                         />
                         أحدث مقالات Pulse
                       </h2>
-                      <Link
-                        to="/pulse"
-                        className={`text-xs font-bold hover:underline ${
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('reading')}
+                        className={`text-xs font-bold cursor-pointer hover:underline ${
                           isLight ? 'text-indigo-700' : 'text-indigo-400'
                         }`}
                       >
-                        المرصد الكامل ←
-                      </Link>
+                        الكل والفلاتر ←
+                      </button>
                     </div>
 
                     {overviewLoading ? (
@@ -1620,7 +1988,9 @@ const Dashboard = () => {
                         لا توجد مقالات منشورة في مرصد Pulse بعد.
                       </p>
                     ) : (
-                      <div className="space-y-3">{overviewArticles.map(renderArticleCard)}</div>
+                      <div className="space-y-3">
+                        {overviewArticles.map(renderCompactArticleCard)}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1628,7 +1998,7 @@ const Dashboard = () => {
             </div>
           )}
 
-          {/* ================= تبويب تراخيص الأنظمة (مفكك) ================= */}
+          {/* ================= تبويب تراخيص الأنظمة ================= */}
           {activeTab === 'licenses' && (
             <LicensesTab
               licenses={licenses}
@@ -1647,223 +2017,37 @@ const Dashboard = () => {
             />
           )}
 
-          {/* ================= تبويب مرصد Pulse ================= */}
+          {/* ================= تبويب مرصد Pulse (مفكك - الخطوة 3) ================= */}
           {activeTab === 'reading' && (
-            <div className="max-w-7xl mx-auto space-y-6 animate-fade-in-up">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div>
-                  <h1
-                    className={`heading-xeriv font-['Alexandria',sans-serif] text-2xl sm:text-3xl font-black ${
-                      isLight ? 'text-slate-900' : 'text-white'
-                    }`}
-                  >
-                    مرصد XERIV Pulse
-                  </h1>
-                  <p className="text-sm text-slate-500 mt-1.5">
-                    المحفوظات مرتبطة مباشرةً بحسابك في MongoDB وتظهر من أي جهاز.
-                  </p>
-                </div>
-                <Link
-                  to="/pulse"
-                  className={`border px-4 py-2.5 rounded-xl font-bold text-sm inline-flex items-center gap-2 w-fit ${
-                    isLight
-                      ? 'bg-white border-slate-200 text-indigo-700 hover:bg-indigo-50'
-                      : 'bg-slate-900 border-slate-700 text-indigo-300 hover:bg-indigo-500/15'
-                  }`}
-                >
-                  فتح صفحة Pulse الكاملة <ExternalLink size={15} />
-                </Link>
-              </div>
-
-              <div className={`border rounded-3xl p-5 sm:p-6 space-y-5 ${surfaces.card}`}>
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                  <div className="relative flex-1 max-w-md">
-                    <Search
-                      size={16}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-                    <input
-                      type="text"
-                      value={articleQuery}
-                      onChange={(e) => setArticleQuery(e.target.value)}
-                      placeholder="ابحث في العناوين، الملخصات، أو التصنيفات..."
-                      aria-label="بحث في المقالات"
-                      className={`w-full border rounded-xl py-2.5 pr-10 pl-4 text-sm focus:outline-none ${surfaces.input}`}
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {[
-                      { id: 'all', label: `كل المقالات (${articlesPool.length})` },
-                      { id: 'saved', label: `محفوظات حسابي (${savedArticleIds.length})` },
-                    ].map((pill) => (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        onClick={() => setArticleView(pill.id)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                          articleView === pill.id
-                            ? isLight
-                              ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
-                            : isLight
-                            ? 'bg-slate-50 text-slate-600 border-slate-200'
-                            : 'bg-slate-900 text-slate-400 border-slate-800'
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {articlesError ? (
-                  <div className="text-center py-8 text-xs font-bold text-rose-500">
-                    {articlesError}
-                  </div>
-                ) : articlesLoading || (overviewLoading && articlesPool.length === 0) ? (
-                  renderSkeletons()
-                ) : filteredArticles.length === 0 ? (
-                  <div
-                    className={`border border-dashed rounded-2xl p-10 text-center ${surfaces.subtle}`}
-                  >
-                    <Bookmark size={28} className="mx-auto mb-3 text-slate-400" />
-                    <p className="text-sm font-bold text-slate-500">
-                      {articleView === 'saved'
-                        ? 'لم تحفظ أي مقالات في حسابك بعد.'
-                        : 'لا توجد مقالات مطابقة لعبارة البحث.'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {filteredArticles.map(renderArticleCard)}
-                  </div>
-                )}
-              </div>
-            </div>
+            <PulseTab
+              articles={readingItems}
+              facets={readingFacets}
+              savedArticleIds={savedArticleIds}
+              readArticleIds={readArticleIds}
+              isLight={isLight}
+              loading={readingLoading}
+              error={readingError}
+              savingId={savingId}
+              togglingReadId={togglingReadId}
+              onRetry={() => setReadingLoaded(false)}
+              onToggleSave={handleToggleSaveArticle}
+              onToggleRead={handleToggleReadArticle}
+              onMarkRead={handleMarkArticleRead}
+            />
           )}
 
-          {/* ================= تبويب التعلّم (Forge & Decks الحقيقية) ================= */}
+          {/* ================= تبويب التعلّم Forge & Decks (مفكك - الخطوة 3) ================= */}
           {activeTab === 'academy' && (
-            <div className="max-w-7xl mx-auto space-y-6 animate-fade-in-up">
-              <div>
-                <h1
-                  className={`heading-xeriv font-['Alexandria',sans-serif] text-2xl sm:text-3xl font-black ${
-                    isLight ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  التعلّم العملي (Forge & Decks)
-                </h1>
-                <p className="text-sm text-slate-500 mt-1.5">
-                  وصول مباشر إلى الكراش كورسات والأدلة البصرية المنشورة فعلياً على منصتك.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className={`border rounded-3xl p-6 space-y-4 ${surfaces.card}`}>
-                  <div className="flex items-center justify-between">
-                    <h2
-                      className={`font-['Alexandria',sans-serif] text-base font-black flex items-center gap-2 ${
-                        isLight ? 'text-slate-900' : 'text-white'
-                      }`}
-                    >
-                      <GraduationCap size={19} className="text-cyan-500" />
-                      أحدث كراش كورسات Forge
-                    </h2>
-                    <Link to="/forge" className="text-xs font-bold text-cyan-500 hover:underline">
-                      عرض الكل ←
-                    </Link>
-                  </div>
-
-                  {recentCourses.length === 0 ? (
-                    <p className="text-xs text-slate-500 py-6 text-center">
-                      لا توجد كراش كورسات منشورة حالياً.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      {recentCourses.map((course) => (
-                        <Link
-                          key={course._id}
-                          to={`/forge/${course._id}`}
-                          className={`block border rounded-2xl p-4 transition-colors ${surfaces.subtle} ${
-                            isLight ? 'hover:border-cyan-300' : 'hover:border-cyan-500/40'
-                          }`}
-                        >
-                          <p
-                            className={`text-sm font-black mb-1 ${
-                              isLight ? 'text-slate-900' : 'text-white'
-                            }`}
-                          >
-                            {getArticleTitle(course)}
-                          </p>
-                          <p className="text-xs text-slate-500 line-clamp-2">
-                            {getArticleExcerpt(course)}
-                          </p>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className={`border rounded-3xl p-6 space-y-4 ${surfaces.card}`}>
-                  <div className="flex items-center justify-between">
-                    <h2
-                      className={`font-['Alexandria',sans-serif] text-base font-black flex items-center gap-2 ${
-                        isLight ? 'text-slate-900' : 'text-white'
-                      }`}
-                    >
-                      <Presentation size={19} className="text-indigo-500" />
-                      أحدث الكورسات التطبيقية (Decks)
-                    </h2>
-                    <Link to="/decks" className="text-xs font-bold text-indigo-500 hover:underline">
-                      عرض الكل ←
-                    </Link>
-                  </div>
-
-                  {recentDecks.length === 0 ? (
-                    <p className="text-xs text-slate-500 py-6 text-center">
-                      لا توجد أدلة بصرية منشورة حالياً.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      {recentDecks.map((deck) => (
-                        <Link
-                          key={deck._id}
-                          to={getDeckPath(deck)}
-                          className={`flex items-center gap-3 border rounded-2xl p-3.5 transition-colors ${surfaces.subtle} ${
-                            isLight ? 'hover:border-indigo-300' : 'hover:border-indigo-500/40'
-                          }`}
-                        >
-                          {deck.coverImage ? (
-                            <img
-                              src={deck.coverImage}
-                              alt={deck.title}
-                              className="w-16 h-12 rounded-xl object-cover shrink-0 border border-slate-500/20"
-                            />
-                          ) : (
-                            <div className="w-16 h-12 rounded-xl bg-indigo-500/15 flex items-center justify-center shrink-0">
-                              <Presentation size={18} className="text-indigo-400" />
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p
-                              className={`text-sm font-black truncate ${
-                                isLight ? 'text-slate-900' : 'text-white'
-                              }`}
-                            >
-                              {deck.title}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              {deck.modulesCount > 0 ? `${deck.modulesCount} وحدات` : deck.category}
-                            </p>
-                          </div>
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+            <AcademyTab
+              items={academyItems}
+              facets={academyFacets}
+              isLight={isLight}
+              loading={academyLoading}
+              error={academyError}
+              savingProgressId={savingProgressId}
+              onRetry={() => setAcademyLoaded(false)}
+              onSaveProgress={handleSaveCourseProgress}
+            />
           )}
 
           {/* ================= تبويب الفواتير والاشتراكات ================= */}
@@ -1925,8 +2109,8 @@ const Dashboard = () => {
                   سجل الفواتير غير مرتبط بعد بجدول مدفوعات
                 </h2>
                 <p className="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed mb-5">
-                  لتجنب عرض أي أرقام غير حقيقية، نؤجّل جدول الفواتير وتصدير PDF حتى نضيف نموذجي
-                  `Invoice` و`SupportTicket` في الخطوة 4.
+                  لتجنب عرض أي أرقام غير حقيقية، نؤجّل جدول الفواتير وتصدير PDF حتى نضيف نموذجي{' '}
+                  <code dir="ltr">Invoice</code> و<code dir="ltr">SupportTicket</code> في الخطوة 4.
                 </p>
                 <button
                   type="button"
