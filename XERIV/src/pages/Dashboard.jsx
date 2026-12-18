@@ -29,7 +29,6 @@ import {
   KeyRound,
   Layers,
   Award,
-  User,
   GraduationCap,
   Presentation,
   Building2,
@@ -48,6 +47,7 @@ import LicenseCard from '../components/dashboard/LicenseCard';
 import LicensesTab from '../components/dashboard/LicensesTab';
 import PulseTab from '../components/dashboard/PulseTab';
 import AcademyTab from '../components/dashboard/AcademyTab';
+import SettingsTab from '../components/dashboard/SettingsTab';
 import {
   ALLOWED_TABS,
   STORAGE_KEYS,
@@ -69,8 +69,6 @@ import {
   mirrorAllCourseProgressToLocal,
   computeAcademySummaryFromItems,
   sanitizeModuleList,
-  getAuthProviderLabel,
-  getRoleLabel,
   computeRank,
   copyTextSafely,
   buildLicenseSupportText,
@@ -120,6 +118,12 @@ const Dashboard = () => {
   const [academyLoading, setAcademyLoading] = useState(false);
   const [academyError, setAcademyError] = useState('');
 
+  // بيانات تبويب إعدادات الحساب والأمان (/api/dashboard/account)
+  const [accountSecurity, setAccountSecurity] = useState(null);
+  const [accountLoaded, setAccountLoaded] = useState(false);
+  const [accountLoading, setAccountLoading] = useState(false);
+  const [accountError, setAccountError] = useState('');
+
   // حالات التفاعل
   const [revealedKeys, setRevealedKeys] = useState({});
   const [copiedId, setCopiedId] = useState('');
@@ -144,7 +148,7 @@ const Dashboard = () => {
   const readSyncAttemptedRef = useRef(false);
   const courseSyncAttemptedRef = useRef(false);
 
-  const { user: authUser, logout, authAxios, patchUser } = useAuth();
+  const { user: authUser, logout, authAxios, patchUser, updateSession } = useAuth();
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const surfaces = useMemo(() => getSurfaceClasses(isLight), [isLight]);
@@ -156,6 +160,10 @@ const Dashboard = () => {
   );
 
   const user = serverUser || authUser;
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatar]);
 
   const showToast = useCallback((message, tone = 'info') => {
     setToast({ message, tone });
@@ -211,12 +219,30 @@ const Dashboard = () => {
           fullName: data.user?.fullName,
           companyName: data.user?.companyName,
           avatar: data.user?.avatar,
+          authProvider: data.user?.authProvider,
+          hasPassword: data.user?.hasPassword,
+          hasGoogle: data.user?.hasGoogle,
+          passwordChangedAt: data.user?.passwordChangedAt,
+          tokenVersion: data.user?.tokenVersion,
+          isActive: data.user?.isActive,
           exp: data.user?.exp,
           role: data.user?.role,
           savedArticles: nextSavedIds,
           readArticles: nextReadIds,
           courseProgress: nextCourseProgress,
         });
+
+        if (typeof data.user?.hasPassword === 'boolean') {
+          setAccountSecurity({
+            authProvider: data.user.authProvider || 'local',
+            hasPassword: data.user.hasPassword,
+            hasGoogle: Boolean(data.user.hasGoogle),
+            canSetPassword: !data.user.hasPassword,
+            canChangePassword: data.user.hasPassword,
+            passwordChangedAt: data.user.passwordChangedAt || null,
+            tokenVersion: Number.isInteger(data.user.tokenVersion) ? data.user.tokenVersion : 0,
+          });
+        }
 
         const currentUserId = String(data.user?._id || data.user?.id || '');
 
@@ -361,6 +387,39 @@ const Dashboard = () => {
     return () => controller.abort();
   }, [activeTab, academyLoaded, service]);
 
+  // 4. تحميل بيانات الحساب والأمان عند فتح تبويب الإعدادات
+  useEffect(() => {
+    if (activeTab !== 'settings' || accountLoaded) return undefined;
+
+    const controller = new AbortController();
+    setAccountLoading(true);
+    setAccountError('');
+
+    service
+      .fetchAccount(controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        if (res.user) {
+          setServerUser((prev) => ({
+            ...(prev || {}),
+            ...res.user,
+            licenses: prev?.licenses || res.user.licenses,
+          }));
+        }
+        if (res.security) setAccountSecurity(res.security);
+        setAccountLoaded(true);
+      })
+      .catch((err) => {
+        if (isRequestCanceled(err)) return;
+        setAccountError(extractApiError(err, 'تعذر جلب إعدادات الحساب والأمان.'));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAccountLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [activeTab, accountLoaded, service]);
+
   // اختصارات لوحة المفاتيح (Ctrl/Cmd + K و Escape)
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -433,7 +492,14 @@ const Dashboard = () => {
         resumeItem: null,
       }
     );
-  }, [academyLoaded, academyItems, serverLearningSummary, serverStats, recentCourses.length, recentDecks.length]);
+  }, [
+    academyLoaded,
+    academyItems,
+    serverLearningSummary,
+    serverStats,
+    recentCourses.length,
+    recentDecks.length,
+  ]);
 
   const articlesPool = readingLoaded ? readingItems : recentArticles;
   const overviewArticles = useMemo(() => recentArticles.slice(0, 3), [recentArticles]);
@@ -559,10 +625,7 @@ const Dashboard = () => {
         id: 'academy',
         name: 'التعلّم (Forge & Decks)',
         icon: <BookOpen size={18} />,
-        badge:
-          learningSummary.startedCount > 0
-            ? `${learningSummary.avgProgress}%`
-            : null,
+        badge: learningSummary.startedCount > 0 ? `${learningSummary.avgProgress}%` : null,
       },
       { id: 'billing', name: 'الفواتير والاشتراكات', icon: <CreditCard size={18} /> },
       { id: 'settings', name: 'إعدادات الحساب', icon: <Settings size={18} /> },
@@ -685,7 +748,8 @@ const Dashboard = () => {
         isStarted: nextModules.length > 0,
         isCompleted: totalModules > 0 && nextPercent >= 100,
         lastAccessedAt: new Date().toISOString(),
-        completedAt: nextPercent >= 100 ? item.progress?.completedAt || new Date().toISOString() : null,
+        completedAt:
+          nextPercent >= 100 ? item.progress?.completedAt || new Date().toISOString() : null,
       };
 
       setSavingProgressId(itemId);
@@ -698,7 +762,9 @@ const Dashboard = () => {
 
       try {
         const res = await service.saveCourseProgress(itemId, nextModules, totalModules);
-        const serverProgress = Array.isArray(res?.courseProgress) ? res.courseProgress : prevCourseProgress;
+        const serverProgress = Array.isArray(res?.courseProgress)
+          ? res.courseProgress
+          : prevCourseProgress;
         setCourseProgress(serverProgress);
         patchUser?.({ courseProgress: serverProgress });
         if (res?.item) {
@@ -889,9 +955,108 @@ const Dashboard = () => {
     safeWriteStorage(STORAGE_KEYS.onboardingDismissed, true);
   };
 
+  // ==================== معالجات إعدادات الحساب والأمان (الخطوة 5) ====================
+
+  const applyAccountResponse = useCallback(
+    (res) => {
+      const nextUser = res?.user || null;
+      const nextSecurity = res?.security || null;
+
+      if (nextUser) {
+        setServerUser((prev) => ({
+          ...(prev || {}),
+          ...nextUser,
+          licenses: prev?.licenses || nextUser.licenses,
+        }));
+      }
+      if (nextSecurity) {
+        setAccountSecurity(nextSecurity);
+      }
+
+      const userFields = nextUser
+        ? {
+            fullName: nextUser.fullName,
+            companyName: nextUser.companyName,
+            avatar: nextUser.avatar,
+            authProvider: nextUser.authProvider,
+            hasPassword: nextUser.hasPassword,
+            hasGoogle: nextUser.hasGoogle,
+            passwordChangedAt: nextUser.passwordChangedAt,
+            tokenVersion: nextUser.tokenVersion,
+            role: nextUser.role,
+            isActive: nextUser.isActive,
+          }
+        : null;
+
+      if (res?.token) {
+        updateSession?.(res.token, userFields);
+      } else if (userFields) {
+        patchUser?.(userFields);
+      }
+
+      setAccountLoaded(true);
+    },
+    [patchUser, updateSession]
+  );
+
+  const handleUpdateProfile = useCallback(
+    async (payload) => {
+      const res = await service.updateProfile(payload);
+      applyAccountResponse(res);
+      showToast(res.message || 'تم حفظ بيانات الملف الشخصي.', 'success');
+      return res;
+    },
+    [applyAccountResponse, service, showToast]
+  );
+
+  const handleUploadAvatar = useCallback(
+    async (file) => {
+      const res = await service.uploadAvatar(file);
+      applyAccountResponse(res);
+      showToast(res.message || 'تم تحديث الصورة الشخصية.', 'success');
+      return res;
+    },
+    [applyAccountResponse, service, showToast]
+  );
+
+  const handleDeleteAvatar = useCallback(async () => {
+    const res = await service.deleteAvatar();
+    applyAccountResponse(res);
+    showToast(res.message || 'تمت إزالة الصورة الشخصية.', 'success');
+    return res;
+  }, [applyAccountResponse, service, showToast]);
+
+  const handleChangePassword = useCallback(
+    async (payload) => {
+      const res = await service.changePassword(payload);
+      applyAccountResponse(res);
+      showToast(res.message || 'تم تغيير كلمة المرور بنجاح.', 'success');
+      return res;
+    },
+    [applyAccountResponse, service, showToast]
+  );
+
+  const handleSetPassword = useCallback(
+    async (payload) => {
+      const res = await service.setPassword(payload);
+      applyAccountResponse(res);
+      showToast(res.message || 'تم إنشاء كلمة المرور بنجاح.', 'success');
+      return res;
+    },
+    [applyAccountResponse, service, showToast]
+  );
+
+  const handleRevokeOtherSessions = useCallback(async () => {
+    const res = await service.revokeOtherSessions();
+    applyAccountResponse(res);
+    showToast(res.message || 'تم إنهاء جميع الجلسات الأخرى.', 'success');
+    return res;
+  }, [applyAccountResponse, service, showToast]);
+
   const handleRefreshAll = () => {
     setReadingLoaded(false);
     setAcademyLoaded(false);
+    setAccountLoaded(false);
     setRefreshKey((k) => k + 1);
   };
 
@@ -1312,7 +1477,11 @@ const Dashboard = () => {
             >
               <RefreshCw
                 size={16}
-                className={overviewLoading || readingLoading || academyLoading ? 'animate-spin' : ''}
+                className={
+                  overviewLoading || readingLoading || academyLoading || accountLoading
+                    ? 'animate-spin'
+                    : ''
+                }
               />
             </button>
 
@@ -2123,67 +2292,22 @@ const Dashboard = () => {
             </div>
           )}
 
-          {/* ================= تبويب إعدادات الحساب ================= */}
+          {/* ================= تبويب إعدادات الحساب (الخطوة 5) ================= */}
           {activeTab === 'settings' && (
-            <div className="max-w-5xl mx-auto space-y-6 animate-fade-in-up">
-              <div>
-                <h1
-                  className={`heading-xeriv font-['Alexandria',sans-serif] text-2xl sm:text-3xl font-black ${
-                    isLight ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  إعدادات الحساب والأمان
-                </h1>
-                <p className="text-sm text-slate-500 mt-1.5">
-                  البيانات الفعلية المخزنة لحسابك؛ نماذج التعديل وتغيير كلمة المرور ستُنفذ في الخطوة 5.
-                </p>
-              </div>
-
-              <div className={`border rounded-3xl p-6 space-y-5 ${surfaces.card}`}>
-                <h2
-                  className={`font-['Alexandria',sans-serif] text-base font-black flex items-center gap-2 ${
-                    isLight ? 'text-slate-900' : 'text-white'
-                  }`}
-                >
-                  <User size={18} className={isLight ? 'text-cyan-600' : 'text-cyan-400'} />
-                  الملف الموثق
-                </h2>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {[
-                    { label: 'الاسم الكامل', value: user?.fullName || 'غير متوفر' },
-                    {
-                      label: 'البريد الإلكتروني',
-                      value: user?.email || 'غير متوفر',
-                      dir: 'ltr',
-                      mono: true,
-                    },
-                    { label: 'اسم الشركة / الجهة', value: user?.companyName || 'غير مضاف' },
-                    { label: 'نوع الحساب والصلاحية', value: getRoleLabel(role) },
-                    {
-                      label: 'طريقة المصادقة',
-                      value: getAuthProviderLabel(user?.authProvider),
-                    },
-                    {
-                      label: 'تاريخ الانضمام',
-                      value: formatSafeDate(user?.createdAt),
-                    },
-                  ].map((field) => (
-                    <div key={field.label} className={`border rounded-2xl p-4 ${surfaces.subtle}`}>
-                      <p className="text-[11px] font-bold text-slate-500 mb-1">{field.label}</p>
-                      <p
-                        dir={field.dir}
-                        className={`text-sm font-black ${field.mono ? 'font-mono text-right' : ''} ${
-                          isLight ? 'text-slate-900' : 'text-white'
-                        }`}
-                      >
-                        {field.value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <SettingsTab
+              user={user}
+              security={accountSecurity}
+              isLight={isLight}
+              loading={accountLoading}
+              error={accountError}
+              onRetry={() => setAccountLoaded(false)}
+              onUpdateProfile={handleUpdateProfile}
+              onUploadAvatar={handleUploadAvatar}
+              onDeleteAvatar={handleDeleteAvatar}
+              onChangePassword={handleChangePassword}
+              onSetPassword={handleSetPassword}
+              onRevokeOtherSessions={handleRevokeOtherSessions}
+            />
           )}
         </div>
       </main>

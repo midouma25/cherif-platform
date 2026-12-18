@@ -519,13 +519,11 @@ const summarizeAcademyProgress = (allItems, progressList) => {
 // 1. النظرة الشاملة الموحدة للداشبورد (الخطوة 2 + إثراء الخطوة 3)
 router.get('/overview', async (req, res) => {
     try {
-        const userDoc = await User.findById(req.user.id)
-            .select('-password')
-            .populate({
-                path: 'savedArticles',
-                select:
-                    'articleTitle title articleExcerpt excerpt category tags readingTime contentType views createdAt publishedAt slug status authorName'
-            });
+const userDoc = await User.findById(req.user.id).populate({
+    path: 'savedArticles',
+    select:
+        'articleTitle title articleExcerpt excerpt category tags readingTime contentType views createdAt publishedAt slug status authorName'
+});
 
         if (!userDoc || userDoc.isActive === false) {
             return res.status(403).json({
@@ -583,7 +581,11 @@ router.get('/overview', async (req, res) => {
         userSafe.readArticles = readArticleIds;
         userSafe.courseProgress = courseProgress;
         userSafe.licenses = enrichedLicenses;
-
+const hasPassword = Boolean(userSafe.password);
+const hasGoogle = Boolean(userSafe.googleId);
+delete userSafe.password;
+userSafe.hasPassword = hasPassword;
+userSafe.hasGoogle = hasGoogle;
         res.json({
             success: true,
             user: userSafe,
@@ -1095,5 +1097,9 @@ router.post('/progress/:itemId', async (req, res) => {
         res.status(500).json({ success: false, error: 'تعذر حفظ تقدّم الوحدات.' });
     }
 });
+
+
+router.use('/account', require('./accountRoutes'));
+
 
 module.exports = router;

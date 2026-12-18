@@ -59,8 +59,20 @@ const isValidJwtFormat = (token) => {
 
 const isAuthSuspensionError = (error) => {
   const status = error?.response?.status;
+  const code = String(error?.response?.data?.code || '');
   const msg = String(error?.response?.data?.error || '');
-  return status === 401 || (status === 403 && msg.includes('تعليق'));
+
+  if (status === 401) return true;
+  if (code === 'SESSION_REVOKED' || code === 'ACCOUNT_SUSPENDED' || code === 'ACCOUNT_NOT_FOUND') {
+    return true;
+  }
+  return status === 403 && msg.includes('تعليق');
+};
+
+const extractRequestToken = (config) => {
+  const raw = config?.headers?.Authorization || config?.headers?.authorization || '';
+  if (!raw) return '';
+  return String(raw).replace(/^Bearer\s+/i, '').trim();
 };
 
 export const AuthProvider = ({ children }) => {
@@ -77,14 +89,26 @@ export const AuthProvider = ({ children }) => {
 
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(token));
+  const [sessionNotice, setSessionNotice] = useState('');
   const skipNextVerify = useRef(false);
+  const tokenRef = useRef(token);
 
-  const logout = useCallback(() => {
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  const clearSessionNotice = useCallback(() => {
+    setSessionNotice('');
+  }, []);
+
+  const logout = useCallback((notice = '') => {
+    tokenRef.current = null;
     safeRemoveStorage(TOKEN_KEY);
     safeRemoveStorage('token');
     setToken(null);
     setUser(null);
     setLoading(false);
+    setSessionNotice(typeof notice === 'string' ? notice : '');
   }, []);
 
   const patchUser = useCallback((updates) => {
@@ -96,13 +120,52 @@ export const AuthProvider = ({ children }) => {
     });
   }, []);
 
+  const persistSession = useCallback((nextToken, nextUser) => {
+    if (nextToken !== tokenRef.current) {
+      skipNextVerify.current = true;
+    }
+    tokenRef.current = nextToken;
+    safeSetStorage(TOKEN_KEY, nextToken);
+    setSessionNotice('');
+    setToken(nextToken);
+    setUser(nextUser);
+    setLoading(false);
+    return nextUser;
+  }, []);
+
+  // تحديث التوكن الجديد (بعد تغيير/إنشاء كلمة المرور أو إنهاء الجلسات الأخرى) دون إعادة تحميل الواجهة
+  const updateSession = useCallback((nextToken, userUpdates) => {
+    if (!isValidJwtFormat(nextToken)) return false;
+
+    if (nextToken !== tokenRef.current) {
+      skipNextVerify.current = true;
+    }
+    tokenRef.current = nextToken;
+    safeSetStorage(TOKEN_KEY, nextToken);
+    setSessionNotice('');
+    setToken(nextToken);
+
+    if (userUpdates && typeof userUpdates === 'object') {
+      setUser((prev) => {
+        if (prev) return { ...prev, ...userUpdates };
+        if (userUpdates.role && userUpdates.email) return userUpdates;
+        return prev;
+      });
+    }
+
+    setLoading(false);
+    return true;
+  }, []);
+
+  // مرجع authAxios ثابت عبر tokenRef حتى لا يُعاد تحميل اللوحة عند تدوير التوكن
   const authAxios = useMemo(() => {
     const instance = axios.create({ baseURL: API_URL });
 
     instance.interceptors.request.use((config) => {
-      if (token) {
+      const currentToken = tokenRef.current;
+      if (currentToken) {
         config.headers = config.headers || {};
-        config.headers.Authorization = `Bearer ${token}`;
+        config.headers.Authorization = `Bearer ${currentToken}`;
       }
       return config;
     });
@@ -110,25 +173,35 @@ export const AuthProvider = ({ children }) => {
     instance.interceptors.response.use(
       (response) => response,
       (error) => {
+        const reqToken = extractRequestToken(error?.config);
+        const currentToken = tokenRef.current;
+
+        // تجاهل خطأ 401 القادم من طلب قديم أُرسل قبل تدوير التوكن
+        if (reqToken && currentToken && reqToken !== currentToken) {
+          return Promise.reject(error);
+        }
+
         if (isAuthSuspensionError(error)) {
-          logout();
+          const reason = error?.response?.data?.error || '';
+          logout(reason);
         }
         return Promise.reject(error);
       }
     );
 
     return instance;
-  }, [token, logout]);
+  }, [logout]);
 
   const refreshUser = useCallback(async () => {
-    if (!token || !isValidJwtFormat(token)) {
+    const currentToken = tokenRef.current;
+    if (!currentToken || !isValidJwtFormat(currentToken)) {
       logout();
       return null;
     }
 
     try {
       const res = await axios.get(`${API_URL}/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${currentToken}` },
       });
 
       if (res.data?.success && res.data?.user?.role) {
@@ -138,12 +211,12 @@ export const AuthProvider = ({ children }) => {
       logout();
       return null;
     } catch (err) {
-      if (isAuthSuspensionError(err)) {
-        logout();
+      if (tokenRef.current === currentToken && isAuthSuspensionError(err)) {
+        logout(err?.response?.data?.error || '');
       }
       return null;
     }
-  }, [token, logout]);
+  }, [logout]);
 
   useEffect(() => {
     if (skipNextVerify.current) {
@@ -172,8 +245,10 @@ export const AuthProvider = ({ children }) => {
         } else {
           logout();
         }
-      } catch {
-        if (!ignore) logout();
+      } catch (err) {
+        if (!ignore && isAuthSuspensionError(err)) {
+          logout(err?.response?.data?.error || '');
+        }
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -188,22 +263,22 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const handleStorageSync = (e) => {
-      if ((e.key === TOKEN_KEY || e.key === 'token') && !e.newValue) {
+      if (e.key !== TOKEN_KEY && e.key !== 'token') return;
+      if (!e.newValue) {
+        tokenRef.current = null;
         setToken(null);
         setUser(null);
+        setLoading(false);
+        return;
+      }
+      if (e.key === TOKEN_KEY && isValidJwtFormat(e.newValue) && e.newValue !== tokenRef.current) {
+        skipNextVerify.current = true;
+        tokenRef.current = e.newValue;
+        setToken(e.newValue);
       }
     };
     window.addEventListener('storage', handleStorageSync);
     return () => window.removeEventListener('storage', handleStorageSync);
-  }, []);
-
-  const persistSession = useCallback((nextToken, nextUser) => {
-    skipNextVerify.current = true;
-    safeSetStorage(TOKEN_KEY, nextToken);
-    setToken(nextToken);
-    setUser(nextUser);
-    setLoading(false);
-    return nextUser;
   }, []);
 
   const login = useCallback(
@@ -244,15 +319,32 @@ export const AuthProvider = ({ children }) => {
       user,
       token,
       loading,
+      sessionNotice,
+      clearSessionNotice,
       login,
       register,
       loginWithGoogle,
       logout,
       authAxios,
       patchUser,
+      updateSession,
       refreshUser,
     }),
-    [user, token, loading, login, register, loginWithGoogle, logout, authAxios, patchUser, refreshUser]
+    [
+      user,
+      token,
+      loading,
+      sessionNotice,
+      clearSessionNotice,
+      login,
+      register,
+      loginWithGoogle,
+      logout,
+      authAxios,
+      patchUser,
+      updateSession,
+      refreshUser,
+    ]
   );
 
   return <AuthContext.Provider value={contextValue}>{children}</AuthContext.Provider>;

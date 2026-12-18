@@ -55,13 +55,19 @@ export const isRequestCanceled = (err) =>
 export const extractApiError = (err, fallback = 'حدث خطأ غير متوقع أثناء الاتصال بالخادم.') => {
   const status = err?.response?.status;
   if (status === 401) {
-    return 'انتهت جلسة الدخول أو التوكن غير مرفق. يرجى إعادة تسجيل الدخول.';
+    return (
+      err?.response?.data?.error ||
+      'انتهت جلسة الدخول أو التوكن غير مرفق. يرجى إعادة تسجيل الدخول.'
+    );
   }
   if (status === 403) {
     return err?.response?.data?.error || 'الحساب غير متاح أو تم تعليقه من قبل الإدارة.';
   }
   if (status === 404) {
     return err?.response?.data?.error || 'المسار المطلوب غير مفعّل على الخادم بعد.';
+  }
+  if (status === 413) {
+    return 'حجم الملف يتجاوز الحد المسموح به (3 ميجابايت كحد أقصى).';
   }
   if (!err?.response) {
     return 'تعذر الوصول إلى الخادم. تأكد من تشغيل الباك إند على المنفذ الصحيح.';
@@ -189,6 +195,77 @@ export const createDashboardService = (
       buildConfig({ attachToken })
     );
     if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر حفظ تقدّم الوحدات.');
+    return res.data;
+  },
+
+  // === الخطوة 5: إعدادات الحساب والأمان ===
+  async fetchAccount(signal) {
+    const res = await client.get(
+      `${API_URL}/dashboard/account`,
+      buildConfig({ signal, attachToken })
+    );
+    if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر جلب إعدادات الحساب.');
+    return res.data;
+  },
+
+  async updateProfile(payload = {}) {
+    const res = await client.patch(
+      `${API_URL}/dashboard/account/profile`,
+      payload,
+      buildConfig({ attachToken })
+    );
+    if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر تحديث الملف الشخصي.');
+    return res.data;
+  },
+
+  async uploadAvatar(file) {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    const res = await client.post(
+      `${API_URL}/dashboard/account/avatar`,
+      formData,
+      buildConfig({ attachToken })
+    );
+    if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر رفع الصورة الشخصية.');
+    return res.data;
+  },
+
+  async deleteAvatar() {
+    const res = await client.delete(
+      `${API_URL}/dashboard/account/avatar`,
+      buildConfig({ attachToken })
+    );
+    if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر إزالة الصورة الشخصية.');
+    return res.data;
+  },
+
+  async changePassword({ currentPassword, newPassword, confirmPassword }) {
+    const res = await client.post(
+      `${API_URL}/dashboard/account/password/change`,
+      { currentPassword, newPassword, confirmPassword },
+      buildConfig({ attachToken })
+    );
+    if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر تغيير كلمة المرور.');
+    return res.data;
+  },
+
+  async setPassword({ newPassword, confirmPassword }) {
+    const res = await client.post(
+      `${API_URL}/dashboard/account/password/set`,
+      { newPassword, confirmPassword },
+      buildConfig({ attachToken })
+    );
+    if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر إنشاء كلمة المرور.');
+    return res.data;
+  },
+
+  async revokeOtherSessions() {
+    const res = await client.post(
+      `${API_URL}/dashboard/account/sessions/revoke-others`,
+      {},
+      buildConfig({ attachToken })
+    );
+    if (!res?.data?.success) throw new Error(res?.data?.error || 'تعذر إنهاء الجلسات الأخرى.');
     return res.data;
   },
 });
