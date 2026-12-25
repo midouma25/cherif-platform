@@ -1,23 +1,26 @@
 # Dependencies
 node_modules/
+
+# Environment Variables (حماية المفاتيح السرية)
+.env
+.env.*
+!.env.example
+
+# Uploads, Backups & Temp
+uploads/
+*.bak
+*.tmp
+*.json.tmp
+
+# Logs
+logs/
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Environment Variables (حماية المفاتيح السرية)
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-
-# OS & Editor Files
+# OS & Editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-
-# Uploads & Logs
-uploads/
-logs/
-*.log
