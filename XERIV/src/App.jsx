@@ -40,6 +40,7 @@ const App = () => {
                 <Route path="/decks/:slug" element={<DeckDetails />} />
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/vault" element={<Vault />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
                 <Route
                   path="/dashboard"
                   element={
