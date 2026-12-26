@@ -1,21 +1,97 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
-const mongoose = require('mongoose');
+const crypto = require('crypto');
+const { z } = require('zod');
 const Article = require('../models/Article');
 const System = require('../models/System');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
-const { protect, adminOrSuper } = require('../middleware/authMiddleware');
 const Deck = require('../models/Deck');
+const {
+    protect,
+    optionalProtect,
+    adminOrSuper,
+    protectOrAutomation
+} = require('../middleware/authMiddleware');
+const {
+    aiEnrichLimiter,
+    isSafeUrl,
+    createZodValidator,
+    writeAuditLog
+} = require('../middleware/securityMiddleware');
 const { enrichDeckSlides } = require('../services/deckEnricherService');
-
 
 const router = express.Router();
 
+const OBJECT_ID_RE = /^[a-fA-F0-9]{24}$/;
+const URL_FIELD_RE = /(url|href|src|link|image|poster)$/i;
+
+const isValidObjectId = (val) => OBJECT_ID_RE.test(String(val || '').trim());
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const safeUrlSchema = (allowRelative = true, allowEmpty = true) =>
+    z
+        .string()
+        .trim()
+        .max(1000, { error: 'الرابط طويل جداً.' })
+        .refine((v) => isSafeUrl(v, { allowRelative, allowEmpty }), {
+            error: 'الرابط يحتوي على بروتوكول أو صيغة غير آمنة.'
+        });
+
+const assertSafeUrlsDeep = (value, depth = 0, seen = new WeakSet()) => {
+    if (value === null || value === undefined || typeof value !== 'object') return { ok: true };
+    if (depth > 10) return { ok: false, error: 'تجاوز عمق البنية المتداخلة الحد المسموح.' };
+    if (seen.has(value)) return { ok: true };
+    seen.add(value);
+
+    if (Array.isArray(value)) {
+        for (const item of value) {
+            const res = assertSafeUrlsDeep(item, depth + 1, seen);
+            if (!res.ok) return res;
+        }
+        return { ok: true };
+    }
+
+    for (const [key, val] of Object.entries(value)) {
+        if (typeof val === 'string' && URL_FIELD_RE.test(key)) {
+            if (!isSafeUrl(val, { allowRelative: true, allowEmpty: true })) {
+                return { ok: false, error: `تم رفض رابط غير آمن داخل الحقل (${key}).` };
+            }
+        } else if (val && typeof val === 'object') {
+            const res = assertSafeUrlsDeep(val, depth + 1, seen);
+            if (!res.ok) return res;
+        }
+    }
+    return { ok: true };
+};
+
+const getPublicWebBase = () => {
+    const raw = String(process.env.PUBLIC_WEB_URL || process.env.PLATFORM_PUBLIC_URL || '')
+        .trim()
+        .replace(/\/+$/, '');
+    if (raw && isSafeUrl(raw, { allowRelative: false, allowEmpty: false })) {
+        return raw;
+    }
+    return '';
+};
+
+const normalizeTags = (tags) => {
+    const list = Array.isArray(tags)
+        ? tags
+        : typeof tags === 'string'
+        ? tags.split(',')
+        : [];
+    return list
+        .map((t) => String(t || '').trim())
+        .filter(Boolean)
+        .slice(0, 30)
+        .map((t) => t.slice(0, 60));
+};
+
 const calculateReadingTime = (sections = []) => {
+    if (!Array.isArray(sections)) return 2;
     const words = sections.reduce((acc, s) => {
-        const text = `${s.heading || ''} ${s.body || ''} ${s.codeSnippet || ''}`;
-        return acc + text.trim().split(/\s+/).length;
+        const text = `${s?.heading || ''} ${s?.body || ''} ${s?.codeSnippet || ''}`;
+        return acc + text.trim().split(/\s+/).filter(Boolean).length;
     }, 0);
     return Math.max(2, Math.ceil(words / 180));
 };
@@ -23,38 +99,54 @@ const calculateReadingTime = (sections = []) => {
 const getUserDisplayName = (userDoc) => {
     if (!userDoc) return '';
     if (userDoc.fullName && String(userDoc.fullName).trim()) return String(userDoc.fullName).trim();
-    if (userDoc.name && String(userDoc.name).trim()) return String(userDoc.name).trim();
-    if (userDoc.username && String(userDoc.username).trim()) return String(userDoc.username).trim();
-    if (userDoc.firstName) {
-        return `${userDoc.firstName} ${userDoc.lastName || ''}`.trim();
-    }
-    if (userDoc.email) {
-        return String(userDoc.email).split('@')[0];
-    }
+    if (userDoc.email) return String(userDoc.email).split('@')[0];
     return 'XERIV Engineer';
+};
+
+const getAuditActor = async (req) => {
+    if (req.isAutomation) {
+        return { fullName: 'XERIV AutoFactory', role: 'automation' };
+    }
+    if (!req.user?.id || !isValidObjectId(req.user.id)) {
+        return { fullName: 'Unknown', role: req.user?.role || 'guest' };
+    }
+    const u = await User.findById(req.user.id).select('fullName email role').lean();
+    if (u) return u;
+    return { id: req.user.id, fullName: 'Admin', role: req.user.role || 'admin' };
+};
+
+const canViewDraft = (req, doc) => {
+    if (!req.user) return false;
+    if (req.user.role === 'admin' || req.user.role === 'superadmin') return true;
+    return Boolean(doc?.author && String(doc.author) === String(req.user.id));
 };
 
 const resolveAuthorAttribution = async ({ authorId, authorEmail, fallbackAuthorName }) => {
     const cleanId = authorId ? String(authorId).trim() : '';
 
     if (cleanId && cleanId !== 'autofactory') {
-        if (mongoose.Types.ObjectId.isValid(cleanId)) {
-            const targetUser = await User.findById(cleanId);
+        if (isValidObjectId(cleanId)) {
+            const targetUser = await User.findById(cleanId).select('_id fullName email').lean();
             if (targetUser) {
                 return { author: targetUser._id, authorName: getUserDisplayName(targetUser) };
             }
         }
-        const userByName = await User.findOne({
-            $or: [{ fullName: cleanId }, { name: cleanId }, { username: cleanId }]
-        });
+        const userByName = await User.findOne({ fullName: cleanId })
+            .select('_id fullName email')
+            .lean();
         if (userByName) {
             return { author: userByName._id, authorName: getUserDisplayName(userByName) };
         }
-        throw new Error('تعذر العثور على حساب المؤلف المختار في قاعدة البيانات.');
+        const err = new Error('تعذر العثور على حساب المؤلف المختار في قاعدة البيانات.');
+        err.statusCode = 400;
+        throw err;
     }
 
     if (authorEmail) {
-        const targetUser = await User.findOne({ email: String(authorEmail).toLowerCase().trim() });
+        const normalized = String(authorEmail).toLowerCase().trim();
+        const targetUser = await User.findOne({ email: normalized })
+            .select('_id fullName email')
+            .lean();
         if (targetUser) {
             return { author: targetUser._id, authorName: getUserDisplayName(targetUser) };
         }
@@ -62,19 +154,149 @@ const resolveAuthorAttribution = async ({ authorId, authorEmail, fallbackAuthorN
 
     return {
         author: null,
-        authorName: fallbackAuthorName || 'غربي محمد الشريف'
+        authorName: String(fallbackAuthorName || 'XERIV AutoFactory').trim().slice(0, 100)
     };
 };
 
-// ==========================================
-// 📰 مسارات المحتوى (Articles Pulse & Crash Courses Forge)
-// ==========================================
+const normalizeCourseBlueprint = (bp) => {
+    if (!bp || typeof bp !== 'object' || Array.isArray(bp)) return null;
+    const normalized = { ...bp };
+    if (bp.phases !== undefined) {
+        normalized.phases = Array.isArray(bp.phases) ? bp.phases.slice(0, 40) : [];
+    }
+    if (bp.copyPasteArsenal !== undefined) {
+        normalized.copyPasteArsenal = Array.isArray(bp.copyPasteArsenal)
+            ? bp.copyPasteArsenal.slice(0, 60)
+            : [];
+    }
+    if (bp.prerequisites !== undefined) {
+        normalized.prerequisites = Array.isArray(bp.prerequisites)
+            ? bp.prerequisites.slice(0, 30)
+            : [];
+    }
+    return normalized;
+};
 
-router.get('/articles/authors', async (req, res) => {
+const deduplicateDecksBySlug = (items) => {
+    const map = new Map();
+    for (const item of items) {
+        const formatted = formatDeckResponse(item);
+        if (!formatted) continue;
+        const key = String(formatted.slug || '').trim().toLowerCase() || String(formatted._id);
+        if (!map.has(key)) {
+            map.set(key, formatted);
+        }
+    }
+    return Array.from(map.values());
+};
+
+// مخططات Zod 4
+const tagsInputSchema = z
+    .union([z.array(z.string().max(60)).max(30), z.string().max(800)])
+    .optional();
+
+const articleCreateSchema = z.object({
+    articleTitle: z
+        .string({ error: 'العنوان مطلوب.' })
+        .trim()
+        .min(2, { error: 'العنوان يجب أن يكون حرفين على الأقل.' })
+        .max(240, { error: 'العنوان طويل جداً.' }),
+    articleExcerpt: z.string().trim().max(1000).optional(),
+    category: z.string().trim().max(120).optional(),
+    tags: tagsInputSchema,
+    status: z.enum(['draft', 'published']).optional().default('published'),
+    sections: z.array(z.record(z.string(), z.unknown())).max(100).optional().default([]),
+    contentType: z.enum(['article', 'crash_course', 'deck']).optional(),
+    studioType: z.string().trim().max(80).optional(),
+    courseBlueprint: z.record(z.string(), z.unknown()).nullable().optional(),
+    coverImage: safeUrlSchema(true, true).optional(),
+    authorId: z.string().trim().max(120).optional(),
+    authorEmail: z.string().trim().max(254).optional(),
+    authorName: z.string().trim().max(120).optional()
+});
+
+const articleUpdateSchema = z.object({
+    articleTitle: z.string().trim().min(2).max(240).optional(),
+    articleExcerpt: z.string().trim().max(1000).optional(),
+    category: z.string().trim().max(120).optional(),
+    tags: tagsInputSchema,
+    status: z.enum(['draft', 'published']).optional(),
+    sections: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
+    contentType: z.enum(['article', 'crash_course', 'deck']).optional(),
+    studioType: z.string().trim().max(80).optional(),
+    courseBlueprint: z.record(z.string(), z.unknown()).nullable().optional(),
+    coverImage: safeUrlSchema(true, true).optional(),
+    authorId: z.string().trim().max(120).optional()
+});
+
+const articlesLatestQuerySchema = z.object({
+    contentType: z.enum(['article', 'crash_course', 'deck', '']).optional()
+});
+
+const systemCreateSchema = z.object({
+    title: z.string({ error: 'اسم النظام مطلوب.' }).trim().min(2).max(160),
+    category: z.string({ error: 'تصنيف النظام مطلوب.' }).trim().min(2).max(120),
+    desc: z.string({ error: 'وصف النظام مطلوب.' }).trim().min(4).max(2000),
+    results: z.string({ error: 'نتائج النظام مطلوبة.' }).trim().min(2).max(500),
+    tech: z.union([z.array(z.string().max(60)).max(30), z.string().max(600)]).optional(),
+    iconType: z.enum(['erp', 'bot', 'ai']).optional().default('erp'),
+    status: z.enum(['draft', 'published']).optional().default('published')
+});
+
+const systemUpdateSchema = systemCreateSchema.partial();
+
+const deckCreateSchema = z.object({
+    title: z.string().trim().max(240).optional(),
+    articleTitle: z.string().trim().max(240).optional(),
+    sourceTitle: z.string().trim().max(240).optional(),
+    slug: z.string().trim().max(160).optional(),
+    excerpt: z.string().trim().max(1500).optional(),
+    articleExcerpt: z.string().trim().max(1500).optional(),
+    topic: z.string().trim().max(240).optional(),
+    keyword: z.string().trim().max(80).optional(),
+    triggerKeyword: z.string().trim().max(80).optional(),
+    caption: z.string().trim().max(2500).optional(),
+    category: z.string().trim().max(120).optional(),
+    tags: tagsInputSchema,
+    slides: z.array(z.record(z.string(), z.unknown())).max(40).optional(),
+    images: z.array(safeUrlSchema(true, true)).max(30).optional(),
+    coverImage: safeUrlSchema(true, true).optional(),
+    course: z.record(z.string(), z.unknown()).nullable().optional(),
+    courseMode: z.string().trim().max(60).optional(),
+    strategyType: z.string().trim().max(60).optional(),
+    targetOutcome: z.string().trim().max(500).optional(),
+    blueprint: z.record(z.string(), z.unknown()).nullable().optional(),
+    archetype: z.string().trim().max(60).optional(),
+    isEnriched: z.boolean().optional(),
+    enrichedProvider: z.string().trim().max(80).optional(),
+    forgeCourseUrl: safeUrlSchema(true, true).nullable().optional(),
+    pulseArticleUrl: safeUrlSchema(true, true).nullable().optional(),
+    campaignDraft: z.record(z.string(), z.unknown()).nullable().optional(),
+    status: z.enum(['draft', 'published']).optional().default('published'),
+    authorId: z.string().trim().max(120).optional(),
+    authorEmail: z.string().trim().max(254).optional(),
+    author: z
+        .union([
+            z.string().trim().max(120),
+            z.object({ name: z.string().trim().max(120).optional() })
+        ])
+        .optional(),
+    authorName: z.string().trim().max(120).optional()
+});
+
+const deckUpdateSchema = deckCreateSchema.partial();
+
+const enrichBodySchema = z.object({
+    force: z.boolean().optional().default(false)
+});
+
+// مسارات المقالات والكراش كورس
+router.get('/articles/authors', protect, adminOrSuper, async (_req, res) => {
     try {
         const users = await User.find({ isActive: { $ne: false } })
-            .select('_id fullName name username firstName lastName email role')
-            .sort({ role: -1, createdAt: 1 });
+            .select('_id fullName email role')
+            .sort({ role: -1, createdAt: 1 })
+            .lean();
 
         const formattedUsers = users.map((u) => ({
             _id: u._id,
@@ -83,402 +305,490 @@ router.get('/articles/authors', async (req, res) => {
             role: u.role
         }));
 
-        res.json({ success: true, data: formattedUsers });
+        return res.json({ success: true, data: formattedUsers });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب قائمة الحسابات.' });
+        console.error('❌ Fetch authors error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب قائمة الحسابات.' });
     }
 });
 
-router.post('/articles', async (req, res) => {
-    try {
-        const {
-            articleTitle,
-            articleExcerpt,
-            category,
-            tags,
-            status,
-            sections,
-            contentType,
-            studioType,
-            courseBlueprint,
-            authorId,
-            authorEmail,
-            authorName: customAuthorName
-        } = req.body;
+router.post(
+    '/articles',
+    protectOrAutomation,
+    createZodValidator({ body: articleCreateSchema }),
+    async (req, res) => {
+        try {
+            const data = req.validatedBody;
 
-        if (!articleTitle) {
-            return res.status(400).json({ success: false, error: 'العنوان مطلوب.' });
-        }
-
-        let callerUser = null;
-        let actorRole = 'automation';
-
-        const authHeader = req.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            try {
-                const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
-                if (decoded.role !== 'admin' && decoded.role !== 'superadmin') {
-                    return res.status(403).json({ success: false, error: 'غير مصرح لك بنشر المحتوى.' });
-                }
-                callerUser = await User.findById(decoded.id);
-                actorRole = decoded.role;
-            } catch {
-                return res.status(401).json({ success: false, error: 'توكن غير صالح.' });
+            const sectionUrlCheck = assertSafeUrlsDeep(data.sections);
+            if (!sectionUrlCheck.ok) {
+                return res.status(400).json({ success: false, error: sectionUrlCheck.error });
             }
-        }
+            const bpUrlCheck = assertSafeUrlsDeep(data.courseBlueprint);
+            if (!bpUrlCheck.ok) {
+                return res.status(400).json({ success: false, error: bpUrlCheck.error });
+            }
 
-        let resolved = { author: null, authorName: 'XERIV AutoFactory' };
-        let assignedBy = 'XERIV AutoFactory';
+            const actor = await getAuditActor(req);
+            const assignedBy = req.isAutomation ? 'XERIV AutoFactory' : getUserDisplayName(actor);
 
-        if (callerUser) {
-            assignedBy = getUserDisplayName(callerUser);
-            if (actorRole === 'superadmin' && (authorId || authorEmail)) {
+            let resolved;
+            if (req.isAutomation) {
                 resolved = await resolveAuthorAttribution({
-                    authorId,
-                    authorEmail,
-                    fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
+                    authorId: data.authorId,
+                    authorEmail: data.authorEmail,
+                    fallbackAuthorName: data.authorName || 'XERIV AutoFactory'
+                });
+            } else if (req.user.role === 'superadmin' && (data.authorId || data.authorEmail)) {
+                resolved = await resolveAuthorAttribution({
+                    authorId: data.authorId,
+                    authorEmail: data.authorEmail,
+                    fallbackAuthorName: data.authorName || assignedBy
                 });
             } else {
-                resolved = { author: callerUser._id, authorName: assignedBy };
+                resolved = { author: req.user.id, authorName: assignedBy };
             }
-        } else {
-            resolved = await resolveAuthorAttribution({
-                authorId,
-                authorEmail,
-                fallbackAuthorName: customAuthorName || 'XERIV AutoFactory'
+
+            const isCrashCourse =
+                data.contentType === 'crash_course' ||
+                data.studioType === 'business_saas' ||
+                data.studioType === 'roadmap_steps' ||
+                Boolean(data.courseBlueprint);
+
+            const resolvedContentType = isCrashCourse ? 'crash_course' : 'article';
+            const resolvedStudioType =
+                data.studioType || (isCrashCourse ? 'business_saas' : 'template_binary');
+            const parsedSections = Array.isArray(data.sections) ? data.sections : [];
+
+            const articlePayload = {
+                articleTitle: data.articleTitle,
+                articleExcerpt:
+                    data.articleExcerpt ||
+                    (isCrashCourse
+                        ? 'كراش كورس تطبيقي متكامل من أكاديمية XERIV Forge'
+                        : 'تحليل تقني معمق من مرصد XERIV Pulse'),
+                category:
+                    data.category ||
+                    (isCrashCourse ? 'خرائط التنفيذ التقنية' : 'هندسة النظم التقنية'),
+                tags: normalizeTags(data.tags),
+                status: data.status === 'draft' ? 'draft' : 'published',
+                readingTime: calculateReadingTime(parsedSections),
+                sections: parsedSections,
+                contentType: resolvedContentType,
+                studioType: resolvedStudioType,
+                courseBlueprint: normalizeCourseBlueprint(data.courseBlueprint),
+                author: resolved.author,
+                authorId: req.isAutomation
+                    ? data.authorId || 'autofactory'
+                    : req.user.role === 'superadmin' && data.authorId
+                    ? data.authorId
+                    : String(req.user.id),
+                authorName: resolved.authorName,
+                assignedBy
+            };
+
+            if (data.coverImage !== undefined) articlePayload.coverImage = data.coverImage;
+            if (articlePayload.status === 'published') articlePayload.publishedAt = new Date();
+
+            const newArticle = await Article.create(articlePayload);
+
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: `نشر ${isCrashCourse ? 'كراش كورس' : 'مقال'} مسند إلى (${resolved.authorName})`,
+                target: newArticle.articleTitle,
+                status: 'success',
+                metadata: { articleId: String(newArticle._id), contentType: resolvedContentType }
             });
+
+            return res.status(201).json({
+                success: true,
+                articleId: newArticle._id,
+                contentType: newArticle.contentType,
+                data: newArticle
+            });
+        } catch (error) {
+            if (error?.statusCode === 400) {
+                return res.status(400).json({ success: false, error: error.message });
+            }
+            if (error?.code === 11000) {
+                return res.status(409).json({ success: false, error: 'يوجد محتوى بنفس المعرّف (slug) مسبقاً.' });
+            }
+            if (error?.name === 'ValidationError') {
+                return res.status(400).json({ success: false, error: 'بيانات المحتوى لا تطابق قواعد التحقق.' });
+            }
+            console.error('❌ خطأ في حفظ المحتوى:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر حفظ المحتوى.' });
         }
-
-        const isCrashCourse =
-            contentType === 'crash_course' ||
-            studioType === 'business_saas' ||
-            studioType === 'roadmap_steps' ||
-            Boolean(courseBlueprint);
-
-        const resolvedContentType = isCrashCourse ? 'crash_course' : 'article';
-        const resolvedStudioType = studioType || (isCrashCourse ? 'business_saas' : 'template_binary');
-
-        const cleanTags = Array.isArray(tags)
-            ? tags
-            : String(tags || '').split(',').map(t => t.trim()).filter(Boolean);
-
-        const parsedSections = Array.isArray(sections) && sections.length > 0 ? sections : [];
-
-        const newArticle = await Article.create({
-            articleTitle,
-            articleExcerpt: articleExcerpt || (
-                isCrashCourse
-                    ? 'كراش كورس تطبيقي متكامل من أكاديمية XERIV Forge'
-                    : 'تحليل تقني معمق من مرصد XERIV Pulse'
-            ),
-            category: category || (isCrashCourse ? 'خرائط التنفيذ التقنية' : 'هندسة النظم التقنية'),
-            tags: cleanTags,
-            status: status === 'draft' ? 'draft' : 'published',
-            readingTime: calculateReadingTime(parsedSections),
-            sections: parsedSections,
-            contentType: resolvedContentType,
-            studioType: resolvedStudioType,
-            courseBlueprint: courseBlueprint || null,
-            author: resolved.author,
-            authorId: authorId || 'autofactory',
-            authorName: resolved.authorName,
-            assignedBy
-        });
-
-        await AuditLog.create({
-            actorName: assignedBy,
-            actorRole,
-            action: `نشر ${isCrashCourse ? 'كراش كورس' : 'مقال'} مسند إلى (${resolved.authorName})`,
-            target: newArticle.articleTitle
-        });
-
-        console.log(`📥 تم حفظ [${resolvedContentType}] بنجاح: "${newArticle.articleTitle}" | ID: ${newArticle._id}`);
-
-        res.status(201).json({
-            success: true,
-            articleId: newArticle._id,
-            contentType: newArticle.contentType,
-            data: newArticle
-        });
-    } catch (error) {
-        console.error('❌ خطأ في حفظ المحتوى:', error);
-        res.status(500).json({ success: false, error: 'تعذر حفظ المحتوى.' });
     }
-});
+);
 
-router.get('/articles/latest', async (req, res) => {
-    try {
-        const filter = { status: { $ne: 'draft' } };
+router.get(
+    '/articles/latest',
+    createZodValidator({ query: articlesLatestQuerySchema }),
+    async (req, res) => {
+        try {
+            const ct = req.validatedQuery.contentType;
+            const filter = { status: { $ne: 'draft' } };
 
-        if (req.query.contentType === 'crash_course') {
-            filter.$or = [
-                { contentType: 'crash_course' },
-                { studioType: { $in: ['business_saas', 'roadmap_steps'] } }
-            ];
-        } else if (req.query.contentType === 'deck') {
-            filter.contentType = 'deck';
-        } else if (req.query.contentType === 'article') {
-            filter.contentType = { $nin: ['crash_course', 'deck'] };
-            filter.studioType = { $nin: ['business_saas', 'roadmap_steps'] };
-        } else {
-            filter.contentType = { $ne: 'deck' };
+            if (ct === 'crash_course') {
+                filter.$or = [
+                    { contentType: 'crash_course' },
+                    { studioType: { $in: ['business_saas', 'roadmap_steps'] } }
+                ];
+            } else if (ct === 'deck') {
+                filter.contentType = 'deck';
+            } else if (ct === 'article') {
+                filter.contentType = { $nin: ['crash_course', 'deck'] };
+                filter.studioType = { $nin: ['business_saas', 'roadmap_steps'] };
+            } else {
+                filter.contentType = { $ne: 'deck' };
+            }
+
+            const articles = await Article.find(filter)
+                .sort({ isFeatured: -1, createdAt: -1 })
+                .limit(50)
+                .lean();
+
+            return res.json({ success: true, data: articles });
+        } catch (error) {
+            console.error('❌ Fetch latest articles error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر جلب المحتوى.' });
         }
-
-        const articles = await Article.find(filter)
-            .sort({ isFeatured: -1, createdAt: -1 })
-            .limit(50);
-
-        res.json({ success: true, data: articles });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب المحتوى.' });
     }
-});
+);
 
 router.get('/articles/my', protect, adminOrSuper, async (req, res) => {
     try {
         const articles = await Article.find({
             author: req.user.id,
             contentType: { $ne: 'deck' }
-        }).sort({ updatedAt: -1 });
-        res.json({ success: true, data: articles });
+        })
+            .sort({ updatedAt: -1 })
+            .lean();
+        return res.json({ success: true, data: articles });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب محتواك.' });
+        console.error('❌ Fetch my articles error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب محتواك.' });
     }
 });
 
-router.get('/articles/:id', async (req, res) => {
+router.get('/articles/:id', optionalProtect, async (req, res) => {
     try {
         const param = String(req.params.id || '').trim();
-        const query = mongoose.Types.ObjectId.isValid(param)
+        if (!param || param.length > 200 || /[\u0000-\u001F\u007F]/.test(param)) {
+            return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+        }
+
+        const query = isValidObjectId(param)
             ? { $or: [{ _id: param }, { slug: param }] }
             : { slug: param };
 
-        const article = await Article.findOne(query);
-        if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
-        res.json({ success: true, data: article });
+        const article = await Article.findOne(query).lean();
+        if (!article) {
+            return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+        }
+
+        if (article.status === 'draft' && !canViewDraft(req, article)) {
+            return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+        }
+
+        return res.json({ success: true, data: article });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب المحتوى.' });
+        console.error('❌ Fetch article error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب المحتوى.' });
     }
 });
 
-router.put('/articles/:id', protect, adminOrSuper, async (req, res) => {
-    try {
-        const article = await Article.findById(req.params.id);
-        if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+router.put(
+    '/articles/:id',
+    protect,
+    adminOrSuper,
+    createZodValidator({ body: articleUpdateSchema }),
+    async (req, res) => {
+        try {
+            if (!isValidObjectId(req.params.id)) {
+                return res.status(400).json({ success: false, error: 'معرّف المحتوى غير صالح.' });
+            }
 
-        const isOwner = article.author && article.author.toString() === req.user.id;
-        if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل محتوى لا يخصك.' });
-        }
+            const article = await Article.findById(req.params.id);
+            if (!article) {
+                return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+            }
 
-        const {
-            articleTitle,
-            articleExcerpt,
-            category,
-            tags,
-            status,
-            sections,
-            contentType,
-            studioType,
-            courseBlueprint,
-            authorId
-        } = req.body;
+            const isOwner = article.author && String(article.author) === String(req.user.id);
+            if (!isOwner && req.user.role !== 'superadmin') {
+                return res.status(403).json({
+                    success: false,
+                    error: 'لا تملك صلاحية تعديل محتوى لا يخصك.'
+                });
+            }
 
-        const cleanTags = Array.isArray(tags)
-            ? tags
-            : String(tags || '').split(',').map(t => t.trim()).filter(Boolean);
+            const data = req.validatedBody;
+            if (data.sections !== undefined) {
+                const check = assertSafeUrlsDeep(data.sections);
+                if (!check.ok) return res.status(400).json({ success: false, error: check.error });
+            }
+            if (data.courseBlueprint !== undefined) {
+                const check = assertSafeUrlsDeep(data.courseBlueprint);
+                if (!check.ok) return res.status(400).json({ success: false, error: check.error });
+            }
 
-        article.articleTitle = articleTitle || article.articleTitle;
-        article.articleExcerpt = articleExcerpt || article.articleExcerpt;
-        article.category = category || article.category;
-        article.tags = cleanTags;
-        if (status) article.status = status;
-        if (contentType) article.contentType = contentType;
-        if (studioType) article.studioType = studioType;
-        if (courseBlueprint !== undefined) article.courseBlueprint = courseBlueprint;
+            if (data.articleTitle !== undefined) article.articleTitle = data.articleTitle;
+            if (data.articleExcerpt !== undefined) article.articleExcerpt = data.articleExcerpt;
+            if (data.category !== undefined) article.category = data.category;
+            if (data.tags !== undefined) article.tags = normalizeTags(data.tags);
+            if (data.status !== undefined) {
+                if (data.status === 'published' && article.status !== 'published' && !article.publishedAt) {
+                    article.publishedAt = new Date();
+                }
+                article.status = data.status;
+            }
+            if (data.contentType !== undefined) article.contentType = data.contentType;
+            if (data.studioType !== undefined) article.studioType = data.studioType;
+            if (data.coverImage !== undefined) article.coverImage = data.coverImage;
+            if (data.courseBlueprint !== undefined) {
+                article.courseBlueprint = normalizeCourseBlueprint(data.courseBlueprint);
+            }
 
-        if (Array.isArray(sections)) {
-            article.sections = sections;
-            article.readingTime = calculateReadingTime(sections);
-        }
+            if (Array.isArray(data.sections)) {
+                article.sections = data.sections;
+                article.readingTime = calculateReadingTime(data.sections);
+            }
 
-        if (req.user.role === 'superadmin' && authorId !== undefined) {
-            const resolved = await resolveAuthorAttribution({
-                authorId,
-                fallbackAuthorName: 'XERIV AutoFactory'
+            if (req.user.role === 'superadmin' && data.authorId !== undefined) {
+                const resolved = await resolveAuthorAttribution({
+                    authorId: data.authorId,
+                    fallbackAuthorName: 'XERIV AutoFactory'
+                });
+                article.author = resolved.author;
+                article.authorId = data.authorId || 'autofactory';
+                article.authorName = resolved.authorName;
+            }
+
+            article.updatedAt = new Date();
+            await article.save();
+
+            const actor = await getAuditActor(req);
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: `تعديل محتوى (المؤلف: ${article.authorName})`,
+                target: article.articleTitle,
+                status: 'success',
+                metadata: { articleId: String(article._id) }
             });
-            article.author = resolved.author;
-            article.authorId = authorId || 'autofactory';
-            article.authorName = resolved.authorName;
+
+            return res.json({ success: true, data: article });
+        } catch (error) {
+            if (error?.statusCode === 400) {
+                return res.status(400).json({ success: false, error: error.message });
+            }
+            console.error('❌ Update article error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر تحديث المحتوى.' });
         }
-
-        article.updatedAt = Date.now();
-        await article.save();
-
-        const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Admin',
-            actorRole: req.user.role,
-            action: `تعديل محتوى (المؤلف: ${article.authorName})`,
-            target: article.articleTitle
-        });
-
-        res.json({ success: true, data: article });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر تحديث المحتوى.' });
     }
-});
+);
 
 router.delete('/articles/:id', protect, adminOrSuper, async (req, res) => {
     try {
-        const article = await Article.findById(req.params.id);
-        if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ success: false, error: 'معرّف المحتوى غير صالح.' });
+        }
 
-        const isOwner = article.author && article.author.toString() === req.user.id;
+        const article = await Article.findById(req.params.id);
+        if (!article) {
+            return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+        }
+
+        const isOwner = article.author && String(article.author) === String(req.user.id);
         if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف محتوى لم تقم بنشره.' });
+            return res.status(403).json({
+                success: false,
+                error: 'لا تملك صلاحية حذف محتوى لم تقم بنشره.'
+            });
         }
 
         const title = article.articleTitle;
+        const deletedId = String(article._id);
         await article.deleteOne();
 
-        const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Admin',
-            actorRole: req.user.role,
+        const actor = await getAuditActor(req);
+        await writeAuditLog(AuditLog, {
+            req,
+            actor,
             action: 'حذف محتوى',
-            target: title
+            target: title,
+            status: 'success',
+            metadata: { articleId: deletedId }
         });
 
-        res.json({ success: true });
+        return res.json({ success: true });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر حذف المحتوى.' });
+        console.error('❌ Delete article error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر حذف المحتوى.' });
     }
 });
 
-// ==========================================
-// 💻 مسارات الأنظمة والبرمجيات (Systems)
-// ==========================================
-
-router.get('/systems', async (req, res) => {
+// مسارات الأنظمة والبرمجيات
+router.get('/systems', async (_req, res) => {
     try {
-        const systems = await System.find().sort({ createdAt: -1 });
-        res.json({ success: true, data: systems });
+        const systems = await System.find({ status: { $ne: 'draft' } })
+            .sort({ createdAt: -1 })
+            .lean();
+        return res.json({ success: true, data: systems });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب الأنظمة.' });
+        console.error('❌ Fetch systems error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب الأنظمة.' });
     }
 });
 
 router.get('/systems/my', protect, adminOrSuper, async (req, res) => {
     try {
-        const systems = await System.find({ author: req.user.id }).sort({ createdAt: -1 });
-        res.json({ success: true, data: systems });
+        const systems = await System.find({ author: req.user.id })
+            .sort({ createdAt: -1 })
+            .lean();
+        return res.json({ success: true, data: systems });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب أنظمتك.' });
+        console.error('❌ Fetch my systems error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب أنظمتك.' });
     }
 });
 
-router.post('/systems', protect, adminOrSuper, async (req, res) => {
-    try {
-        const { title, category, desc, results, tech, iconType } = req.body;
-        if (!title || !category || !desc || !results) {
-            return res.status(400).json({ success: false, error: 'يرجى ملء جميع حقول النظام.' });
+router.post(
+    '/systems',
+    protect,
+    adminOrSuper,
+    createZodValidator({ body: systemCreateSchema }),
+    async (req, res) => {
+        try {
+            const data = req.validatedBody;
+            const actor = await getAuditActor(req);
+
+            const newSystem = await System.create({
+                title: data.title,
+                category: data.category,
+                desc: data.desc,
+                results: data.results,
+                tech: normalizeTags(data.tech),
+                iconType: data.iconType,
+                author: req.user.id,
+                authorName: getUserDisplayName(actor) || 'XERIV Engineer'
+            });
+
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: 'إطلاق نظام برمجي',
+                target: newSystem.title,
+                status: 'success',
+                metadata: { systemId: String(newSystem._id) }
+            });
+
+            return res.status(201).json({ success: true, data: newSystem });
+        } catch (error) {
+            if (error?.name === 'ValidationError') {
+                return res.status(400).json({ success: false, error: 'بيانات النظام غير صالحة.' });
+            }
+            console.error('❌ Create system error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر إضافة النظام.' });
         }
-
-        const authorUser = await User.findById(req.user.id);
-        const newSystem = await System.create({
-            title,
-            category,
-            desc,
-            results,
-            tech: Array.isArray(tech) ? tech : String(tech || '').split(',').map(t => t.trim()).filter(Boolean),
-            iconType: iconType || 'erp',
-            author: req.user.id,
-            authorName: authorUser ? authorUser.fullName : 'XERIV Engineer'
-        });
-
-        await AuditLog.create({
-            actorName: authorUser?.fullName || 'Admin',
-            actorRole: req.user.role,
-            action: 'إطلاق نظام برمجي',
-            target: newSystem.title
-        });
-
-        res.status(201).json({ success: true, data: newSystem });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر إضافة النظام.' });
     }
-});
+);
 
-router.put('/systems/:id', protect, adminOrSuper, async (req, res) => {
-    try {
-        const system = await System.findById(req.params.id);
-        if (!system) return res.status(404).json({ success: false, error: 'النظام غير موجود.' });
+router.put(
+    '/systems/:id',
+    protect,
+    adminOrSuper,
+    createZodValidator({ body: systemUpdateSchema }),
+    async (req, res) => {
+        try {
+            if (!isValidObjectId(req.params.id)) {
+                return res.status(400).json({ success: false, error: 'معرّف النظام غير صالح.' });
+            }
 
-        const isOwner = system.author && system.author.toString() === req.user.id;
-        if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل هذا البرنامج.' });
+            const system = await System.findById(req.params.id);
+            if (!system) {
+                return res.status(404).json({ success: false, error: 'النظام غير موجود.' });
+            }
+
+            const isOwner = system.author && String(system.author) === String(req.user.id);
+            if (!isOwner && req.user.role !== 'superadmin') {
+                return res.status(403).json({
+                    success: false,
+                    error: 'لا تملك صلاحية تعديل هذا البرنامج.'
+                });
+            }
+
+            const data = req.validatedBody;
+            if (data.title !== undefined) system.title = data.title;
+            if (data.category !== undefined) system.category = data.category;
+            if (data.desc !== undefined) system.desc = data.desc;
+            if (data.results !== undefined) system.results = data.results;
+            if (data.iconType !== undefined) system.iconType = data.iconType;
+            if (data.tech !== undefined) system.tech = normalizeTags(data.tech);
+
+            await system.save();
+
+            const actor = await getAuditActor(req);
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: 'تحديث نظام برمجي',
+                target: system.title,
+                status: 'success',
+                metadata: { systemId: String(system._id) }
+            });
+
+            return res.json({ success: true, data: system });
+        } catch (error) {
+            console.error('❌ Update system error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر تحديث النظام.' });
         }
-
-        const { title, category, desc, results, tech, iconType } = req.body;
-        system.title = title || system.title;
-        system.category = category || system.category;
-        system.desc = desc || system.desc;
-        system.results = results || system.results;
-        if (iconType) system.iconType = iconType;
-        if (tech !== undefined) {
-            system.tech = Array.isArray(tech) ? tech : String(tech).split(',').map(t => t.trim()).filter(Boolean);
-        }
-
-        await system.save();
-
-        const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Admin',
-            actorRole: req.user.role,
-            action: 'تحديث نظام برمجي',
-            target: system.title
-        });
-
-        res.json({ success: true, data: system });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر تحديث النظام.' });
     }
-});
+);
 
 router.delete('/systems/:id', protect, adminOrSuper, async (req, res) => {
     try {
-        const system = await System.findById(req.params.id);
-        if (!system) return res.status(404).json({ success: false, error: 'النظام غير موجود.' });
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ success: false, error: 'معرّف النظام غير صالح.' });
+        }
 
-        const isOwner = system.author && system.author.toString() === req.user.id;
+        const system = await System.findById(req.params.id);
+        if (!system) {
+            return res.status(404).json({ success: false, error: 'النظام غير موجود.' });
+        }
+
+        const isOwner = system.author && String(system.author) === String(req.user.id);
         if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف برنامج لم تقم بنشره.' });
+            return res.status(403).json({
+                success: false,
+                error: 'لا تملك صلاحية حذف برنامج لم تقم بنشره.'
+            });
         }
 
         const sysTitle = system.title;
+        const sysId = String(system._id);
         await system.deleteOne();
 
-        const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: actor?.fullName || 'Admin',
-            actorRole: req.user.role,
+        const actor = await getAuditActor(req);
+        await writeAuditLog(AuditLog, {
+            req,
+            actor,
             action: 'حذف نظام برمجي',
-            target: sysTitle
+            target: sysTitle,
+            status: 'success',
+            metadata: { systemId: sysId }
         });
 
-        res.json({ success: true });
+        return res.json({ success: true });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر حذف النظام.' });
+        console.error('❌ Delete system error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر حذف النظام.' });
     }
 });
 
-// ==========================================
-// 🎓 مسارات الكورسات التطبيقية والأدلة البصرية (XERIV Mastery Courses & Decks)
-// ==========================================
-
-const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
+// مسارات الكورسات التطبيقية والأدلة البصرية (Decks)
 const buildDeckSlug = (rawSlug, title) => {
     const base = String(rawSlug || title || 'xeriv-course')
         .trim()
@@ -486,10 +796,11 @@ const buildDeckSlug = (rawSlug, title) => {
         .replace(/[^\u0600-\u06FFa-z0-9\s-]/g, '')
         .replace(/\s+/g, '-')
         .replace(/-+/g, '-')
-        .replace(/^-+|-+$/g, '');
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 120);
 
     if (rawSlug && String(rawSlug).trim() && base) return base;
-    const suffix = Math.floor(10000 + Math.random() * 90000);
+    const suffix = crypto.randomBytes(3).toString('hex');
     return `${base || 'course'}-${suffix}`;
 };
 
@@ -499,18 +810,16 @@ const mapModuleToSlideDeepDive = (mod, fallbackSubtitle = '') => {
         ? mod.stepByStepExecution.map((st) =>
               typeof st === 'string'
                   ? st
-                  : `${st.title ? `${st.title}: ` : ''}${st.instruction || ''}`
+                  : `${st?.title ? `${st.title}: ` : ''}${st?.instruction || ''}`
           )
         : [];
 
     return {
         deepExplanation:
             mod.zeroToHeroConcept?.simpleExplanation || mod.goal || mod.deliverableSummary || '',
-        realWorldScenario:
-            mod.zeroToHeroConcept?.realWorldAnalogy || fallbackSubtitle || '',
+        realWorldScenario: mod.zeroToHeroConcept?.realWorldAnalogy || fallbackSubtitle || '',
         actionableSteps: steps,
-        blueprintTitle:
-            mod.practicalAsset?.filename || mod.practicalAsset?.title || mod.title || '',
+        blueprintTitle: mod.practicalAsset?.filename || mod.practicalAsset?.title || mod.title || '',
         blueprintCode: mod.practicalAsset?.content || '',
         proPitfall: mod.masteryPitfall?.commonMistake
             ? `${mod.masteryPitfall.commonMistake} — الحل: ${mod.masteryPitfall.proSolution || ''}`
@@ -524,19 +833,21 @@ const formatDeckResponse = (doc) => {
     const resolvedCourse =
         obj.course || (obj.blueprint?.version === '2.0-course' ? obj.blueprint : null);
     const modules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
-    const safeImages = Array.isArray(obj.images) ? obj.images.filter(Boolean) : [];
-    const resolvedCoverImage =
-        obj.coverImage ||
-        resolvedCourse?.hero?.coverImage ||
-        safeImages[0] ||
-        '';
+    const safeImages = Array.isArray(obj.images)
+        ? obj.images.filter((img) => isSafeUrl(img, { allowRelative: true, allowEmpty: false }))
+        : [];
+    const rawCover = obj.coverImage || resolvedCourse?.hero?.coverImage || safeImages[0] || '';
+    const resolvedCoverImage = isSafeUrl(rawCover, { allowRelative: true, allowEmpty: false })
+        ? rawCover
+        : '';
 
     return {
         ...obj,
         _id: obj._id,
         id: obj._id,
         contentType: 'deck',
-        title: obj.articleTitle || obj.title || resolvedCourse?.hero?.title || obj.topic || 'كورس تطبيقي',
+        title:
+            obj.articleTitle || obj.title || resolvedCourse?.hero?.title || obj.topic || 'كورس تطبيقي',
         articleTitle:
             obj.articleTitle || obj.title || resolvedCourse?.hero?.title || obj.topic || 'كورس تطبيقي',
         excerpt:
@@ -572,756 +883,734 @@ const formatDeckResponse = (doc) => {
 const findDeckDocument = async (rawIdOrSlug) => {
     let rawParam = String(rawIdOrSlug || '').trim();
     try {
-        rawParam = decodeURIComponent(rawParam);
-    } catch (_) {}
+        rawParam = decodeURIComponent(rawParam).trim();
+    } catch {
+        return { doc: null, model: null, rawParam: '' };
+    }
+
+    if (!rawParam || rawParam.length > 200 || /[\u0000-\u001F\u007F]/.test(rawParam)) {
+        return { doc: null, model: null, rawParam: '' };
+    }
 
     const orConditions = [
         { slug: rawParam },
         { slug: { $regex: new RegExp(`^${escapeRegex(rawParam)}$`, 'i') } }
     ];
 
-    if (mongoose.Types.ObjectId.isValid(rawParam)) {
+    if (isValidObjectId(rawParam)) {
         orConditions.unshift({ _id: rawParam });
     }
 
-    const tailMatch = rawParam.match(/([a-z0-9-]+-\d+)$/i) || rawParam.match(/(-\d+)$/);
-    if (tailMatch && tailMatch[1]) {
-        orConditions.push({
-            slug: { $regex: new RegExp(`${escapeRegex(tailMatch[1])}$`, 'i') }
-        });
-    }
-
-    const baseSlug = rawParam.replace(/-\d+$/, '');
-    if (baseSlug) {
-        orConditions.push({
-            slug: { $regex: new RegExp(`^${escapeRegex(baseSlug)}(-\\d+)?$`, 'i') }
-        });
-
-        const titlePattern = baseSlug
-            .split('-')
-            .filter(Boolean)
-            .map(escapeRegex)
-            .join('\\s+');
-
-        if (titlePattern) {
-            const titleRegex = new RegExp(titlePattern, 'i');
-            orConditions.push(
-                { articleTitle: titleRegex },
-                { title: titleRegex },
-                { topic: titleRegex }
-            );
-        }
-    }
-
-    if (Deck) {
-        try {
-            const fromDeck = await Deck.findOne({ $or: orConditions }).sort({ createdAt: -1 }).lean();
-            if (fromDeck) return { doc: fromDeck, model: Deck, rawParam };
-        } catch (_) {}
-    }
+    const fromDeck = await Deck.findOne({ $or: orConditions }).sort({ createdAt: -1 }).lean();
+    if (fromDeck) return { doc: fromDeck, model: Deck, rawParam };
 
     const fromArticle = await Article.findOne({ contentType: 'deck', $or: orConditions })
         .sort({ createdAt: -1 })
         .lean();
-
     if (fromArticle) return { doc: fromArticle, model: Article, rawParam };
 
     return { doc: null, model: null, rawParam };
 };
 
-// 1. جلب جميع الكورسات والأدلة التطبيقية المنشورة
-router.get('/decks', async (req, res) => {
+router.get('/decks', async (_req, res) => {
     try {
-        let fromDecks = [];
-        if (Deck) {
-            try {
-                fromDecks = await Deck.find({ status: { $ne: 'draft' } })
-                    .sort({ isFeatured: -1, createdAt: -1 })
-                    .limit(50)
-                    .lean();
-            } catch (_) {
-                fromDecks = [];
-            }
-        }
+        const [fromDecks, fromArticles] = await Promise.all([
+            Deck.find({ status: { $ne: 'draft' } })
+                .sort({ isFeatured: -1, createdAt: -1 })
+                .limit(50)
+                .lean(),
+            Article.find({ contentType: 'deck', status: { $ne: 'draft' } })
+                .sort({ isFeatured: -1, createdAt: -1 })
+                .limit(50)
+                .lean()
+        ]);
 
-        const fromArticles = await Article.find({
-            contentType: 'deck',
-            status: { $ne: 'draft' }
-        })
-            .sort({ isFeatured: -1, createdAt: -1 })
-            .limit(50)
-            .lean();
-
-        const mergedMap = new Map();
-        [...fromDecks, ...fromArticles].forEach((item) => {
-            mergedMap.set(String(item._id), formatDeckResponse(item));
-        });
-
-        res.json({
+        return res.json({
             success: true,
-            data: Array.from(mergedMap.values())
+            data: deduplicateDecksBySlug([...fromDecks, ...fromArticles])
         });
     } catch (error) {
-        console.error('❌ خطأ في جلب الكورسات والأدلة التطبيقية:', error);
-        res.status(500).json({ success: false, error: 'تعذر جلب الكورسات التطبيقية.' });
+        console.error('❌ خطأ في جلب الكورسات والأدلة التطبيقية:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب الكورسات التطبيقية.' });
     }
 });
 
-// 2. جلب الكورسات التطبيقية الخاصة بالمؤلف الحالي (للوحة الأدمن والاستوديو)
 router.get('/decks/my', protect, adminOrSuper, async (req, res) => {
     try {
-        let fromDecks = [];
-        if (Deck) {
-            try {
-                fromDecks = await Deck.find({ author: req.user.id })
-                    .sort({ updatedAt: -1, createdAt: -1 })
-                    .lean();
-            } catch (_) {
-                fromDecks = [];
-            }
-        }
+        const [fromDecks, fromArticles] = await Promise.all([
+            Deck.find({ author: req.user.id }).sort({ updatedAt: -1, createdAt: -1 }).lean(),
+            Article.find({ author: req.user.id, contentType: 'deck' })
+                .sort({ updatedAt: -1, createdAt: -1 })
+                .lean()
+        ]);
 
-        const fromArticles = await Article.find({
-            author: req.user.id,
-            contentType: 'deck'
-        })
-            .sort({ updatedAt: -1, createdAt: -1 })
-            .lean();
-
-        const mergedMap = new Map();
-        [...fromDecks, ...fromArticles].forEach((item) => {
-            mergedMap.set(String(item._id), formatDeckResponse(item));
-        });
-
-        res.json({
+        return res.json({
             success: true,
-            data: Array.from(mergedMap.values())
+            data: deduplicateDecksBySlug([...fromDecks, ...fromArticles])
         });
     } catch (error) {
-        console.error('❌ خطأ في جلب كورساتك التطبيقية:', error);
-        res.status(500).json({ success: false, error: 'تعذر جلب كورساتك التطبيقية.' });
+        console.error('❌ خطأ في جلب كورساتك التطبيقية:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب كورساتك التطبيقية.' });
     }
 });
 
-// 3. استقبال ونشر كورس تطبيقي متكامل (من الاستوديو أو جسر AutoFactory)
-router.post('/decks', async (req, res) => {
-    try {
-        const {
-            title,
-            articleTitle,
-            sourceTitle,
-            slug,
-            excerpt,
-            articleExcerpt,
-            topic,
-            keyword,
-            triggerKeyword,
-            caption,
-            category,
-            tags,
-            slides,
-            images,
-            coverImage,
-            course,
-            courseMode,
-            strategyType,
-            blueprint,
-            archetype,
-            isEnriched,
-            enrichedProvider,
-            forgeCourseUrl,
-            pulseArticleUrl,
-            campaignDraft,
-            status,
-            authorId,
-            authorEmail,
-            author,
-            authorName: customAuthorName
-        } = req.body;
+router.post(
+    '/decks',
+    protectOrAutomation,
+    createZodValidator({ body: deckCreateSchema }),
+    async (req, res) => {
+        try {
+            const data = req.validatedBody;
 
-        const resolvedCourse =
-            course || (blueprint?.version === '2.0-course' || Array.isArray(blueprint?.modules) ? blueprint : null);
+            for (const field of [data.slides, data.course, data.blueprint, data.campaignDraft]) {
+                const check = assertSafeUrlsDeep(field);
+                if (!check.ok) {
+                    return res.status(400).json({ success: false, error: check.error });
+                }
+            }
 
-        const resolvedTitle =
-            title ||
-            articleTitle ||
-            resolvedCourse?.hero?.title ||
-            blueprint?.hero?.title ||
-            sourceTitle ||
-            topic;
+            const resolvedCourse =
+                data.course ||
+                (data.blueprint?.version === '2.0-course' || Array.isArray(data.blueprint?.modules)
+                    ? { ...data.blueprint }
+                    : null);
 
-        if (!resolvedTitle) {
-            return res.status(400).json({ success: false, error: 'عنوان الكورس أو الدليل مطلوب.' });
-        }
+            const resolvedTitle =
+                data.title ||
+                data.articleTitle ||
+                resolvedCourse?.hero?.title ||
+                data.blueprint?.hero?.title ||
+                data.sourceTitle ||
+                data.topic;
 
-        const safeImages = Array.isArray(images) ? images.filter(Boolean) : [];
-        const resolvedCoverImage =
-            (coverImage ? String(coverImage).trim() : '') ||
-            resolvedCourse?.hero?.coverImage ||
-            safeImages[0] ||
-            '';
+            if (!resolvedTitle) {
+                return res.status(400).json({ success: false, error: 'عنوان الكورس أو الدليل مطلوب.' });
+            }
 
-        if (resolvedCourse && resolvedCourse.hero && !resolvedCourse.hero.coverImage && resolvedCoverImage) {
-            resolvedCourse.hero.coverImage = resolvedCoverImage;
-        }
+            const safeImages = Array.isArray(data.images)
+                ? data.images
+                      .map((img) => String(img || '').trim())
+                      .filter((img) => img && isSafeUrl(img, { allowRelative: true, allowEmpty: false }))
+                : [];
 
-        let safeSlides = Array.isArray(slides) ? slides : [];
-        const courseModules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
+            const rawCover =
+                data.coverImage || resolvedCourse?.hero?.coverImage || safeImages[0] || '';
+            const resolvedCoverImage = isSafeUrl(rawCover, { allowRelative: true, allowEmpty: true })
+                ? rawCover
+                : '';
 
-        if (courseModules.length > 0) {
-            if (safeSlides.length === 0) {
-                safeSlides = courseModules.map((mod, idx) => ({
-                    slideNumber: mod.sourceSlideNumber || idx + 1,
-                    title: mod.title,
-                    text: mod.goal || mod.deliverableSummary || '',
-                    deepDive: mapModuleToSlideDeepDive(mod, resolvedCourse?.hero?.subtitle || '')
-                }));
-            } else {
-                safeSlides = safeSlides.map((slide, idx) => {
-                    const matchedModule =
-                        courseModules.find((m) => Number(m.sourceSlideNumber) === Number(slide.slideNumber)) ||
-                        courseModules[idx] ||
-                        null;
+            if (
+                resolvedCourse &&
+                resolvedCourse.hero &&
+                typeof resolvedCourse.hero === 'object' &&
+                !resolvedCourse.hero.coverImage &&
+                resolvedCoverImage
+            ) {
+                resolvedCourse.hero.coverImage = resolvedCoverImage;
+            }
 
-                    if (matchedModule && !slide.deepDive) {
-                        return {
-                            ...slide,
-                            deepDive: mapModuleToSlideDeepDive(matchedModule, resolvedCourse?.hero?.subtitle || '')
-                        };
-                    }
-                    return slide;
+            let safeSlides = Array.isArray(data.slides) ? data.slides : [];
+            const courseModules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
+
+            if (courseModules.length > 0) {
+                if (safeSlides.length === 0) {
+                    safeSlides = courseModules.map((mod, idx) => ({
+                        slideNumber: mod.sourceSlideNumber || idx + 1,
+                        title: mod.title,
+                        text: mod.goal || mod.deliverableSummary || '',
+                        deepDive: mapModuleToSlideDeepDive(mod, resolvedCourse?.hero?.subtitle || '')
+                    }));
+                } else {
+                    safeSlides = safeSlides.map((slide, idx) => {
+                        const matchedModule =
+                            courseModules.find(
+                                (m) => Number(m.sourceSlideNumber) === Number(slide.slideNumber)
+                            ) ||
+                            courseModules[idx] ||
+                            null;
+
+                        if (matchedModule && !slide.deepDive) {
+                            return {
+                                ...slide,
+                                deepDive: mapModuleToSlideDeepDive(
+                                    matchedModule,
+                                    resolvedCourse?.hero?.subtitle || ''
+                                )
+                            };
+                        }
+                        return slide;
+                    });
+                }
+            } else if (safeSlides.length === 0 && data.blueprint && Array.isArray(data.blueprint.phases)) {
+                const arsenal = Array.isArray(data.blueprint.copyPasteArsenal)
+                    ? data.blueprint.copyPasteArsenal
+                    : [];
+                safeSlides = data.blueprint.phases.map((phase, idx) => {
+                    const tasks = Array.isArray(phase?.tasks) ? phase.tasks : [];
+                    const steps = tasks
+                        .map((t) => (typeof t === 'string' ? t : t?.title || ''))
+                        .filter(Boolean);
+                    const art = arsenal[idx] || null;
+                    return {
+                        title: phase?.timeframe
+                            ? `${phase.timeframe} — ${phase.title}`
+                            : phase?.title || `المرحلة ${idx + 1}`,
+                        text: phase?.subtitle || phase?.summary || phase?.description || '',
+                        deepDive: {
+                            deepExplanation: phase?.description || phase?.summary || phase?.title || '',
+                            realWorldScenario: data.blueprint?.hero?.subtitle || '',
+                            actionableSteps: steps,
+                            blueprintTitle: art?.title || '',
+                            blueprintCode: art?.code || art?.prompt || art?.template || art?.content || '',
+                            proPitfall: phase?.pitfall || ''
+                        }
+                    };
                 });
             }
-        } else if (safeSlides.length === 0 && blueprint && Array.isArray(blueprint.phases)) {
-            const arsenal = Array.isArray(blueprint.copyPasteArsenal) ? blueprint.copyPasteArsenal : [];
-            safeSlides = blueprint.phases.map((phase, idx) => {
-                const tasks = Array.isArray(phase.tasks) ? phase.tasks : [];
-                const steps = tasks.map((t) => (typeof t === 'string' ? t : t.title || '')).filter(Boolean);
-                const art = arsenal[idx] || null;
-                return {
-                    title: phase.timeframe ? `${phase.timeframe} — ${phase.title}` : (phase.title || `المرحلة ${idx + 1}`),
-                    text: phase.subtitle || phase.summary || phase.description || '',
-                    deepDive: {
-                        deepExplanation: phase.description || phase.summary || phase.title || '',
-                        realWorldScenario: blueprint.hero?.subtitle || '',
-                        actionableSteps: steps,
-                        blueprintTitle: art?.title || '',
-                        blueprintCode: art?.code || art?.prompt || art?.template || art?.content || '',
-                        proPitfall: phase.pitfall || ''
-                    }
-                };
-            });
-        }
 
-        if (safeImages.length === 0 && safeSlides.length === 0 && !resolvedCourse && !blueprint && !resolvedCoverImage) {
-            return res.status(400).json({
-                success: false,
-                error: 'بيانات الكورس ناقصة: يجب توفير وحدات الكورس (course) أو الشرائح (slides).'
-            });
-        }
-
-        const resolvedSlug = buildDeckSlug(slug, resolvedTitle);
-        const resolvedKeyword =
-            triggerKeyword ||
-            keyword ||
-            resolvedCourse?.hero?.keyword ||
-            resolvedCourse?.keyword ||
-            blueprint?.hero?.keyword ||
-            'XERIV';
-
-        const resolvedCourseMode =
-            courseMode ||
-            resolvedCourse?.courseMode ||
-            archetype ||
-            blueprint?.archetype ||
-            'build_track';
-
-        const resolvedStrategyType =
-            strategyType || resolvedCourse?.strategyType || 'custom';
-
-        const resolvedTargetOutcome =
-            resolvedCourse?.hero?.targetOutcome || '';
-
-        const incomingAuthorName =
-            customAuthorName ||
-            (typeof author === 'string' ? author : author?.name) ||
-            'غربي محمد الشريف';
-
-        let callerUser = null;
-        let actorRole = 'automation';
-
-        const authHeader = req.headers.authorization;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            try {
-                const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
-                if (decoded.role !== 'admin' && decoded.role !== 'superadmin') {
-                    return res.status(403).json({ success: false, error: 'غير مصرح لك بنشر الكورسات.' });
-                }
-                callerUser = await User.findById(decoded.id);
-                actorRole = decoded.role;
-            } catch {
-                return res.status(401).json({ success: false, error: 'توكن غير صالح.' });
+            if (
+                safeImages.length === 0 &&
+                safeSlides.length === 0 &&
+                !resolvedCourse &&
+                !data.blueprint &&
+                !resolvedCoverImage
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'بيانات الكورس ناقصة: يجب توفير وحدات الكورس (course) أو الشرائح (slides).'
+                });
             }
-        }
 
-        let resolved = { author: null, authorName: incomingAuthorName };
-        let assignedBy = incomingAuthorName;
+            const actor = await getAuditActor(req);
+            const assignedBy = req.isAutomation ? 'XERIV AutoFactory' : getUserDisplayName(actor);
+            const incomingAuthorName =
+                data.authorName ||
+                (typeof data.author === 'string' ? data.author : data.author?.name) ||
+                'XERIV AutoFactory';
 
-        if (callerUser) {
-            assignedBy = getUserDisplayName(callerUser);
-            if (actorRole === 'superadmin' && (authorId || authorEmail)) {
+            let resolved;
+            if (req.isAutomation) {
                 resolved = await resolveAuthorAttribution({
-                    authorId,
-                    authorEmail,
+                    authorId: data.authorId,
+                    authorEmail: data.authorEmail,
+                    fallbackAuthorName: incomingAuthorName
+                });
+            } else if (req.user.role === 'superadmin' && (data.authorId || data.authorEmail)) {
+                resolved = await resolveAuthorAttribution({
+                    authorId: data.authorId,
+                    authorEmail: data.authorEmail,
                     fallbackAuthorName: incomingAuthorName
                 });
             } else {
-                resolved = { author: callerUser._id, authorName: assignedBy };
+                resolved = { author: req.user.id, authorName: assignedBy };
             }
-        } else {
-            resolved = await resolveAuthorAttribution({
-                authorId,
-                authorEmail,
-                fallbackAuthorName: incomingAuthorName
-            });
-        }
 
-        const cleanTags = Array.isArray(tags)
-            ? tags
-            : String(tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+            const resolvedSlug = buildDeckSlug(data.slug, resolvedTitle);
+            const resolvedKeyword =
+                data.triggerKeyword ||
+                data.keyword ||
+                resolvedCourse?.hero?.keyword ||
+                resolvedCourse?.keyword ||
+                data.blueprint?.hero?.keyword ||
+                'XERIV';
 
-        const slidesAlreadyEnriched =
-            Boolean(isEnriched) ||
-            courseModules.length > 0 ||
-            (safeSlides.length > 0 &&
-                safeSlides.every(
-                    (s) =>
-                        s?.deepDive &&
-                        typeof s.deepDive.deepExplanation === 'string' &&
-                        s.deepDive.deepExplanation.length > 5
-                ));
+            const resolvedCourseMode =
+                data.courseMode ||
+                resolvedCourse?.courseMode ||
+                data.archetype ||
+                data.blueprint?.archetype ||
+                'build_track';
 
-        const resolvedExcerpt =
-            excerpt ||
-            articleExcerpt ||
-            resolvedCourse?.hero?.subtitle ||
-            blueprint?.hero?.subtitle ||
-            caption ||
-            topic ||
-            'كورس تطبيقي متدرج من الصفر حتى الاحتراف على منصة XERIV';
+            const resolvedStrategyType =
+                data.strategyType || resolvedCourse?.strategyType || 'custom';
 
-        const payload = {
-            title: resolvedTitle,
-            articleTitle: resolvedTitle,
-            slug: resolvedSlug,
-            excerpt: resolvedExcerpt,
-            articleExcerpt: resolvedExcerpt,
-            category: category || 'كورسات وأدلة XERIV التطبيقية',
-            tags: cleanTags,
-            status: status === 'draft' ? 'draft' : 'published',
-            contentType: 'deck',
-            studioType: 'visual_deck',
-            topic: topic || sourceTitle || resolvedKeyword || resolvedTitle,
-            triggerKeyword: resolvedKeyword,
-            caption: caption || '',
-            slides: safeSlides,
-            images: safeImages,
-            coverImage: resolvedCoverImage,
+            const resolvedTargetOutcome =
+                data.targetOutcome || resolvedCourse?.hero?.targetOutcome || '';
 
-            course: resolvedCourse,
-            courseMode: resolvedCourseMode,
-            strategyType: resolvedStrategyType,
-            targetOutcome: resolvedTargetOutcome,
-            modulesCount: courseModules.length,
+            const slidesAlreadyEnriched =
+                Boolean(data.isEnriched) ||
+                courseModules.length > 0 ||
+                (safeSlides.length > 0 &&
+                    safeSlides.every(
+                        (s) =>
+                            s?.deepDive &&
+                            typeof s.deepDive.deepExplanation === 'string' &&
+                            s.deepDive.deepExplanation.length > 5
+                    ));
 
-            blueprint: blueprint || resolvedCourse || null,
-            archetype: resolvedCourseMode,
+            const resolvedExcerpt =
+                data.excerpt ||
+                data.articleExcerpt ||
+                resolvedCourse?.hero?.subtitle ||
+                data.blueprint?.hero?.subtitle ||
+                data.caption ||
+                data.topic ||
+                'كورس تطبيقي متدرج من الصفر حتى الاحتراف على منصة XERIV';
 
-            isEnriched: slidesAlreadyEnriched,
-            enrichedProvider: slidesAlreadyEnriched
-                ? enrichedProvider || (courseModules.length > 0 ? 'xeriv-course-compiler-v2' : 'autofactory-blueprint')
-                : '',
-            enrichedAt: slidesAlreadyEnriched ? new Date() : null,
-            forgeCourseUrl: forgeCourseUrl || null,
-            pulseArticleUrl: pulseArticleUrl || null,
-            campaignDraft: campaignDraft || null,
-            author: resolved.author,
-            authorId: authorId || 'autofactory',
-            authorName: resolved.authorName,
-            assignedBy
-        };
+            const payload = {
+                title: resolvedTitle,
+                articleTitle: resolvedTitle,
+                slug: resolvedSlug,
+                excerpt: resolvedExcerpt,
+                articleExcerpt: resolvedExcerpt,
+                category: data.category || 'كورسات وأدلة XERIV التطبيقية',
+                tags: normalizeTags(data.tags),
+                status: data.status === 'draft' ? 'draft' : 'published',
+                contentType: 'deck',
+                studioType: 'visual_deck',
+                topic: data.topic || data.sourceTitle || resolvedKeyword || resolvedTitle,
+                triggerKeyword: resolvedKeyword,
+                caption: data.caption || '',
+                slides: safeSlides,
+                images: safeImages,
+                coverImage: resolvedCoverImage,
+                course: resolvedCourse,
+                courseMode: resolvedCourseMode,
+                strategyType: resolvedStrategyType,
+                targetOutcome: resolvedTargetOutcome,
+                modulesCount: courseModules.length,
+                blueprint: data.blueprint || resolvedCourse || null,
+                archetype: resolvedCourseMode,
+                isEnriched: slidesAlreadyEnriched,
+                enrichedProvider: slidesAlreadyEnriched
+                    ? data.enrichedProvider ||
+                      (courseModules.length > 0 ? 'xeriv-course-compiler-v2' : 'autofactory-blueprint')
+                    : '',
+                enrichedAt: slidesAlreadyEnriched ? new Date() : null,
+                forgeCourseUrl: data.forgeCourseUrl || null,
+                pulseArticleUrl: data.pulseArticleUrl || null,
+                campaignDraft: data.campaignDraft || null,
+                author: resolved.author,
+                authorId: req.isAutomation
+                    ? data.authorId || 'autofactory'
+                    : req.user.role === 'superadmin' && data.authorId
+                    ? data.authorId
+                    : String(req.user.id),
+                authorName: resolved.authorName,
+                assignedBy
+            };
 
-        let deckDoc = null;
-        if (Deck) {
-            try {
-                deckDoc = await Deck.create(payload);
-            } catch (deckErr) {
-                console.warn('⚠️ تعذر الحفظ في Deck، جاري الحفظ في Article:', deckErr.message);
-            }
-        }
-        if (!deckDoc) {
-            deckDoc = await Article.create(payload);
-        }
+            const deckDoc = await Deck.create(payload);
 
-        try {
-            await AuditLog.create({
-                actorName: assignedBy,
-                actorRole,
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
                 action: `نشر كورس تطبيقي (${resolvedCourseMode}) مسند إلى (${resolved.authorName})`,
-                target: resolvedTitle
+                target: resolvedTitle,
+                status: 'success',
+                metadata: { deckId: String(deckDoc._id), slug: resolvedSlug }
             });
-        } catch (auditErr) {
-            console.warn('⚠️ تعذر تسجيل AuditLog:', auditErr.message);
-        }
 
-        const formattedDeck = formatDeckResponse(deckDoc);
-        console.log(
-            `🎓 تم حفظ [XERIV Course] بنجاح في MongoDB: "${resolvedTitle}" | الوحدات: ${courseModules.length} | ID: ${deckDoc._id}`
-        );
+            const formattedDeck = formatDeckResponse(deckDoc);
+            const webBase = getPublicWebBase();
+            const deckPath = `/decks/${deckDoc._id}`;
+            const fullUrl = webBase ? `${webBase}${deckPath}` : deckPath;
 
-        res.status(201).json({
-            success: true,
-            articleId: deckDoc._id,
-            deckId: deckDoc._id,
-            slug: resolvedSlug,
-            deck: formattedDeck,
-            data: formattedDeck,
-            deckUrl: `http://localhost:5173/decks/${deckDoc._id}`,
-            publicUrl: `http://localhost:5173/decks/${deckDoc._id}`
-        });
-    } catch (error) {
-        console.error('❌ خطأ في حفظ الكورس التطبيقي:', error);
-        res.status(500).json({ success: false, error: error.message || 'تعذر حفظ الكورس التطبيقي.' });
-    }
-});
-
-// 4. جلب كورس أو دليل بصري واحد (يجب أن يأتي بعد /decks/my)
-router.get('/decks/:id', async (req, res) => {
-    try {
-        const { doc, rawParam } = await findDeckDocument(req.params.id);
-
-        if (!doc) {
-            console.warn(`⚠️ [404 Course/Deck Not Found] Param: "${rawParam}"`);
-            return res.status(404).json({
-                success: false,
-                error: `الكورس أو الدليل غير موجود: ${rawParam}`
+            return res.status(201).json({
+                success: true,
+                articleId: deckDoc._id,
+                deckId: deckDoc._id,
+                slug: resolvedSlug,
+                deck: formattedDeck,
+                data: formattedDeck,
+                deckUrl: fullUrl,
+                publicUrl: fullUrl
             });
-        }
-
-        res.json({ success: true, data: formatDeckResponse(doc) });
-    } catch (error) {
-        console.error('❌ خطأ في جلب تفاصيل الكورس:', error);
-        res.status(500).json({ success: false, error: 'تعذر جلب تفاصيل الكورس.' });
-    }
-});
-
-// 5. تعديل كورس تطبيقي أو دليل بصري بالكامل (من الاستوديو أو لوحة السوبر أدمن)
-router.put('/decks/:id', protect, adminOrSuper, async (req, res) => {
-    try {
-        const { doc, model, rawParam } = await findDeckDocument(req.params.id);
-        if (!doc || !model) {
-            return res.status(404).json({ success: false, error: `الكورس أو الدليل غير موجود: ${rawParam}` });
-        }
-
-        const isOwner = doc.author && String(doc.author) === String(req.user.id);
-        if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية تعديل كورس لا يخصك.' });
-        }
-
-        const {
-            title,
-            articleTitle,
-            excerpt,
-            articleExcerpt,
-            category,
-            tags,
-            status,
-            topic,
-            keyword,
-            triggerKeyword,
-            caption,
-            slides,
-            images,
-            coverImage,
-            course,
-            courseMode,
-            strategyType,
-            targetOutcome,
-            blueprint,
-            forgeCourseUrl,
-            pulseArticleUrl,
-            campaignDraft,
-            authorId,
-            authorEmail,
-            authorName: customAuthorName
-        } = req.body;
-
-        const resolvedCourse =
-            course !== undefined
-                ? course
-                : blueprint !== undefined && (blueprint?.version === '2.0-course' || Array.isArray(blueprint?.modules))
-                ? blueprint
-                : doc.course || (doc.blueprint?.version === '2.0-course' ? doc.blueprint : null);
-
-        const courseModules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
-
-        const resolvedTitle =
-            title ||
-            articleTitle ||
-            resolvedCourse?.hero?.title ||
-            doc.articleTitle ||
-            doc.title;
-
-        const resolvedExcerpt =
-            excerpt !== undefined
-                ? excerpt
-                : articleExcerpt !== undefined
-                ? articleExcerpt
-                : resolvedCourse?.hero?.subtitle || doc.articleExcerpt || doc.excerpt || '';
-
-        const resolvedKeyword =
-            triggerKeyword ||
-            keyword ||
-            resolvedCourse?.hero?.keyword ||
-            doc.triggerKeyword ||
-            'XERIV';
-
-        const resolvedCourseMode =
-            courseMode || resolvedCourse?.courseMode || doc.courseMode || 'build_track';
-
-        const resolvedStrategyType =
-            strategyType || resolvedCourse?.strategyType || doc.strategyType || 'custom';
-
-        const resolvedTargetOutcome =
-            targetOutcome !== undefined
-                ? targetOutcome
-                : resolvedCourse?.hero?.targetOutcome || doc.targetOutcome || '';
-
-        const safeImages = Array.isArray(images)
-            ? images.filter(Boolean)
-            : Array.isArray(doc.images)
-            ? doc.images.filter(Boolean)
-            : [];
-
-        const resolvedCoverImage =
-            coverImage !== undefined
-                ? String(coverImage || '').trim()
-                : resolvedCourse?.hero?.coverImage ||
-                  doc.coverImage ||
-                  safeImages[0] ||
-                  '';
-
-        if (resolvedCourse && resolvedCourse.hero && !resolvedCourse.hero.coverImage && resolvedCoverImage) {
-            resolvedCourse.hero.coverImage = resolvedCoverImage;
-        }
-
-        let safeSlides = Array.isArray(slides) ? slides : Array.isArray(doc.slides) ? doc.slides : [];
-        if (courseModules.length > 0) {
-            if (Array.isArray(slides) && slides.length > 0) {
-                safeSlides = slides.map((slide, idx) => {
-                    const matchedModule =
-                        courseModules.find((m) => Number(m.sourceSlideNumber) === Number(slide.slideNumber)) ||
-                        courseModules[idx] ||
-                        null;
-                    if (matchedModule) {
-                        return {
-                            ...slide,
-                            title: slide.title || matchedModule.title,
-                            text: slide.text || matchedModule.goal || matchedModule.deliverableSummary || '',
-                            deepDive: slide.deepDive || mapModuleToSlideDeepDive(matchedModule, resolvedExcerpt)
-                        };
-                    }
-                    return slide;
-                });
-            } else {
-                safeSlides = courseModules.map((mod, idx) => ({
-                    slideNumber: mod.sourceSlideNumber || idx + 1,
-                    title: mod.title,
-                    text: mod.goal || mod.deliverableSummary || '',
-                    deepDive: mapModuleToSlideDeepDive(mod, resolvedExcerpt)
-                }));
+        } catch (error) {
+            if (error?.statusCode === 400) {
+                return res.status(400).json({ success: false, error: error.message });
             }
+            if (error?.code === 11000) {
+                return res.status(409).json({
+                    success: false,
+                    error: 'يوجد كورس أو دليل بنفس المعرّف (slug) مسبقاً.'
+                });
+            }
+            if (error?.name === 'ValidationError') {
+                return res.status(400).json({
+                    success: false,
+                    error: 'بيانات الكورس لا تطابق قواعد التحقق.'
+                });
+            }
+            console.error('❌ خطأ في حفظ الكورس التطبيقي:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر حفظ الكورس التطبيقي.' });
+        }
+    }
+);
+
+router.get('/decks/:id', optionalProtect, async (req, res) => {
+    try {
+        const { doc } = await findDeckDocument(req.params.id);
+        if (!doc) {
+            return res.status(404).json({ success: false, error: 'الكورس أو الدليل غير موجود.' });
+        }
+        if (doc.status === 'draft' && !canViewDraft(req, doc)) {
+            return res.status(404).json({ success: false, error: 'الكورس أو الدليل غير موجود.' });
         }
 
-        const cleanTags =
-            tags !== undefined
-                ? Array.isArray(tags)
-                    ? tags
-                    : String(tags || '').split(',').map((t) => t.trim()).filter(Boolean)
-                : doc.tags || [];
-
-        const updatePayload = {
-            title: resolvedTitle,
-            articleTitle: resolvedTitle,
-            excerpt: resolvedExcerpt,
-            articleExcerpt: resolvedExcerpt,
-            category: category || doc.category || 'كورسات وأدلة XERIV التطبيقية',
-            tags: cleanTags,
-            status: status || doc.status || 'published',
-            topic: topic || resolvedTitle,
-            triggerKeyword: resolvedKeyword,
-            caption: caption !== undefined ? caption : doc.caption || '',
-            slides: safeSlides,
-            images: safeImages,
-            coverImage: resolvedCoverImage,
-            course: resolvedCourse,
-            courseMode: resolvedCourseMode,
-            strategyType: resolvedStrategyType,
-            targetOutcome: resolvedTargetOutcome,
-            modulesCount: courseModules.length,
-            blueprint: blueprint !== undefined ? blueprint : resolvedCourse,
-            archetype: resolvedCourseMode,
-            isEnriched: courseModules.length > 0 ? true : doc.isEnriched,
-            updatedAt: new Date()
-        };
-
-        if (forgeCourseUrl !== undefined) updatePayload.forgeCourseUrl = forgeCourseUrl;
-        if (pulseArticleUrl !== undefined) updatePayload.pulseArticleUrl = pulseArticleUrl;
-        if (campaignDraft !== undefined) updatePayload.campaignDraft = campaignDraft;
-
-        if (req.user.role === 'superadmin' && (authorId !== undefined || authorEmail !== undefined)) {
-            const resolvedAuth = await resolveAuthorAttribution({
-                authorId,
-                authorEmail,
-                fallbackAuthorName: customAuthorName || doc.authorName || 'XERIV AutoFactory'
-            });
-            updatePayload.author = resolvedAuth.author;
-            updatePayload.authorId = authorId || 'autofactory';
-            updatePayload.authorName = resolvedAuth.authorName;
-        }
-
-        const updatedDoc = await model
-            .findByIdAndUpdate(doc._id, { $set: updatePayload }, { new: true, strict: false })
-            .lean();
-
-        const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: getUserDisplayName(actor) || 'Admin',
-            actorRole: req.user.role,
-            action: `تعديل كورس تطبيقي (المؤلف: ${updatePayload.authorName || doc.authorName})`,
-            target: resolvedTitle
-        });
-
-        res.json({ success: true, data: formatDeckResponse(updatedDoc) });
+        return res.json({ success: true, data: formatDeckResponse(doc) });
     } catch (error) {
-        console.error('❌ خطأ في تحديث الكورس التطبيقي:', error);
-        res.status(500).json({ success: false, error: error.message || 'تعذر تحديث الكورس التطبيقي.' });
+        console.error('❌ خطأ في جلب تفاصيل الكورس:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب تفاصيل الكورس.' });
     }
 });
 
-// 6. حذف كورس تطبيقي أو دليل بصري
-router.delete('/decks/:id', protect, adminOrSuper, async (req, res) => {
-    try {
-        const { doc, model, rawParam } = await findDeckDocument(req.params.id);
-        if (!doc || !model) {
-            return res.status(404).json({ success: false, error: `الكورس أو الدليل غير موجود: ${rawParam}` });
-        }
+router.put(
+    '/decks/:id',
+    protect,
+    adminOrSuper,
+    createZodValidator({ body: deckUpdateSchema }),
+    async (req, res) => {
+        try {
+            const { doc, model } = await findDeckDocument(req.params.id);
+            if (!doc || !model) {
+                return res.status(404).json({ success: false, error: 'الكورس أو الدليل غير موجود.' });
+            }
 
-        const isOwner = doc.author && String(doc.author) === String(req.user.id);
-        if (!isOwner && req.user.role !== 'superadmin') {
-            return res.status(403).json({ success: false, error: 'لا تملك صلاحية حذف كورس لم تقم بنشره.' });
-        }
+            const isOwner = doc.author && String(doc.author) === String(req.user.id);
+            if (!isOwner && req.user.role !== 'superadmin') {
+                return res.status(403).json({
+                    success: false,
+                    error: 'لا تملك صلاحية تعديل كورس لا يخصك.'
+                });
+            }
 
-        const targetTitle = doc.articleTitle || doc.title || 'كورس تطبيقي';
-        await model.findByIdAndDelete(doc._id);
+            const data = req.validatedBody;
+            for (const field of [data.slides, data.course, data.blueprint, data.campaignDraft]) {
+                if (field !== undefined) {
+                    const check = assertSafeUrlsDeep(field);
+                    if (!check.ok) {
+                        return res.status(400).json({ success: false, error: check.error });
+                    }
+                }
+            }
 
-        const actor = await User.findById(req.user.id);
-        await AuditLog.create({
-            actorName: getUserDisplayName(actor) || 'Admin',
-            actorRole: req.user.role,
-            action: 'حذف كورس تطبيقي',
-            target: targetTitle
-        });
+            const resolvedCourse =
+                data.course !== undefined
+                    ? data.course
+                    : data.blueprint !== undefined &&
+                      (data.blueprint?.version === '2.0-course' ||
+                          Array.isArray(data.blueprint?.modules))
+                    ? data.blueprint
+                    : doc.course || (doc.blueprint?.version === '2.0-course' ? doc.blueprint : null);
 
-        res.json({ success: true });
-    } catch (error) {
-        console.error('❌ خطأ في حذف الكورس التطبيقي:', error);
-        res.status(500).json({ success: false, error: 'تعذر حذف الكورس التطبيقي.' });
-    }
-});
+            const courseModules = Array.isArray(resolvedCourse?.modules) ? resolvedCourse.modules : [];
+            const resolvedTitle =
+                data.title ||
+                data.articleTitle ||
+                resolvedCourse?.hero?.title ||
+                doc.articleTitle ||
+                doc.title;
 
-// 7. تعميق الشرائح القديمة أو إعادة التوليد بالذكاء الاصطناعي
-const activeEnrichments = new Map();
+            const resolvedExcerpt =
+                data.excerpt !== undefined
+                    ? data.excerpt
+                    : data.articleExcerpt !== undefined
+                    ? data.articleExcerpt
+                    : resolvedCourse?.hero?.subtitle || doc.articleExcerpt || doc.excerpt || '';
 
-router.post('/decks/:id/enrich', async (req, res) => {
-    try {
-        const force = Boolean(req.body?.force);
-        const { doc, model, rawParam } = await findDeckDocument(req.params.id);
+            const resolvedKeyword =
+                data.triggerKeyword ||
+                data.keyword ||
+                resolvedCourse?.hero?.keyword ||
+                doc.triggerKeyword ||
+                'XERIV';
 
-        if (!doc || !model) {
-            return res.status(404).json({ success: false, error: `الدليل غير موجود: ${rawParam}` });
-        }
+            const resolvedCourseMode =
+                data.courseMode || resolvedCourse?.courseMode || doc.courseMode || 'build_track';
+            const resolvedStrategyType =
+                data.strategyType || resolvedCourse?.strategyType || doc.strategyType || 'custom';
+            const resolvedTargetOutcome =
+                data.targetOutcome !== undefined
+                    ? data.targetOutcome
+                    : resolvedCourse?.hero?.targetOutcome || doc.targetOutcome || '';
 
-        if (doc.course && Array.isArray(doc.course.modules) && doc.course.modules.length > 0 && !force) {
-            return res.json({ success: true, cached: true, data: formatDeckResponse(doc) });
-        }
+            const safeImages = Array.isArray(data.images)
+                ? data.images
+                      .map((img) => String(img || '').trim())
+                      .filter((img) => img && isSafeUrl(img, { allowRelative: true, allowEmpty: false }))
+                : Array.isArray(doc.images)
+                ? doc.images.filter(Boolean)
+                : [];
 
-        const existingSlides = Array.isArray(doc.slides) ? doc.slides : [];
-        if (existingSlides.length === 0) {
-            return res.status(400).json({ success: false, error: 'لا توجد نصوص شرائح (slides) لتعميقها.' });
-        }
+            const rawCover =
+                data.coverImage !== undefined
+                    ? String(data.coverImage || '').trim()
+                    : resolvedCourse?.hero?.coverImage || doc.coverImage || safeImages[0] || '';
+            const resolvedCoverImage = isSafeUrl(rawCover, { allowRelative: true, allowEmpty: true })
+                ? rawCover
+                : '';
 
-        const alreadyEnriched = existingSlides.every(
-            (s) => s?.deepDive && typeof s.deepDive.deepExplanation === 'string' && s.deepDive.deepExplanation.length > 10
-        );
+            if (
+                resolvedCourse &&
+                resolvedCourse.hero &&
+                typeof resolvedCourse.hero === 'object' &&
+                !resolvedCourse.hero.coverImage &&
+                resolvedCoverImage
+            ) {
+                resolvedCourse.hero.coverImage = resolvedCoverImage;
+            }
 
-        if (alreadyEnriched && !force) {
-            return res.json({ success: true, cached: true, data: formatDeckResponse(doc) });
-        }
+            let safeSlides = Array.isArray(data.slides)
+                ? data.slides
+                : Array.isArray(doc.slides)
+                ? doc.slides
+                : [];
+            if (courseModules.length > 0) {
+                if (Array.isArray(data.slides) && data.slides.length > 0) {
+                    safeSlides = data.slides.map((slide, idx) => {
+                        const matchedModule =
+                            courseModules.find(
+                                (m) => Number(m.sourceSlideNumber) === Number(slide.slideNumber)
+                            ) ||
+                            courseModules[idx] ||
+                            null;
+                        if (matchedModule) {
+                            return {
+                                ...slide,
+                                title: slide.title || matchedModule.title,
+                                text:
+                                    slide.text ||
+                                    matchedModule.goal ||
+                                    matchedModule.deliverableSummary ||
+                                    '',
+                                deepDive:
+                                    slide.deepDive ||
+                                    mapModuleToSlideDeepDive(matchedModule, resolvedExcerpt)
+                            };
+                        }
+                        return slide;
+                    });
+                } else {
+                    safeSlides = courseModules.map((mod, idx) => ({
+                        slideNumber: mod.sourceSlideNumber || idx + 1,
+                        title: mod.title,
+                        text: mod.goal || mod.deliverableSummary || '',
+                        deepDive: mapModuleToSlideDeepDive(mod, resolvedExcerpt)
+                    }));
+                }
+            }
 
-        const lockKey = String(doc._id);
-        if (activeEnrichments.has(lockKey)) {
-            const sharedResult = await activeEnrichments.get(lockKey);
-            return res.json(sharedResult);
-        }
+            const updatePayload = {
+                title: resolvedTitle,
+                articleTitle: resolvedTitle,
+                excerpt: resolvedExcerpt,
+                articleExcerpt: resolvedExcerpt,
+                category: data.category || doc.category || 'كورسات وأدلة XERIV التطبيقية',
+                tags: data.tags !== undefined ? normalizeTags(data.tags) : doc.tags || [],
+                status: data.status || doc.status || 'published',
+                topic: data.topic || resolvedTitle,
+                triggerKeyword: resolvedKeyword,
+                caption: data.caption !== undefined ? data.caption : doc.caption || '',
+                slides: safeSlides,
+                images: safeImages,
+                coverImage: resolvedCoverImage,
+                course: resolvedCourse,
+                courseMode: resolvedCourseMode,
+                strategyType: resolvedStrategyType,
+                targetOutcome: resolvedTargetOutcome,
+                modulesCount: courseModules.length,
+                blueprint: data.blueprint !== undefined ? data.blueprint : resolvedCourse,
+                archetype: resolvedCourseMode,
+                isEnriched: courseModules.length > 0 ? true : doc.isEnriched,
+                updatedAt: new Date()
+            };
 
-        const enrichmentPromise = (async () => {
-            const { enrichedSlides, provider } = await enrichDeckSlides({
-                title: doc.articleTitle || doc.title || doc.topic,
-                topic: doc.topic,
-                category: doc.category,
-                excerpt: doc.articleExcerpt || doc.excerpt || doc.caption,
-                slides: existingSlides
-            });
+            if (data.forgeCourseUrl !== undefined) updatePayload.forgeCourseUrl = data.forgeCourseUrl;
+            if (data.pulseArticleUrl !== undefined) updatePayload.pulseArticleUrl = data.pulseArticleUrl;
+            if (data.campaignDraft !== undefined) updatePayload.campaignDraft = data.campaignDraft;
+
+            if (
+                req.user.role === 'superadmin' &&
+                (data.authorId !== undefined || data.authorEmail !== undefined)
+            ) {
+                const resolvedAuth = await resolveAuthorAttribution({
+                    authorId: data.authorId,
+                    authorEmail: data.authorEmail,
+                    fallbackAuthorName: data.authorName || doc.authorName || 'XERIV AutoFactory'
+                });
+                updatePayload.author = resolvedAuth.author;
+                updatePayload.authorId = data.authorId || 'autofactory';
+                updatePayload.authorName = resolvedAuth.authorName;
+            }
 
             const updatedDoc = await model
                 .findByIdAndUpdate(
                     doc._id,
-                    {
-                        $set: {
-                            slides: enrichedSlides,
-                            isEnriched: true,
-                            enrichedProvider: provider,
-                            enrichedAt: new Date()
-                        }
-                    },
-                    { new: true, strict: false }
+                    { $set: updatePayload },
+                    { returnDocument: 'after' }
                 )
                 .lean();
 
-            console.log(`🧠 [Deck Enriched] "${doc.articleTitle || doc.title}" | Provider: ${provider}`);
-            return {
-                success: true,
-                cached: false,
-                provider,
-                data: formatDeckResponse(updatedDoc || { ...doc, slides: enrichedSlides })
-            };
-        })();
+            const actor = await getAuditActor(req);
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: `تعديل كورس تطبيقي (المؤلف: ${updatePayload.authorName || doc.authorName})`,
+                target: resolvedTitle,
+                status: 'success',
+                metadata: { deckId: String(doc._id) }
+            });
 
-        activeEnrichments.set(lockKey, enrichmentPromise);
-        try {
-            const result = await enrichmentPromise;
-            return res.json(result);
-        } finally {
-            activeEnrichments.delete(lockKey);
+            return res.json({ success: true, data: formatDeckResponse(updatedDoc) });
+        } catch (error) {
+            if (error?.statusCode === 400) {
+                return res.status(400).json({ success: false, error: error.message });
+            }
+            console.error('❌ خطأ في تحديث الكورس التطبيقي:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر تحديث الكورس التطبيقي.' });
         }
-    } catch (error) {
-        console.error('❌ خطأ في المسار التوليدي لتعميق الشرائح:', error);
-        res.status(500).json({
-            success: false,
-            error: error.message || 'تعذر توليد التفاصيل الهندسية للشرائح.'
+    }
+);
+
+router.delete('/decks/:id', protect, adminOrSuper, async (req, res) => {
+    try {
+        const { doc, model } = await findDeckDocument(req.params.id);
+        if (!doc || !model) {
+            return res.status(404).json({ success: false, error: 'الكورس أو الدليل غير موجود.' });
+        }
+
+        const isOwner = doc.author && String(doc.author) === String(req.user.id);
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({
+                success: false,
+                error: 'لا تملك صلاحية حذف كورس لم تقم بنشره.'
+            });
+        }
+
+        const targetTitle = doc.articleTitle || doc.title || 'كورس تطبيقي';
+        const deletedId = String(doc._id);
+        await model.findByIdAndDelete(doc._id);
+
+        const actor = await getAuditActor(req);
+        await writeAuditLog(AuditLog, {
+            req,
+            actor,
+            action: 'حذف كورس تطبيقي',
+            target: targetTitle,
+            status: 'success',
+            metadata: { deckId: deletedId }
         });
+
+        return res.json({ success: true });
+    } catch (error) {
+        console.error('❌ خطأ في حذف الكورس التطبيقي:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر حذف الكورس التطبيقي.' });
     }
 });
+
+const activeEnrichments = new Map();
+
+router.post(
+    '/decks/:id/enrich',
+    protect,
+    adminOrSuper,
+    aiEnrichLimiter,
+    createZodValidator({ body: enrichBodySchema }),
+    async (req, res) => {
+        try {
+            const { force } = req.validatedBody;
+            const { doc, model } = await findDeckDocument(req.params.id);
+
+            if (!doc || !model) {
+                return res.status(404).json({ success: false, error: 'الدليل غير موجود.' });
+            }
+
+            const isOwner = doc.author && String(doc.author) === String(req.user.id);
+            if (!isOwner && req.user.role !== 'superadmin') {
+                return res.status(403).json({
+                    success: false,
+                    error: 'لا تملك صلاحية تعميق كورس لا يخصك.'
+                });
+            }
+
+            if (doc.course && Array.isArray(doc.course.modules) && doc.course.modules.length > 0 && !force) {
+                return res.json({ success: true, cached: true, data: formatDeckResponse(doc) });
+            }
+
+            const existingSlides = Array.isArray(doc.slides) ? doc.slides : [];
+            if (existingSlides.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'لا توجد نصوص شرائح (slides) لتعميقها.'
+                });
+            }
+
+            const alreadyEnriched = existingSlides.every(
+                (s) =>
+                    s?.deepDive &&
+                    typeof s.deepDive.deepExplanation === 'string' &&
+                    s.deepDive.deepExplanation.length > 10
+            );
+
+            if (alreadyEnriched && !force) {
+                return res.json({ success: true, cached: true, data: formatDeckResponse(doc) });
+            }
+
+            const lockKey = String(doc._id);
+            if (activeEnrichments.has(lockKey)) {
+                const sharedResult = await activeEnrichments.get(lockKey);
+                return res.json(sharedResult);
+            }
+
+            const actor = await getAuditActor(req);
+
+            const enrichmentPromise = (async () => {
+                const { enrichedSlides, provider } = await enrichDeckSlides({
+                    title: doc.articleTitle || doc.title || doc.topic,
+                    topic: doc.topic,
+                    category: doc.category,
+                    excerpt: doc.articleExcerpt || doc.excerpt || doc.caption,
+                    slides: existingSlides
+                });
+
+                const updatedDoc = await model
+                    .findByIdAndUpdate(
+                        doc._id,
+                        {
+                            $set: {
+                                slides: enrichedSlides,
+                                isEnriched: true,
+                                enrichedProvider: provider,
+                                enrichedAt: new Date()
+                            }
+                        },
+                        { returnDocument: 'after' }
+                    )
+                    .lean();
+
+                await writeAuditLog(AuditLog, {
+                    req,
+                    actor,
+                    action: 'تعميق دليل بصري بالذكاء الاصطناعي',
+                    target: doc.articleTitle || doc.title || String(doc._id),
+                    status: 'success',
+                    metadata: { deckId: String(doc._id), provider, force }
+                });
+
+                return {
+                    success: true,
+                    cached: false,
+                    provider,
+                    data: formatDeckResponse(updatedDoc || { ...doc, slides: enrichedSlides })
+                };
+            })();
+
+            activeEnrichments.set(lockKey, enrichmentPromise);
+            try {
+                const result = await enrichmentPromise;
+                return res.json(result);
+            } finally {
+                activeEnrichments.delete(lockKey);
+            }
+        } catch (error) {
+            console.error('❌ خطأ في المسار التوليدي لتعميق الشرائح:', error.message);
+            return res.status(500).json({
+                success: false,
+                error: 'تعذر توليد التفاصيل الهندسية للشرائح.'
+            });
+        }
+    }
+);
 
 module.exports = router;

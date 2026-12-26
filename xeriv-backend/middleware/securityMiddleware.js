@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const BRACKET_DANGEROUS_RE = /\[\s*(\$|__proto__|constructor|prototype)/i;
@@ -347,6 +347,13 @@ const redactSensitiveMetadata = (value, depth = 0, seen = new WeakSet()) => {
 };
 
 // تسجيل تدقيق أمني موحد مع IP و User-Agent وحذف الحقول الحساسة
+const normalizeAuditStatus = (status) => {
+    if (status === 'success' || status === 'failure' || status === 'denied') return status;
+    if (status === 'failed' || status === 'error') return 'failure';
+    if (status === 'blocked' || status === 'forbidden' || status === 'unauthorized') return 'denied';
+    return 'success';
+};
+
 const writeAuditLog = async (
     AuditLog,
     { req, actor, action, target, status = 'success', metadata = null }
@@ -365,7 +372,7 @@ const writeAuditLog = async (
             ).slice(0, 40),
             action: String(action || '').slice(0, 200),
             target: String(target || '').slice(0, 240),
-            status,
+            status: normalizeAuditStatus(status),
             ip: String(req?.ip || '').slice(0, 64),
             userAgent: String(req?.headers?.['user-agent'] || '').slice(0, 240),
             metadata: safeMetadata

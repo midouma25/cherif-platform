@@ -1,112 +1,364 @@
 const express = require('express');
-const crypto = require('crypto');
+const { z } = require('zod');
 const User = require('../models/User');
 const Article = require('../models/Article');
 const Deck = require('../models/Deck');
-const { protect, adminOnly } = require('../middleware/authMiddleware');
+const AuditLog = require('../models/AuditLog');
+const { protect, adminOnly, superAdminOnly } = require('../middleware/authMiddleware');
+const {
+    sensitiveLimiter,
+    generateLicenseKey,
+    createZodValidator,
+    writeAuditLog
+} = require('../middleware/securityMiddleware');
 
 const router = express.Router();
 
-// حماية جميع مسارات الأدمن بطبقتي التحقق
+const OBJECT_ID_RE = /^[a-fA-F0-9]{24}$/;
+const MAX_EXP = 10_000_000;
+const LICENSE_EXP_BONUS = 500;
+const MAX_KEY_RETRIES = 5;
+
+const isValidObjectId = (val) => OBJECT_ID_RE.test(String(val || '').trim());
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const USER_PUBLIC_PROJECTION =
+    '-password -googleId -tokenVersion -failedLoginAttempts -lockUntil -courseProgress -readArticles -savedArticles -__v';
+
+const getAuditActor = async (req) => {
+    const u = await User.findById(req.user.id).select('fullName email role').lean();
+    return u || { id: req.user.id, fullName: 'Admin', role: req.user.role };
+};
+
+const listUsersQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).max(10000).optional().default(1),
+    limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+    q: z.string().trim().max(100).optional().default('')
+});
+
+const roleSchema = z.object({
+    role: z.enum(['client', 'admin'], { error: 'صلاحية غير صالحة.' })
+});
+
+const licenseSchema = z.object({
+    systemName: z
+        .string({ error: 'اسم النظام مطلوب.' })
+        .trim()
+        .min(2, { error: 'اسم النظام يجب أن يكون بين 2 و150 حرفاً.' })
+        .max(150, { error: 'اسم النظام يجب أن يكون بين 2 و150 حرفاً.' })
+});
+
 router.use(protect, adminOnly);
 
-// 1. إحصائيات النظام الشاملة
-router.get('/stats', async (req, res) => {
+router.get('/stats', async (_req, res) => {
     try {
-        const totalUsers = await User.countDocuments();
-        const totalAdmins = await User.countDocuments({ role: 'admin' });
-        const totalArticles = await Article.countDocuments({ contentType: { $ne: 'deck' } });
-        const deckModelCount = Deck ? await Deck.countDocuments().catch(() => 0) : 0;
-        const articleDeckCount = await Article.countDocuments({ contentType: 'deck' });
-        const totalDecks = deckModelCount + articleDeckCount;
-        const usersWithLicenses = await User.find({ 'licenses.0': { $exists: true } });
-        const totalLicenses = usersWithLicenses.reduce((acc, u) => acc + u.licenses.length, 0);
+        const [
+            totalUsers,
+            totalAdmins,
+            totalSuperAdmins,
+            totalArticles,
+            deckDocs,
+            articleDeckDocs,
+            licenseAgg
+        ] = await Promise.all([
+            User.countDocuments(),
+            User.countDocuments({ role: 'admin' }),
+            User.countDocuments({ role: 'superadmin' }),
+            Article.countDocuments({ contentType: { $ne: 'deck' } }),
+            Deck.find().select('_id slug').lean(),
+            Article.find({ contentType: 'deck' }).select('_id slug').lean(),
+            User.aggregate([
+                { $project: { count: { $size: { $ifNull: ['$licenses', []] } } } },
+                { $group: { _id: null, total: { $sum: '$count' } } }
+            ])
+        ]);
 
-        res.json({
+        const uniqueDecks = new Set();
+        for (const d of [...deckDocs, ...articleDeckDocs]) {
+            uniqueDecks.add(String(d.slug || '').trim().toLowerCase() || String(d._id));
+        }
+
+        return res.json({
             success: true,
-            stats: { totalUsers, totalAdmins, totalArticles, totalDecks, totalLicenses }
+            stats: {
+                totalUsers,
+                totalAdmins,
+                totalSuperAdmins,
+                totalArticles,
+                totalDecks: uniqueDecks.size,
+                totalLicenses: licenseAgg?.[0]?.total || 0
+            }
         });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب الإحصائيات.' });
+        console.error('❌ Admin stats error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر جلب الإحصائيات.' });
     }
 });
 
-// 2. جلب جميع المستخدمين
-router.get('/users', async (req, res) => {
-    try {
-        const users = await User.find().select('-password').sort({ createdAt: -1 });
-        res.json({ success: true, users });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر جلب قائمة المستخدمين.' });
-    }
-});
+router.get(
+    '/users',
+    createZodValidator({ query: listUsersQuerySchema }),
+    async (req, res) => {
+        try {
+            const { page, limit, q } = req.validatedQuery;
+            const filter = {};
+            if (q) {
+                const safeRegex = new RegExp(escapeRegex(q), 'i');
+                filter.$or = [
+                    { fullName: safeRegex },
+                    { email: safeRegex },
+                    { companyName: safeRegex }
+                ];
+            }
 
-// 3. تغيير صلاحية مستخدم (Client <-> Admin)
-router.patch('/users/:id/role', async (req, res) => {
-    try {
-        const { role } = req.body;
-        if (!['client', 'admin'].includes(role)) {
-            return res.status(400).json({ success: false, error: 'صلاحية غير صالحة.' });
+            const [users, total] = await Promise.all([
+                User.find(filter)
+                    .select(USER_PUBLIC_PROJECTION)
+                    .sort({ createdAt: -1 })
+                    .skip((page - 1) * limit)
+                    .limit(limit)
+                    .lean(),
+                User.countDocuments(filter)
+            ]);
+
+            return res.json({
+                success: true,
+                users,
+                pagination: {
+                    page,
+                    limit,
+                    total,
+                    totalPages: Math.max(1, Math.ceil(total / limit))
+                }
+            });
+        } catch (error) {
+            console.error('❌ Admin list users error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر جلب قائمة المستخدمين.' });
         }
-
-        const user = await User.findByIdAndUpdate(
-            req.params.id,
-            { role },
-            { returnDocument: 'after' }
-        ).select('-password');
-
-        res.json({ success: true, user });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'فشل تحديث الصلاحية.' });
     }
-});
+);
 
-// 4. إصدار وتفعيل ترخيص B2B جديد لعميل
-router.post('/users/:id/licenses', async (req, res) => {
-    try {
-        const { systemName } = req.body;
-        if (!systemName) {
-            return res.status(400).json({ success: false, error: 'اسم النظام مطلوب.' });
+router.patch(
+    '/users/:id/role',
+    superAdminOnly,
+    sensitiveLimiter,
+    createZodValidator({ body: roleSchema }),
+    async (req, res) => {
+        try {
+            if (!isValidObjectId(req.params.id)) {
+                return res.status(400).json({ success: false, error: 'معرّف المستخدم غير صالح.' });
+            }
+            if (req.params.id === req.user.id) {
+                return res.status(400).json({ success: false, error: 'لا يمكنك تعديل رتبة حسابك بنفسك.' });
+            }
+
+            const { role } = req.validatedBody;
+            const target = await User.findById(req.params.id).select('role email').lean();
+            if (!target) {
+                return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+            }
+            if (target.role === 'superadmin') {
+                return res.status(403).json({
+                    success: false,
+                    error: 'تعديل رتبة السوبر أدمن متاح فقط عبر لوحة القيادة المركزية.'
+                });
+            }
+
+            const user = await User.findByIdAndUpdate(
+                req.params.id,
+                { $set: { role }, $inc: { tokenVersion: 1 } },
+                { returnDocument: 'after' }
+            )
+                .select(USER_PUBLIC_PROJECTION)
+                .lean();
+
+            const actor = await getAuditActor(req);
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: `تغيير رتبة إلى ${role}`,
+                target: target.email,
+                status: 'success',
+                metadata: { targetUserId: req.params.id, previousRole: target.role, nextRole: role }
+            });
+
+            return res.json({ success: true, user });
+        } catch (error) {
+            console.error('❌ Admin role update error:', error.message);
+            return res.status(500).json({ success: false, error: 'فشل تحديث الصلاحية.' });
         }
-
-        const randomBlock = crypto.randomBytes(3).toString('hex').toUpperCase();
-        const licenseKey = `XRV-${Math.floor(1000 + Math.random() * 9000)}-${randomBlock}-2026`;
-
-        const user = await User.findById(req.params.id);
-        if (!user) return res.status(404).json({ success: false, error: 'العميل غير موجود.' });
-
-        user.licenses.push({ systemName, licenseKey, status: 'active' });
-        user.exp += 500;
-        await user.save();
-
-        const userSafe = await User.findById(user._id).select('-password');
-        res.json({ success: true, user: userSafe, licenseKey });
-    } catch (error) {
-        res.status(500).json({ success: false, error: 'فشل إصدار الترخيص.' });
     }
-});
+);
 
-// 5. حذف مقال أو كراش كورس من Pulse / Forge
+router.post(
+    '/users/:id/licenses',
+    sensitiveLimiter,
+    createZodValidator({ body: licenseSchema }),
+    async (req, res) => {
+        try {
+            if (!isValidObjectId(req.params.id)) {
+                return res.status(400).json({ success: false, error: 'معرّف العميل غير صالح.' });
+            }
+
+            const { systemName } = req.validatedBody;
+            let updatedUser = null;
+            let issuedKey = '';
+
+            for (let attempt = 0; attempt < MAX_KEY_RETRIES; attempt += 1) {
+                const candidate = await User.findById(req.params.id).select('isActive exp').lean();
+                if (!candidate) {
+                    return res.status(404).json({ success: false, error: 'العميل غير موجود.' });
+                }
+                if (candidate.isActive === false) {
+                    return res.status(403).json({
+                        success: false,
+                        error: 'لا يمكن إصدار ترخيص لحساب معلّق.'
+                    });
+                }
+
+                const currentExp = Number(candidate.exp || 0);
+                const incBy = Math.max(0, Math.min(LICENSE_EXP_BONUS, MAX_EXP - currentExp));
+                const licenseKey = generateLicenseKey();
+
+                const updateOps = {
+                    $push: {
+                        licenses: {
+                            systemName,
+                            licenseKey,
+                            status: 'active',
+                            issuedAt: new Date()
+                        }
+                    }
+                };
+                if (incBy > 0) updateOps.$inc = { exp: incBy };
+
+                try {
+                    const result = await User.findOneAndUpdate(
+                        {
+                            _id: req.params.id,
+                            isActive: { $ne: false },
+                            exp: { $lte: MAX_EXP - incBy }
+                        },
+                        updateOps,
+                        { returnDocument: 'after' }
+                    )
+                        .select(USER_PUBLIC_PROJECTION)
+                        .lean();
+
+                    if (result) {
+                        updatedUser = result;
+                        issuedKey = licenseKey;
+                        break;
+                    }
+                } catch (err) {
+                    if (err?.code === 11000 && attempt < MAX_KEY_RETRIES - 1) continue;
+                    throw err;
+                }
+            }
+
+            if (!updatedUser) {
+                return res.status(409).json({
+                    success: false,
+                    error: 'تعذر توليد مفتاح ترخيص فريد بعد عدة محاولات. أعد المحاولة.'
+                });
+            }
+
+            const actor = await getAuditActor(req);
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: `إصدار ترخيص (${systemName})`,
+                target: updatedUser.email,
+                status: 'success',
+                metadata: { targetUserId: req.params.id }
+            });
+
+            return res.json({ success: true, user: updatedUser, licenseKey: issuedKey });
+        } catch (error) {
+            console.error('❌ Admin license issue error:', error.message);
+            return res.status(500).json({ success: false, error: 'فشل إصدار الترخيص.' });
+        }
+    }
+);
+
 router.delete('/articles/:id', async (req, res) => {
     try {
-        await Article.findByIdAndDelete(req.params.id);
-        res.json({ success: true });
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ success: false, error: 'معرّف المحتوى غير صالح.' });
+        }
+
+        const article = await Article.findById(req.params.id);
+        if (!article) {
+            return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
+        }
+
+        const isOwner = article.author && String(article.author) === String(req.user.id);
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({
+                success: false,
+                error: 'لا تملك صلاحية حذف محتوى لم تقم بنشره.'
+            });
+        }
+
+        const title = article.articleTitle;
+        await article.deleteOne();
+
+        const actor = await getAuditActor(req);
+        await writeAuditLog(AuditLog, {
+            req,
+            actor,
+            action: 'حذف محتوى (Admin)',
+            target: title,
+            status: 'success',
+            metadata: { articleId: req.params.id }
+        });
+
+        return res.json({ success: true });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر حذف المحتوى.' });
+        console.error('❌ Admin delete article error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر حذف المحتوى.' });
     }
 });
 
-// 6. حذف كورس تطبيقي أو دليل بصري (Decks)
 router.delete('/decks/:id', async (req, res) => {
     try {
-        if (Deck) {
-            const deletedDeck = await Deck.findByIdAndDelete(req.params.id);
-            if (deletedDeck) return res.json({ success: true });
+        if (!isValidObjectId(req.params.id)) {
+            return res.status(400).json({ success: false, error: 'معرّف الكورس غير صالح.' });
         }
-        await Article.findOneAndDelete({ _id: req.params.id, contentType: 'deck' });
-        res.json({ success: true });
+
+        let targetDoc = await Deck.findById(req.params.id);
+        if (!targetDoc) {
+            targetDoc = await Article.findOne({ _id: req.params.id, contentType: 'deck' });
+        }
+        if (!targetDoc) {
+            return res.status(404).json({ success: false, error: 'الكورس التطبيقي غير موجود.' });
+        }
+
+        const isOwner = targetDoc.author && String(targetDoc.author) === String(req.user.id);
+        if (!isOwner && req.user.role !== 'superadmin') {
+            return res.status(403).json({
+                success: false,
+                error: 'لا تملك صلاحية حذف كورس لم تقم بنشره.'
+            });
+        }
+
+        const title = targetDoc.articleTitle || targetDoc.title || 'كورس تطبيقي';
+        await targetDoc.deleteOne();
+
+        const actor = await getAuditActor(req);
+        await writeAuditLog(AuditLog, {
+            req,
+            actor,
+            action: 'حذف كورس تطبيقي (Admin)',
+            target: title,
+            status: 'success',
+            metadata: { deckId: req.params.id }
+        });
+
+        return res.json({ success: true });
     } catch (error) {
-        res.status(500).json({ success: false, error: 'تعذر حذف الكورس التطبيقي.' });
+        console.error('❌ Admin delete deck error:', error.message);
+        return res.status(500).json({ success: false, error: 'تعذر حذف الكورس التطبيقي.' });
     }
 });
 

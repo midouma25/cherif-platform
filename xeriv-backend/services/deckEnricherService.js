@@ -115,7 +115,9 @@ ${JSON.stringify(compactSlides, null, 2)}
 
 const callGemini = async (prompt, apiKey) => {
     const model = assertSafeModel(process.env.GEMINI_MODEL || 'gemini-2.5-flash');
-    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(model)}:generateContent`;
+
+    
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
     const response = await fetch(url, {
         method: 'POST',
@@ -213,7 +215,7 @@ const enrichDeckSlides = async ({ title, topic, category, excerpt, slides = [] }
                 callOpenAICompatible({
                     prompt,
                     apiKey: process.env.OPENROUTER_API_KEY,
-                    baseUrl: '[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)',
+                    baseUrl: 'https://openrouter.ai/api/v1',
                     model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash',
                     extraHeaders: {
                         'HTTP-Referer': getPublicReferer(),
@@ -229,7 +231,7 @@ const enrichDeckSlides = async ({ title, topic, category, excerpt, slides = [] }
                 callOpenAICompatible({
                     prompt,
                     apiKey: process.env.OPENAI_API_KEY,
-                    baseUrl: '[https://api.openai.com/v1](https://api.openai.com/v1)',
+                    baseUrl: 'https://api.openai.com/v1',
                     model: process.env.OPENAI_MODEL || 'gpt-4o-mini'
                 })
         });
@@ -241,7 +243,7 @@ const enrichDeckSlides = async ({ title, topic, category, excerpt, slides = [] }
                 callOpenAICompatible({
                     prompt,
                     apiKey: process.env.GROQ_API_KEY,
-                    baseUrl: '[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)',
+                    baseUrl: 'https://api.groq.com/openai/v1',
                     model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile'
                 })
         });
