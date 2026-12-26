@@ -4,55 +4,145 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const helmet = require('helmet');
 const path = require('path');
+const { z } = require('zod');
+
+const {
+    guardRequestKeys,
+    sanitizeBody,
+    globalLimiter,
+    isSafeUrl
+} = require('./middleware/securityMiddleware');
+
+// 1. فحص Fail-Fast للمتغيرات البيئية باستخدام Zod 4 قبل تحميل المسارات
+const WEAK_SECRETS = new Set([
+    'secret',
+    'jwt_secret',
+    'changeme',
+    'your-secret-key',
+    'replace-me',
+    'xeriv-secret',
+    '12345678901234567890123456789012'
+]);
+
+const envSchema = z.object({
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(5001),
+    MONGO_URI: z.string().trim().min(1, { error: 'MONGO_URI مفقود.' }),
+    JWT_SECRET: z
+        .string()
+        .min(32, { error: 'JWT_SECRET يجب أن يكون بطول 32 حرفاً على الأقل.' })
+        .refine((v) => !WEAK_SECRETS.has(v.trim().toLowerCase()), {
+            error: 'JWT_SECRET قيمة تجريبية ضعيفة غير مسموح بها.'
+        }),
+    AUTOMATION_API_KEY: z.string().optional().default(''),
+    ALLOWED_ORIGINS: z.string().optional().default(''),
+    PUBLIC_API_URL: z.string().optional().default(''),
+    PUBLIC_WEB_URL: z.string().optional().default(''),
+    PLATFORM_PUBLIC_URL: z.string().optional().default(''),
+    TRUST_PROXY: z.string().optional().default('')
+});
+
+const parsedEnv = envSchema.safeParse(process.env);
+if (!parsedEnv.success) {
+    console.error('🚨 خطأ قاتل في إعدادات البيئة عند الإقلاع:');
+    for (const issue of parsedEnv.error.issues) {
+        console.error(`  - ${issue.path.join('.') || 'ENV'}: ${issue.message}`);
+    }
+    process.exit(1);
+}
+
+const env = parsedEnv.data;
+const isProd = env.NODE_ENV === 'production';
+
+if (env.AUTOMATION_API_KEY && env.AUTOMATION_API_KEY.trim().length < 32) {
+    console.error('🚨 خطأ قاتل: AUTOMATION_API_KEY مُعرَّف لكنه أقصر من 32 حرفاً.');
+    process.exit(1);
+}
+
+if (isProd) {
+    const prodErrors = [];
+    if (env.AUTOMATION_API_KEY.trim().length < 32) {
+        prodErrors.push('AUTOMATION_API_KEY مطلوب بطول 32 حرفاً على الأقل في الإنتاج.');
+    }
+    if (!env.ALLOWED_ORIGINS.trim()) {
+        prodErrors.push('ALLOWED_ORIGINS مطلوب في الإنتاج.');
+    }
+    const apiBase = (env.PUBLIC_API_URL || env.PLATFORM_PUBLIC_URL).trim();
+    const webBase = (env.PUBLIC_WEB_URL || env.PLATFORM_PUBLIC_URL).trim();
+    if (!apiBase || !isSafeUrl(apiBase, { allowRelative: false, allowEmpty: false })) {
+        prodErrors.push('PUBLIC_API_URL (أو PLATFORM_PUBLIC_URL) يجب أن يكون رابط HTTPS صالحاً في الإنتاج.');
+    }
+    if (!webBase || !isSafeUrl(webBase, { allowRelative: false, allowEmpty: false })) {
+        prodErrors.push('PUBLIC_WEB_URL (أو PLATFORM_PUBLIC_URL) يجب أن يكون رابط HTTPS صالحاً في الإنتاج.');
+    }
+    if (prodErrors.length > 0) {
+        console.error('🚨 خطأ قاتل في إعدادات الإنتاج:');
+        for (const msg of prodErrors) console.error(`  - ${msg}`);
+        process.exit(1);
+    }
+}
 
 const authRoutes = require('./routes/authRoutes');
+const accountRoutes = require('./routes/accountRoutes');
 const contentRoutes = require('./routes/contentRoutes');
 const superAdminRoutes = require('./routes/superAdminRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
 const xerivMediaRoutes = require('./routes/xerivMediaRoutes');
-const { sanitizeBody, globalLimiter } = require('./middleware/securityMiddleware');
 
-// 1. فحص المتغيرات الحرجة عند الإقلاع
-if (!process.env.MONGO_URI || !process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    console.error('🚨 خطأ قاتل: عرّف MONGO_URI و JWT_SECRET (بطول 32 حرفاً على الأقل) داخل .env');
-    process.exit(1);
-}
-
-const isProd = process.env.NODE_ENV === 'production';
-if (isProd && (!process.env.AUTOMATION_API_KEY || process.env.AUTOMATION_API_KEY.length < 32)) {
-    console.error('🚨 خطأ قاتل: يجب تعريف AUTOMATION_API_KEY بطول 32 حرفاً على الأقل في الإنتاج.');
-    process.exit(1);
-}
+const parseTrustProxy = (raw) => {
+    const value = String(raw || '').trim();
+    if (!value) return isProd ? 1 : false;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    if (/^\d+$/.test(value)) return Number(value);
+    return value;
+};
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));
+app.set('trust proxy', parseTrustProxy(env.TRUST_PROXY));
 
-// 2. ترويسات الأمان الأساسية (تسمح بعرض الصور في الفرونت إند عبر cross-origin)
+// 2. ترويسات الأمان الصارمة
 app.use(
     helmet({
-        crossOriginResourcePolicy: { policy: 'cross-origin' }
+        crossOriginResourcePolicy: { policy: 'cross-origin' },
+        frameguard: { action: 'deny' },
+        noSniff: true,
+        referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+        hsts: isProd
+            ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+            : false,
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'none'"],
+                frameAncestors: ["'none'"]
+            }
+        }
     })
 );
 
-// 3. قائمة نطاقات CORS المسموحة صراحةً
-const allowedOrigins = (
-    process.env.ALLOWED_ORIGINS ||
-    (isProd ? '' : 'http://localhost:5173,http://127.0.0.1:5173')
-)
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+// 3. قائمة نطاقات CORS المسموحة صراحةً (دون wildcard مع credentials)
+const normalizeOrigin = (origin) => String(origin || '').trim().replace(/\/+$/, '');
+const allowedOrigins = new Set(
+    (
+        env.ALLOWED_ORIGINS ||
+        (isProd ? '' : 'http://localhost:5173,[http://127.0.0.1:5173](http://127.0.0.1:5173)')
+    )
+        .split(',')
+        .map(normalizeOrigin)
+        .filter((o) => o && o !== '*')
+);
 
 app.use(
     cors({
         origin: (origin, cb) => {
-            if (!origin) return cb(null, true); // طلبات السيرفر المباشرة (ليست متصفحاً)
-            if (allowedOrigins.includes(origin)) return cb(null, true);
+            if (!origin) return cb(null, true); // طلبات السيرفر المباشرة
+            if (allowedOrigins.has(normalizeOrigin(origin))) return cb(null, true);
             const err = new Error('مصدر الطلب (Origin) غير مسموح به عبر CORS.');
             err.statusCode = 403;
+            err.expose = true;
             return cb(err);
         },
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -61,27 +151,29 @@ app.use(
     })
 );
 
-// 4. تقليص حجم الطلب العام وتعقيم المدخلات ضد NoSQL Injection
+// 4. تقليص حجم الطلب العام
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: false, limit: '2mb' }));
-app.use(sanitizeBody);
 
-// 5. تقديم الملفات الثابتة بأمان (حظر أي HTML أو SVG داخل /uploads)
-const SAFE_UPLOAD_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.webm']);
-const guardUploads = (req, res, next) => {
-    const ext = path.extname(req.path || '').toLowerCase();
-    if (!ext || !SAFE_UPLOAD_EXT.has(ext)) {
+// 5. تقديم الملفات الثابتة بأمان (الصور فقط داخل /uploads)
+const SAFE_UPLOAD_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const SAFE_DYNAMIC_MEDIA_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.webm']);
+
+const makeStaticGuard = (allowedExts, cspValue) => (req, res, next) => {
+    const rawPath = req.path || '';
+    const ext = path.extname(rawPath).toLowerCase();
+    if (rawPath.includes('\0') || !ext || !allowedExts.has(ext)) {
         return res.status(403).end();
     }
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Content-Security-Policy', cspValue);
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-    next();
+    return next();
 };
 
 app.use(
     '/uploads',
-    guardUploads,
+    makeStaticGuard(SAFE_UPLOAD_EXT, "default-src 'none'; img-src 'self'; sandbox"),
     express.static(path.join(__dirname, 'uploads'), {
         dotfiles: 'deny',
         index: false,
@@ -91,7 +183,10 @@ app.use(
 
 app.use(
     '/dynamic_media',
-    guardUploads,
+    makeStaticGuard(
+        SAFE_DYNAMIC_MEDIA_EXT,
+        "default-src 'none'; img-src 'self'; media-src 'self'; sandbox"
+    ),
     express.static(path.join(__dirname, 'public', 'dynamic_media'), {
         dotfiles: 'deny',
         index: false,
@@ -99,49 +194,96 @@ app.use(
     })
 );
 
-// 6. Rate Limiting عام على كل واجهات API
-app.use('/api', globalLimiter);
+// 6. Rate Limiting + حارس المفاتيح (Express 5) + تعقيم body على /api
+app.use('/api', globalLimiter, guardRequestKeys, sanitizeBody);
 
 app.use('/api/media', mediaRoutes);
 app.use('/api/xeriv-media', xerivMediaRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/account', accountRoutes);
 app.use('/api/admin', adminRoutes);
 app.use(['/api/superadmin', '/api/super-admin'], superAdminRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/content', contentRoutes);
-// ⚠️ أزل السطر التالي بعد التأكد من أن الفرونت إند يستدعي /api/content/* فقط لتقليص سطح الهجوم
+// يُبقى مؤقتاً حتى ترحيل Systems.jsx (وبقية الصفحات في الشطر 4) إلى /api/content/*
 app.use('/api', contentRoutes);
 
-// 7. 404 ومعالج أخطاء عام يخفي تفاصيل Stack Trace عن العميل
-app.use((req, res) => {
+// 7. 404 ومعالج أخطاء عام (دون تسريب stack أو تفاصيل داخلية بالإنتاج)
+app.use((_req, res) => {
     res.status(404).json({ success: false, error: 'المسار المطلوب غير موجود.' });
 });
 
-app.use((err, _req, res, _next) => {
-    if (err.type === 'entity.parse.failed') {
+app.use((err, req, res, _next) => {
+    if (err?.type === 'entity.parse.failed') {
         return res.status(400).json({ success: false, error: 'صيغة JSON غير صالحة.' });
     }
-    if (err.type === 'entity.too.large') {
+    if (err?.type === 'entity.too.large') {
         return res.status(413).json({ success: false, error: 'حجم البيانات يتجاوز الحد المسموح به.' });
     }
-    const status = err.statusCode || err.status || 500;
-    if (status >= 500) {
-        console.error('❌ Unhandled Server Error:', err);
+    const status = Number(err?.statusCode || err?.status || 500);
+    if (status >= 500 || Number.isNaN(status)) {
+        console.error('❌ Unhandled Server Error:', {
+            method: req?.method,
+            path: req?.path,
+            message: err?.message,
+            stack: isProd ? undefined : err?.stack
+        });
         return res.status(500).json({ success: false, error: 'حدث خطأ داخلي في الخادم.' });
     }
-    return res.status(status).json({ success: false, error: err.message || 'طلب غير صالح.' });
+    return res.status(status).json({
+        success: false,
+        error: err?.expose || !isProd ? err?.message || 'طلب غير صالح.' : 'طلب غير صالح.'
+    });
+});
+
+let httpServer = null;
+let isShuttingDown = false;
+
+const gracefulShutdown = async (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`🛑 تم استلام ${signal} — جارٍ الإغلاق الآمن...`);
+
+    const forceTimer = setTimeout(() => {
+        console.error('⏱️ انتهت مهلة الإغلاق الآمن؛ إنهاء إجباري.');
+        process.exit(1);
+    }, 10000);
+    forceTimer.unref();
+
+    try {
+        if (httpServer) {
+            await new Promise((resolve) => httpServer.close(resolve));
+        }
+        if (mongoose.connection.readyState !== 0) {
+            await mongoose.connection.close();
+        }
+        console.log('✅ تم إغلاق الخادم وقاعدة البيانات بأمان.');
+        process.exit(0);
+    } catch (err) {
+        console.error('❌ خطأ أثناء الإغلاق الآمن:', err.message);
+        process.exit(1);
+    }
+};
+
+process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
+process.on('unhandledRejection', (reason) => {
+    console.error('🚨 Unhandled Rejection:', reason instanceof Error ? reason.message : reason);
+});
+process.on('uncaughtException', (err) => {
+    console.error('🚨 Uncaught Exception:', err.message);
+    void gracefulShutdown('uncaughtException');
 });
 
 mongoose
-    .connect(process.env.MONGO_URI, {
+    .connect(env.MONGO_URI, {
         serverSelectionTimeoutMS: 30000,
         socketTimeoutMS: 45000
     })
     .then(() => {
         console.log('✅ Connected to XERIV Database (MongoDB)');
-        const PORT = process.env.PORT || 5001;
-        app.listen(PORT, () => {
-            console.log(`🚀 XERIV Hardened Backend running on port ${PORT}`);
+        httpServer = app.listen(env.PORT, () => {
+            console.log(`🚀 XERIV Hardened Backend running on port ${env.PORT} (${env.NODE_ENV})`);
         });
     })
     .catch((err) => {
