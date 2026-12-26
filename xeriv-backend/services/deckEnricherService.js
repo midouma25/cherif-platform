@@ -1,10 +1,29 @@
+const { z } = require('zod');
+const { isSafeUrl } = require('../middleware/securityMiddleware');
+
 const MAX_SLIDES = 20;
 const REQUEST_TIMEOUT_MS = 30000;
+const MAX_RESPONSE_CHARS = 200000;
 const SAFE_MODEL_RE = /^[a-zA-Z0-9._:/-]+$/;
+
+const llmSlideSchema = z.object({
+    index: z.coerce.number().int().min(0).max(MAX_SLIDES).optional(),
+    deepExplanation: z.string().max(3000).optional().default(''),
+    realWorldScenario: z.string().max(2000).optional().default(''),
+    actionableSteps: z.array(z.string().max(500)).max(10).optional().default([]),
+    blueprintTitle: z.string().max(200).optional().default('قالب التنفيذ'),
+    blueprintCode: z.string().max(8000).optional().default(''),
+    proPitfall: z.string().max(1500).optional().default('')
+});
+
+const llmResponseSchema = z.object({
+    slides: z.array(llmSlideSchema).min(1).max(MAX_SLIDES)
+});
 
 const cleanInput = (val, maxLen = 400) =>
     String(val || '')
-        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F*]/g, '')
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+        .replace(/<\//g, '<\\/')
         .trim()
         .slice(0, maxLen);
 
@@ -15,9 +34,20 @@ const assertSafeModel = (model) => {
     return model;
 };
 
+const getPublicReferer = () => {
+    const candidate = process.env.PUBLIC_WEB_URL || process.env.PLATFORM_PUBLIC_URL || 'https://xeriv.dev';
+    if (isSafeUrl(candidate, { allowRelative: false, allowEmpty: false })) {
+        return String(candidate).trim().replace(/\/+$/, '');
+    }
+    return 'https://xeriv.dev';
+};
+
 const extractJsonPayload = (rawText) => {
     if (!rawText || typeof rawText !== 'string') {
         throw new Error('استجابة فارغة من النموذج التوليدي.');
+    }
+    if (rawText.length > MAX_RESPONSE_CHARS) {
+        throw new Error('حجم استجابة النموذج يتجاوز الحد المسموح.');
     }
     const cleaned = rawText
         .replace(/^```json\s*/i, '')
@@ -25,16 +55,24 @@ const extractJsonPayload = (rawText) => {
         .replace(/\s*```$/i, '')
         .trim();
 
+    let parsed;
     try {
-        return JSON.parse(cleaned);
+        parsed = JSON.parse(cleaned);
     } catch {
         const firstBrace = cleaned.indexOf('{');
         const lastBrace = cleaned.lastIndexOf('}');
         if (firstBrace !== -1 && lastBrace > firstBrace) {
-            return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+            parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        } else {
+            throw new Error('تعذر تحليل مخرجات JSON من النموذج التوليدي.');
         }
-        throw new Error('تعذر تحليل مخرجات JSON من النموذج التوليدي.');
     }
+
+    const validated = llmResponseSchema.safeParse(parsed);
+    if (!validated.success) {
+        throw new Error('مخرجات النموذج لا تطابق مخطط الشرائح المطلوب.');
+    }
+    return validated.data;
 };
 
 const buildPrompt = ({ title, topic, category, excerpt, slides }) => {
@@ -177,7 +215,10 @@ const enrichDeckSlides = async ({ title, topic, category, excerpt, slides = [] }
                     apiKey: process.env.OPENROUTER_API_KEY,
                     baseUrl: '[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)',
                     model: process.env.OPENROUTER_MODEL || 'google/gemini-2.5-flash',
-                    extraHeaders: { 'HTTP-Referer': '[https://xeriv.dev](https://xeriv.dev)', 'X-Title': 'XERIV Decks' }
+                    extraHeaders: {
+                        'HTTP-Referer': getPublicReferer(),
+                        'X-Title': 'XERIV Decks'
+                    }
                 })
         });
     }
@@ -208,8 +249,9 @@ const enrichDeckSlides = async ({ title, topic, category, excerpt, slides = [] }
 
     for (const provider of providers) {
         try {
-            parsed = await provider.run();
-            if (parsed && Array.isArray(parsed.slides) && parsed.slides.length > 0) {
+            const candidate = await provider.run();
+            if (candidate && Array.isArray(candidate.slides) && candidate.slides.length > 0) {
+                parsed = candidate;
                 usedProvider = provider.name;
                 break;
             }
@@ -218,7 +260,7 @@ const enrichDeckSlides = async ({ title, topic, category, excerpt, slides = [] }
         }
     }
 
-    if (!parsed || !Array.isArray(parsed.slides)) {
+    if (!parsed) {
         const fallbackList = buildDeterministicFallback(boundedSlides, title);
         return {
             provider: 'local-fallback',
@@ -228,7 +270,7 @@ const enrichDeckSlides = async ({ title, topic, category, excerpt, slides = [] }
 
     const enrichedSlides = boundedSlides.map((origSlide, idx) => {
         const match =
-            parsed.slides.find((item) => Number(item?.index) === idx) ||
+            parsed.slides.find((item) => item.index === idx) ||
             parsed.slides[idx] ||
             {};
 
