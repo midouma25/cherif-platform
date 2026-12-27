@@ -204,14 +204,15 @@ router.patch('/articles/:id/feature', async (req, res) => {
             return res.status(400).json({ success: false, error: 'معرّف المحتوى غير صالح.' });
         }
 
-        const article = await Article.findById(req.params.id);
+        const article = await Article.findOne({ _id: req.params.id, contentType: { $ne: 'deck' } });
         if (!article) return res.status(404).json({ success: false, error: 'المحتوى غير موجود.' });
 
         const nextState = !article.isFeatured;
-        if (nextState) {
-            await Article.updateMany({ contentType: { $ne: 'deck' } }, { $set: { isFeatured: false } });
-        }
         article.isFeatured = nextState;
+        await article.validate();
+        if (nextState) {
+            await Article.updateMany({ _id: { $ne: article._id }, contentType: { $ne: 'deck' } }, { $set: { isFeatured: false } });
+        }
         await article.save();
 
         const actor = await getAuditActor(req);
@@ -246,14 +247,15 @@ router.patch('/decks/:id/feature', async (req, res) => {
         }
 
         const nextState = !targetDoc.isFeatured;
+        targetDoc.isFeatured = nextState;
+        await targetDoc.validate();
         if (nextState) {
             await Promise.all([
-                Deck.updateMany({}, { $set: { isFeatured: false } }),
-                Article.updateMany({ contentType: 'deck' }, { $set: { isFeatured: false } })
+                Deck.updateMany({ _id: { $ne: targetDoc._id } }, { $set: { isFeatured: false } }),
+                Article.updateMany({ _id: { $ne: targetDoc._id }, contentType: 'deck' }, { $set: { isFeatured: false } })
             ]);
         }
 
-        targetDoc.isFeatured = nextState;
         await targetDoc.save();
 
         const actor = await getAuditActor(req);
@@ -421,7 +423,12 @@ router.patch(
             const updateOps = { $set: setFields };
             if (Object.keys(incFields).length > 0) updateOps.$inc = incFields;
 
-            await User.findByIdAndUpdate(req.params.id, updateOps, { returnDocument: 'after' });
+            const updated = await User.findByIdAndUpdate(req.params.id, updateOps, { returnDocument: 'after' })
+                .select('_id')
+                .lean();
+            if (!updated) {
+                return res.status(404).json({ success: false, error: 'المستخدم غير موجود.' });
+            }
 
             const actor = await getAuditActor(req);
             await writeAuditLog(AuditLog, {
@@ -467,7 +474,24 @@ router.patch('/users/:id/status', sensitiveLimiter, async (req, res) => {
         const updateOps = { $set: { isActive: nextActive } };
         if (!nextActive) updateOps.$inc = { tokenVersion: 1 };
 
-        await User.findByIdAndUpdate(req.params.id, updateOps, { returnDocument: 'after' });
+        const statusFilter = user.isActive === false ? { isActive: false } : { isActive: { $ne: false } };
+        const updated = await User.findOneAndUpdate(
+            { _id: req.params.id, ...statusFilter },
+            updateOps,
+            { returnDocument: 'after' }
+        )
+            .select('_id')
+            .lean();
+
+        if (!updated) {
+            const stillExists = await User.exists({ _id: req.params.id });
+            return res.status(stillExists ? 409 : 404).json({
+                success: false,
+                error: stillExists
+                    ? 'تغيّرت حالة الحساب بالتزامن مع طلبك. أعد المحاولة.'
+                    : 'المستخدم غير موجود.'
+            });
+        }
 
         const actor = await getAuditActor(req);
         await writeAuditLog(AuditLog, {
@@ -567,7 +591,14 @@ router.post(
 
                 try {
                     const result = await User.findOneAndUpdate(
-                        { _id: req.params.id, exp: { $lte: MAX_EXP - incBy } },
+                        {
+                            _id: req.params.id,
+                            $or: [
+                                { exp: { $lte: MAX_EXP - incBy } },
+                                { exp: { $exists: false } },
+                                { exp: null }
+                            ]
+                        },
                         updateOps,
                         { returnDocument: 'after' }
                     )

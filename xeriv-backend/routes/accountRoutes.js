@@ -5,6 +5,7 @@ const sharp = require('sharp');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { rateLimit } = require('express-rate-limit');
 const { z } = require('zod');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
@@ -27,6 +28,14 @@ const FULL_NAME_MAX = 100;
 const COMPANY_NAME_MAX = 120;
 const AVATAR_MAX_BYTES = 3 * 1024 * 1024; // 3MB
 const AVATAR_MAX_INPUT_PIXELS = 25_000_000;
+
+const profileLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, error: 'طلبات تحديث الملف الشخصي كثيرة جداً. انتظر قليلاً.' }
+});
 
 const AVATAR_DIR = path.join(__dirname, '..', 'uploads', 'avatars');
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
@@ -209,44 +218,53 @@ router.get('/', async (req, res) => {
 });
 
 // 2. تحديث الاسم الكامل واسم الشركة فقط
-router.patch('/profile', createZodValidator({ body: profileSchema }), async (req, res) => {
-    try {
-        const updates = {};
-        if (req.validatedBody.fullName !== undefined) updates.fullName = req.validatedBody.fullName;
-        if (req.validatedBody.companyName !== undefined) updates.companyName = req.validatedBody.companyName;
+router.patch(
+    '/profile',
+    profileLimiter,
+    createZodValidator({ body: profileSchema }),
+    async (req, res) => {
+        try {
+            const updates = {};
+            if (req.validatedBody.fullName !== undefined) updates.fullName = req.validatedBody.fullName;
+            if (req.validatedBody.companyName !== undefined) updates.companyName = req.validatedBody.companyName;
 
-        const updatedUser = await User.findOneAndUpdate(
-            { _id: req.user.id, isActive: { $ne: false } },
-            { $set: updates },
-            { returnDocument: 'after', runValidators: true }
-        ).select('+password +googleId');
+            const updatedUser = await User.findOneAndUpdate(
+                { _id: req.user.id, isActive: { $ne: false } },
+                { $set: updates },
+                { returnDocument: 'after', runValidators: true }
+            ).select('+password +googleId');
 
-        if (!updatedUser) {
-            return res.status(403).json({ success: false, error: 'الحساب غير متاح أو تم تعليقه.' });
+            if (!updatedUser) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'ACCOUNT_SUSPENDED',
+                    error: 'الحساب غير متاح أو تم تعليقه.'
+                });
+            }
+
+            await writeAuditLog(AuditLog, {
+                req,
+                actor: updatedUser,
+                action: 'account.profile_updated',
+                target: updatedUser.email,
+                status: 'success',
+                metadata: { fields: Object.keys(updates) }
+            });
+
+            return res.json({
+                success: true,
+                message: 'تم حفظ بيانات الملف الشخصي بنجاح.',
+                ...buildAccountPayload(updatedUser, {
+                    hasPassword: Boolean(updatedUser.password),
+                    hasGoogle: Boolean(updatedUser.googleId)
+                })
+            });
+        } catch (error) {
+            console.error('❌ Update Profile Error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر تحديث بيانات الملف الشخصي.' });
         }
-
-        await writeAuditLog(AuditLog, {
-            req,
-            actor: updatedUser,
-            action: 'account.profile_updated',
-            target: updatedUser.email,
-            status: 'success',
-            metadata: { fields: Object.keys(updates) }
-        });
-
-        return res.json({
-            success: true,
-            message: 'تم حفظ بيانات الملف الشخصي بنجاح.',
-            ...buildAccountPayload(updatedUser, {
-                hasPassword: Boolean(updatedUser.password),
-                hasGoogle: Boolean(updatedUser.googleId)
-            })
-        });
-    } catch (error) {
-        console.error('❌ Update Profile Error:', error.message);
-        return res.status(500).json({ success: false, error: 'تعذر تحديث بيانات الملف الشخصي.' });
     }
-});
+);
 
 // 3. رفع / استبدال الصورة الشخصية (إعادة ترميز كاملة بـ sharp إلى WebP وحذف EXIF)
 router.post('/avatar', uploadLimiter, handleAvatarUpload, async (req, res) => {
@@ -298,15 +316,19 @@ router.post('/avatar', uploadLimiter, handleAvatarUpload, async (req, res) => {
         const previousAvatar = existingUser.avatar;
         const avatarUrl = buildPublicAvatarUrl(fileName);
 
-        const updatedUser = await User.findByIdAndUpdate(
-            req.user.id,
+        const updatedUser = await User.findOneAndUpdate(
+            { _id: req.user.id, isActive: { $ne: false } },
             { $set: { avatar: avatarUrl } },
             { returnDocument: 'after' }
         ).select('+password +googleId');
 
         if (!updatedUser) {
             await safeUnlink(targetPath);
-            return res.status(404).json({ success: false, error: 'الحساب غير موجود.' });
+            return res.status(403).json({
+                success: false,
+                code: 'ACCOUNT_SUSPENDED',
+                error: 'الحساب غير متاح أو تم تعليقه.'
+            });
         }
 
         if (previousAvatar && previousAvatar !== avatarUrl) {
@@ -338,7 +360,7 @@ router.post('/avatar', uploadLimiter, handleAvatarUpload, async (req, res) => {
 });
 
 // 4. إزالة الصورة الشخصية
-router.delete('/avatar', async (req, res) => {
+router.delete('/avatar', profileLimiter, async (req, res) => {
     try {
         const existingUser = await User.findById(req.user.id).select('avatar isActive');
         if (!existingUser || existingUser.isActive === false) {
@@ -350,11 +372,19 @@ router.delete('/avatar', async (req, res) => {
         }
 
         const previousAvatar = existingUser.avatar;
-        const updatedUser = await User.findByIdAndUpdate(
-            req.user.id,
+        const updatedUser = await User.findOneAndUpdate(
+            { _id: req.user.id, isActive: { $ne: false } },
             { $set: { avatar: '' } },
             { returnDocument: 'after' }
         ).select('+password +googleId');
+
+        if (!updatedUser) {
+            return res.status(403).json({
+                success: false,
+                code: 'ACCOUNT_SUSPENDED',
+                error: 'الحساب غير متاح أو تم تعليقه.'
+            });
+        }
 
         if (previousAvatar) {
             await safeRemoveLocalAvatar(previousAvatar);
@@ -431,7 +461,7 @@ router.post(
                     actor: user,
                     action: 'account.password_change_failed',
                     target: user.email,
-                    status: 'failed'
+                    status: 'failure'
                 });
                 return res.status(400).json({
                     success: false,
@@ -460,14 +490,34 @@ router.post(
                 setFields.authProvider = 'hybrid';
             }
 
-            const updatedUser = await User.findByIdAndUpdate(
-                req.user.id,
+            // مقارنة ذرية مع password السابق وإلزام isActive لتفادي سباق التعليق أو التعديل المتزامن
+            const updatedUser = await User.findOneAndUpdate(
+                {
+                    _id: req.user.id,
+                    isActive: { $ne: false },
+                    password: user.password
+                },
                 {
                     $set: setFields,
                     $inc: { tokenVersion: 1 }
                 },
                 { returnDocument: 'after' }
             );
+
+            if (!updatedUser) {
+                const recheck = await User.findById(req.user.id).select('isActive').lean();
+                if (!recheck || recheck.isActive === false) {
+                    return res.status(403).json({
+                        success: false,
+                        code: 'ACCOUNT_SUSPENDED',
+                        error: 'الحساب غير متاح أو تم تعليقه.'
+                    });
+                }
+                return res.status(409).json({
+                    success: false,
+                    error: 'تغيّرت حالة كلمة المرور بالتزامن مع طلبك. أعد المحاولة.'
+                });
+            }
 
             const token = signUserToken(updatedUser);
 
@@ -539,6 +589,7 @@ router.post(
             const updatedUser = await User.findOneAndUpdate(
                 {
                     _id: req.user.id,
+                    isActive: { $ne: false },
                     $or: [
                         { password: null },
                         { password: '' },
@@ -559,6 +610,14 @@ router.post(
             );
 
             if (!updatedUser) {
+                const recheck = await User.findById(req.user.id).select('isActive').lean();
+                if (!recheck || recheck.isActive === false) {
+                    return res.status(403).json({
+                        success: false,
+                        code: 'ACCOUNT_SUSPENDED',
+                        error: 'الحساب غير متاح أو تم تعليقه.'
+                    });
+                }
                 return res.status(400).json({
                     success: false,
                     error: 'هذا الحساب يمتلك كلمة مرور بالفعل. استخدم خيار تغيير كلمة المرور.'
@@ -595,13 +654,13 @@ router.post(
 // 7. إنهاء جميع الجلسات الأخرى وإبقاء الجلسة الحالية نشطة
 router.post('/sessions/revoke-others', sensitiveLimiter, async (req, res) => {
     try {
-        const updatedUser = await User.findByIdAndUpdate(
-            req.user.id,
+        const updatedUser = await User.findOneAndUpdate(
+            { _id: req.user.id, isActive: { $ne: false } },
             { $inc: { tokenVersion: 1 } },
             { returnDocument: 'after' }
         ).select('+password +googleId');
 
-        if (!updatedUser || updatedUser.isActive === false) {
+        if (!updatedUser) {
             return res.status(403).json({
                 success: false,
                 code: 'ACCOUNT_SUSPENDED',

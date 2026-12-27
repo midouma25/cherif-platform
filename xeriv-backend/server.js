@@ -27,7 +27,13 @@ const WEAK_SECRETS = new Set([
 const envSchema = z.object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(5001),
-    MONGO_URI: z.string().trim().min(1, { error: 'MONGO_URI مفقود.' }),
+    MONGO_URI: z
+        .string()
+        .trim()
+        .min(1, { error: 'MONGO_URI مفقود.' })
+        .refine((v) => /^mongodb(\+srv)?:\/\//i.test(v), {
+            error: 'MONGO_URI يجب أن يبدأ بـ mongodb:// أو mongodb+srv://'
+        }),
     JWT_SECRET: z
         .string()
         .min(32, { error: 'JWT_SECRET يجب أن يكون بطول 32 حرفاً على الأقل.' })
@@ -59,14 +65,32 @@ if (env.AUTOMATION_API_KEY && env.AUTOMATION_API_KEY.trim().length < 32) {
     process.exit(1);
 }
 
+const normalizeOrigin = (origin) => String(origin || '').trim().replace(/\/+$/, '');
+
 if (isProd) {
     const prodErrors = [];
     if (env.AUTOMATION_API_KEY.trim().length < 32) {
         prodErrors.push('AUTOMATION_API_KEY مطلوب بطول 32 حرفاً على الأقل في الإنتاج.');
     }
-    if (!env.ALLOWED_ORIGINS.trim()) {
+
+    const rawOrigins = env.ALLOWED_ORIGINS
+        .split(',')
+        .map(normalizeOrigin)
+        .filter(Boolean);
+
+    if (rawOrigins.length === 0) {
         prodErrors.push('ALLOWED_ORIGINS مطلوب في الإنتاج.');
+    } else if (rawOrigins.includes('*')) {
+        prodErrors.push('لا يُسمح باستخدام wildcard (*) داخل ALLOWED_ORIGINS في الإنتاج.');
+    } else {
+        const invalidOrigin = rawOrigins.find(
+            (o) => !isSafeUrl(o, { allowRelative: false, allowEmpty: false })
+        );
+        if (invalidOrigin) {
+            prodErrors.push(`نطاق CORS غير آمن أو غير صالح في الإنتاج: ${invalidOrigin}`);
+        }
     }
+
     const apiBase = (env.PUBLIC_API_URL || env.PLATFORM_PUBLIC_URL).trim();
     const webBase = (env.PUBLIC_WEB_URL || env.PLATFORM_PUBLIC_URL).trim();
     if (!apiBase || !isSafeUrl(apiBase, { allowRelative: false, allowEmpty: false })) {
@@ -124,11 +148,10 @@ app.use(
 );
 
 // 3. قائمة نطاقات CORS المسموحة صراحةً (دون wildcard مع credentials)
-const normalizeOrigin = (origin) => String(origin || '').trim().replace(/\/+$/, '');
 const allowedOrigins = new Set(
     (
         env.ALLOWED_ORIGINS ||
-        (isProd ? '' : 'http://localhost:5173,[http://127.0.0.1:5173](http://127.0.0.1:5173)')
+        (isProd ? '' : 'http://localhost:5173,http://127.0.0.1:5173')
     )
         .split(',')
         .map(normalizeOrigin)
@@ -155,6 +178,16 @@ app.use(
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: false, limit: '2mb' }));
 
+// فحص صحة الخادم (دون تسريب أي أسرار أو إصدارات)
+app.get('/health', (_req, res) => {
+    const connected = mongoose.connection.readyState === 1;
+    return res.status(connected ? 200 : 503).json({
+        success: connected,
+        status: connected ? 'ok' : 'degraded',
+        db: connected ? 'connected' : 'disconnected'
+    });
+});
+
 // 5. تقديم الملفات الثابتة بأمان (الصور فقط داخل /uploads)
 const SAFE_UPLOAD_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const SAFE_DYNAMIC_MEDIA_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.webm']);
@@ -162,7 +195,13 @@ const SAFE_DYNAMIC_MEDIA_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif'
 const makeStaticGuard = (allowedExts, cspValue) => (req, res, next) => {
     const rawPath = req.path || '';
     const ext = path.extname(rawPath).toLowerCase();
-    if (rawPath.includes('\0') || !ext || !allowedExts.has(ext)) {
+    if (
+        rawPath.includes('\0') ||
+        /%00/i.test(rawPath) ||
+        rawPath.includes('..') ||
+        !ext ||
+        !allowedExts.has(ext)
+    ) {
         return res.status(403).end();
     }
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -205,7 +244,7 @@ app.use('/api/admin', adminRoutes);
 app.use(['/api/superadmin', '/api/super-admin'], superAdminRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/content', contentRoutes);
-// يُبقى مؤقتاً حتى ترحيل Systems.jsx (وبقية الصفحات في الشطر 4) إلى /api/content/*
+// يُبقى مؤقتاً حتى ترحيل الواجهات القديمة إلى /api/content/*
 app.use('/api', contentRoutes);
 
 // 7. 404 ومعالج أخطاء عام (دون تسريب stack أو تفاصيل داخلية بالإنتاج)

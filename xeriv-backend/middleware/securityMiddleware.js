@@ -348,10 +348,11 @@ const redactSensitiveMetadata = (value, depth = 0, seen = new WeakSet()) => {
 
 // تسجيل تدقيق أمني موحد مع IP و User-Agent وحذف الحقول الحساسة
 const normalizeAuditStatus = (status) => {
-    if (status === 'success' || status === 'failure' || status === 'denied') return status;
-    if (status === 'failed' || status === 'error') return 'failure';
-    if (status === 'blocked' || status === 'forbidden' || status === 'unauthorized') return 'denied';
-    return 'success';
+    const s = String(status || '').trim().toLowerCase();
+    if (s === 'success' || s === 'failure' || s === 'denied') return s;
+    if (s === 'failed' || s === 'error' || s === 'err' || s === 'fail') return 'failure';
+    if (s === 'blocked' || s === 'forbidden' || s === 'unauthorized' || s === 'rejected') return 'denied';
+    return 'failure';
 };
 
 const writeAuditLog = async (

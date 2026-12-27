@@ -6,13 +6,23 @@ const courseProgressSchema = new mongoose.Schema(
         itemId: { type: String, required: true, trim: true, maxlength: 128 },
         itemSlug: { type: String, default: '', trim: true, maxlength: 200 },
         itemType: { type: String, enum: ['course', 'deck'], required: true },
-        completedModules: { type: [Number], default: [] },
+        completedModules: {
+            type: [Number],
+            default: [],
+            validate: {
+                validator: (arr) =>
+                    Array.isArray(arr) &&
+                    arr.length <= 200 &&
+                    arr.every((n) => Number.isInteger(n) && n >= 0 && n <= 200),
+                message: 'فهارس الوحدات المكتملة غير صالحة.'
+            }
+        },
         totalModules: { type: Number, default: 0, min: 0, max: 200 },
         percent: { type: Number, default: 0, min: 0, max: 100 },
         lastAccessedAt: { type: Date, default: Date.now },
         completedAt: { type: Date, default: null }
     },
-    { _id: false }
+    { _id: false, strict: true }
 );
 
 const userSchema = new mongoose.Schema(
@@ -26,14 +36,27 @@ const userSchema = new mongoose.Schema(
                 return this.authProvider === 'local';
             }
         },
-        googleId: { type: String, select: false },
+        googleId: {
+            type: String,
+            select: false,
+            set: (v) => {
+                if (v === null || v === undefined) return undefined;
+                const s = String(v).trim();
+                return s ? s : undefined;
+            }
+        },
         avatar: {
             type: String,
             default: '',
             trim: true,
             maxlength: 500,
             validate: {
-                validator: (v) => isSafeUrl(v, { allowRelative: true, allowEmpty: true }),
+                validator: function (v) {
+                    if (typeof this?.isModified === 'function' && !this.isModified('avatar')) {
+                        return true;
+                    }
+                    return isSafeUrl(v, { allowRelative: true, allowEmpty: true });
+                },
                 message: 'رابط الصورة غير صالح أو غير آمن.'
             }
         },
@@ -70,10 +93,14 @@ const userSchema = new mongoose.Schema(
         createdAt: { type: Date, default: Date.now }
     },
     {
+        strict: true,
         toJSON: {
             transform(_doc, ret) {
                 delete ret.password;
                 delete ret.googleId;
+                delete ret.tokenVersion;
+                delete ret.failedLoginAttempts;
+                delete ret.lockUntil;
                 delete ret.__v;
                 return ret;
             }

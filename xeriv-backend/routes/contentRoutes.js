@@ -584,6 +584,12 @@ router.put(
             if (error?.statusCode === 400) {
                 return res.status(400).json({ success: false, error: error.message });
             }
+            if (error?.code === 11000) {
+                return res.status(409).json({ success: false, error: 'يوجد محتوى بنفس المعرّف (slug) مسبقاً.' });
+            }
+            if (error?.name === 'ValidationError') {
+                return res.status(400).json({ success: false, error: 'بيانات المحتوى لا تطابق قواعد التحقق.' });
+            }
             console.error('❌ Update article error:', error.message);
             return res.status(500).json({ success: false, error: 'تعذر تحديث المحتوى.' });
         }
@@ -672,6 +678,7 @@ router.post(
                 results: data.results,
                 tech: normalizeTags(data.tech),
                 iconType: data.iconType,
+                status: data.status,
                 author: req.user.id,
                 authorName: getUserDisplayName(actor) || 'XERIV Engineer'
             });
@@ -726,6 +733,7 @@ router.put(
             if (data.desc !== undefined) system.desc = data.desc;
             if (data.results !== undefined) system.results = data.results;
             if (data.iconType !== undefined) system.iconType = data.iconType;
+            if (data.status !== undefined) system.status = data.status;
             if (data.tech !== undefined) system.tech = normalizeTags(data.tech);
 
             await system.save();
@@ -742,6 +750,9 @@ router.put(
 
             return res.json({ success: true, data: system });
         } catch (error) {
+            if (error?.name === 'ValidationError') {
+                return res.status(400).json({ success: false, error: 'بيانات النظام غير صالحة.' });
+            }
             console.error('❌ Update system error:', error.message);
             return res.status(500).json({ success: false, error: 'تعذر تحديث النظام.' });
         }
@@ -1457,6 +1468,12 @@ router.put(
             if (error?.statusCode === 400) {
                 return res.status(400).json({ success: false, error: error.message });
             }
+            if (error?.code === 11000) {
+                return res.status(409).json({ success: false, error: 'يوجد كورس أو دليل بنفس المعرّف (slug) مسبقاً.' });
+            }
+            if (error?.name === 'ValidationError') {
+                return res.status(400).json({ success: false, error: 'بيانات الكورس لا تطابق قواعد التحقق.' });
+            }
             console.error('❌ خطأ في تحديث الكورس التطبيقي:', error.message);
             return res.status(500).json({ success: false, error: 'تعذر تحديث الكورس التطبيقي.' });
         }
@@ -1564,6 +1581,13 @@ router.post(
                     slides: existingSlides
                 });
 
+                const deepUrlCheck = assertSafeUrlsDeep(enrichedSlides);
+                if (!deepUrlCheck.ok) {
+                    const err = new Error(deepUrlCheck.error);
+                    err.statusCode = 400;
+                    throw err;
+                }
+
                 const updatedDoc = await model
                     .findByIdAndUpdate(
                         doc._id,
@@ -1604,6 +1628,9 @@ router.post(
                 activeEnrichments.delete(lockKey);
             }
         } catch (error) {
+            if (error?.statusCode === 400) {
+                return res.status(400).json({ success: false, error: error.message });
+            }
             console.error('❌ خطأ في المسار التوليدي لتعميق الشرائح:', error.message);
             return res.status(500).json({
                 success: false,

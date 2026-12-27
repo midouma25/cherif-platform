@@ -1,32 +1,110 @@
 const express = require('express');
-const mongoose = require('mongoose');
+const { rateLimit } = require('express-rate-limit');
+const { z } = require('zod');
 const User = require('../models/User');
 const Article = require('../models/Article');
 const System = require('../models/System');
+const Deck = require('../models/Deck');
 const { protect } = require('../middleware/authMiddleware');
-
-let Deck = null;
-try {
-    Deck = require('../models/Deck');
-} catch (_) {
-    Deck = null;
-}
+const { isSafeUrl, createZodValidator } = require('../middleware/securityMiddleware');
 
 const router = express.Router();
 
 // جميع مسارات لوحة العميل محمية بالتوكن
 router.use(protect);
 
-// ========================= Helpers =========================
+// ========================= Constants & Limiters =========================
 
 const MAX_SYNC_READ_IDS = 200;
 const MAX_SYNC_PROGRESS_ITEMS = 50;
 const MAX_MODULES_LIMIT = 200;
-const SAFE_ITEM_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+const OBJECT_ID_RE = /^[a-fA-F0-9]{24}$/;
+const SAFE_ITEM_ID_RE = /^[\u0600-\u06FFa-zA-Z0-9_-]{1,160}$/;
 
+const dashboardWriteLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, error: 'طلبات تحديث كثيرة جداً. يرجى الانتظار قليلاً.' }
+});
+
+const dashboardSyncLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, error: 'تم تجاوز حد طلبات المزامنة. حاول بعد قليل.' }
+});
+
+// ========================= Zod 4 Schemas =========================
+
+const licensesQuerySchema = z.object({
+    status: z.preprocess(
+        (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+        z.enum(['all', 'active', 'suspended']).optional().default('all')
+    ),
+    q: z.string().trim().max(100).optional().default('')
+});
+
+const syncReadArticlesSchema = z.object({
+    articleIds: z
+        .array(z.string().max(128))
+        .max(MAX_SYNC_READ_IDS, { error: `الحد الأقصى للمزامنة هو ${MAX_SYNC_READ_IDS} مقالاً.` })
+        .optional()
+        .default([])
+});
+
+const toggleReadArticleSchema = z.object({
+    read: z.boolean().optional()
+});
+
+const syncProgressSchema = z.object({
+    items: z
+        .array(
+            z.object({
+                itemId: z.string().trim().min(1).max(160),
+                completedModules: z
+                    .array(z.coerce.number().int().min(0).max(MAX_MODULES_LIMIT))
+                    .max(MAX_MODULES_LIMIT)
+                    .optional()
+                    .default([])
+            })
+        )
+        .max(MAX_SYNC_PROGRESS_ITEMS, {
+            error: `الحد الأقصى للمزامنة هو ${MAX_SYNC_PROGRESS_ITEMS} عنصراً.`
+        })
+        .optional()
+        .default([])
+});
+
+const saveProgressSchema = z.object({
+    completedModules: z
+        .array(z.coerce.number().int().min(0).max(MAX_MODULES_LIMIT))
+        .max(MAX_MODULES_LIMIT)
+        .optional()
+        .default([]),
+    totalModules: z.coerce.number().int().min(0).max(MAX_MODULES_LIMIT).optional()
+});
+
+// ========================= Helpers =========================
+
+const isValidObjectId = (val) => OBJECT_ID_RE.test(String(val || '').trim());
 const normalizeKey = (val) => String(val || '').trim().toLowerCase();
-
 const cleanText = (val) => String(val || '').replace(/\*/g, '').trim();
+
+const pickSafeCover = (candidates) => {
+    for (const u of candidates) {
+        if (typeof u !== 'string') continue;
+        const trimmed = u.trim();
+        if (!trimmed) continue;
+        if (trimmed.includes('localhost:5000') || trimmed.includes('127.0.0.1:5000')) continue;
+        if (isSafeUrl(trimmed, { allowRelative: true, allowEmpty: false })) {
+            return trimmed;
+        }
+    }
+    return '';
+};
 
 const normalizeTags = (tags) => {
     if (!Array.isArray(tags)) return [];
@@ -38,7 +116,7 @@ const normalizeTags = (tags) => {
         const lower = clean.toLowerCase();
         if (seen.has(lower)) continue;
         seen.add(lower);
-        out.push(clean);
+        out.push(clean.slice(0, 80));
     }
     return out;
 };
@@ -119,9 +197,9 @@ const mapLicenseWithSystem = (lic, systemsByTitle) => {
     };
 };
 
-// استخراج قائمة خفيفة من الوحدات بدون نقل نصوص الدروس الضخمة
 const extractCourseModules = (doc) => {
-    const bp = doc?.courseBlueprint && typeof doc.courseBlueprint === 'object' ? doc.courseBlueprint : {};
+    const bp =
+        doc?.courseBlueprint && typeof doc.courseBlueprint === 'object' ? doc.courseBlueprint : {};
     const rawModules = Array.isArray(bp.modules) ? bp.modules : [];
 
     if (rawModules.length > 0) {
@@ -147,7 +225,8 @@ const extractCourseModules = (doc) => {
 };
 
 const normalizeCourseDoc = (doc) => {
-    const bp = doc?.courseBlueprint && typeof doc.courseBlueprint === 'object' ? doc.courseBlueprint : {};
+    const bp =
+        doc?.courseBlueprint && typeof doc.courseBlueprint === 'object' ? doc.courseBlueprint : {};
     const modules = extractCourseModules(doc);
     const studioType = doc?.studioType === 'business_saas' ? 'business_saas' : 'roadmap_steps';
 
@@ -162,8 +241,11 @@ const normalizeCourseDoc = (doc) => {
         isCourse: true,
         title: cleanText(bp.courseTitle || doc.articleTitle || doc.title || 'كراش كورس تطبيقي'),
         excerpt: cleanText(bp.courseSubtitle || doc.articleExcerpt || doc.excerpt || ''),
-        category: cleanText(doc.category || (studioType === 'business_saas' ? 'هندسة الأرباح والـ SaaS' : 'خرائط التنفيذ التقنية')),
-        coverImage: bp.coverImage || doc.coverImage || doc.heroImage || '',
+        category: cleanText(
+            doc.category ||
+                (studioType === 'business_saas' ? 'هندسة الأرباح والـ SaaS' : 'خرائط التنفيذ التقنية')
+        ),
+        coverImage: pickSafeCover([bp.coverImage, doc.coverImage, doc.heroImage]),
         difficulty: cleanText(bp.difficulty || 'مستوى تطبيقي متقدم'),
         estimatedDuration: cleanText(bp.estimatedDuration || '45 دقيقة'),
         authorName: cleanText(doc.authorName || 'XERIV Forge'),
@@ -183,7 +265,9 @@ const extractDeckModules = (doc) => {
     const courseObj =
         doc?.course && Array.isArray(doc.course.modules) && doc.course.modules.length > 0
             ? doc.course
-            : doc?.blueprint && Array.isArray(doc.blueprint.modules) && doc.blueprint.modules.length > 0
+            : doc?.blueprint &&
+              Array.isArray(doc.blueprint.modules) &&
+              doc.blueprint.modules.length > 0
             ? doc.blueprint
             : null;
 
@@ -205,10 +289,7 @@ const normalizeDeckDoc = (doc) => {
     const idStr = String(doc._id);
     const slugStr = doc.slug ? String(doc.slug).trim() : '';
 
-    const coverCandidates = [doc.coverImage, courseObj?.hero?.coverImage, safeImages[0]].filter(
-        (u) => typeof u === 'string' && u.trim() && !u.includes('localhost:5000') && !u.includes('127.0.0.1:5000')
-    );
-
+    const coverImage = pickSafeCover([doc.coverImage, courseObj?.hero?.coverImage, safeImages[0]]);
     const slideCount = Math.max(modules.length, safeImages.length, safeSlides.length);
 
     return {
@@ -235,7 +316,7 @@ const normalizeDeckDoc = (doc) => {
                 ''
         ),
         category: cleanText(doc.category || 'أدلة التنفيذ البصرية'),
-        coverImage: coverCandidates[0] || '',
+        coverImage,
         difficulty: '',
         estimatedDuration: '',
         authorName: cleanText(doc.authorName || 'XERIV Academy'),
@@ -253,7 +334,6 @@ const normalizeDeckDoc = (doc) => {
     };
 };
 
-// جلب كل عناصر Pulse مع حساب sectionsCount بأداء عالٍ دون سحب محتوى الفقرات
 const loadPulseArticlesLean = async () => {
     const docs = await Article.aggregate([
         { $match: pulseFilter },
@@ -298,14 +378,11 @@ const loadMergedDecks = async (limit = 100) => {
         'title articleTitle slug topic triggerKeyword targetOutcome excerpt articleExcerpt caption category coverImage images slides course blueprint views isFeatured publishedAt createdAt authorName studioType';
 
     const [fromDeckModel, fromArticleModel] = await Promise.all([
-        Deck
-            ? Deck.find({ status: { $ne: 'draft' } })
-                  .select(deckProjection)
-                  .sort({ isFeatured: -1, createdAt: -1 })
-                  .limit(limit)
-                  .lean()
-                  .catch(() => [])
-            : Promise.resolve([]),
+        Deck.find({ status: { $ne: 'draft' } })
+            .select(deckProjection)
+            .sort({ isFeatured: -1, createdAt: -1 })
+            .limit(limit)
+            .lean(),
         Article.find({ contentType: 'deck', status: { $ne: 'draft' } })
             .select(deckProjection)
             .sort({ isFeatured: -1, createdAt: -1 })
@@ -313,7 +390,6 @@ const loadMergedDecks = async (limit = 100) => {
             .lean()
     ]);
 
-    // ندمج بالـ slug أولاً لمنع تكرار الدليل نفسه بين Deck و Article
     const merged = new Map();
     [...fromDeckModel, ...fromArticleModel].forEach((raw) => {
         const normalized = normalizeDeckDoc(raw);
@@ -325,13 +401,11 @@ const loadMergedDecks = async (limit = 100) => {
             merged.set(dedupeKey, normalized);
         } else {
             const existing = merged.get(dedupeKey);
-            // نجمع الأسماء البديلة كي يعمل أي معرّف قديم محفوظ في localStorage
             const aliases = Array.from(new Set([...existing.aliases, ...normalized.aliases]));
-            const preferNew = normalized.modulesCount > existing.modulesCount || (!existing.coverImage && normalized.coverImage);
-            merged.set(
-                dedupeKey,
-                preferNew ? { ...normalized, aliases } : { ...existing, aliases }
-            );
+            const preferNew =
+                normalized.modulesCount > existing.modulesCount ||
+                (!existing.coverImage && normalized.coverImage);
+            merged.set(dedupeKey, preferNew ? { ...normalized, aliases } : { ...existing, aliases });
         }
     });
 
@@ -346,7 +420,7 @@ const loadMergedDecks = async (limit = 100) => {
 const loadForgeCourses = async (limit = 100) => {
     const docs = await Article.find(crashCourseFilter)
         .select(
-            'articleTitle title articleExcerpt excerpt category coverImage heroImage studioType courseBlueprint sections.title sections.heading sections.subTitle views isFeatured publishedAt createdAt slug authorName'
+            'articleTitle title articleExcerpt excerpt category coverImage studioType courseBlueprint sections.title sections.heading sections.subTitle views isFeatured publishedAt createdAt slug authorName'
         )
         .sort({ isFeatured: -1, createdAt: -1 })
         .limit(limit)
@@ -355,31 +429,11 @@ const loadForgeCourses = async (limit = 100) => {
     return docs.map(normalizeCourseDoc);
 };
 
-// البحث عن عنصر تعلّمي (كورس Forge أو Deck) بأمان عبر _id أو slug
-const resolveLearningItem = async (rawItemId) => {
-    const key = String(rawItemId || '').trim();
-    if (!SAFE_ITEM_ID_RE.test(key)) return null;
+const LEARNING_SELECT =
+    'slug contentType studioType courseBlueprint sections.title sections.heading sections.subTitle course blueprint status';
 
-    const isObjId = mongoose.Types.ObjectId.isValid(key) && String(new mongoose.Types.ObjectId(key)) === key;
-    const selectCourse = 'slug contentType studioType courseBlueprint sections.title sections.heading sections.subTitle course blueprint';
-
-    let doc = null;
-    if (isObjId) {
-        doc = await Article.findById(key).select(selectCourse).lean();
-        if (!doc && Deck) {
-            doc = await Deck.findById(key).select(selectCourse).lean().catch(() => null);
-        }
-    }
-
-    if (!doc) {
-        doc = await Article.findOne({ slug: key }).select(selectCourse).lean();
-    }
-    if (!doc && Deck) {
-        doc = await Deck.findOne({ slug: key }).select(selectCourse).lean().catch(() => null);
-    }
-
+const formatResolvedLearningDoc = (doc) => {
     if (!doc) return null;
-
     const isDeck =
         doc.contentType === 'deck' ||
         doc.studioType === 'visual_deck' ||
@@ -404,7 +458,38 @@ const resolveLearningItem = async (rawItemId) => {
     };
 };
 
-// تحديث ذرّي لإدخال واحد داخل courseProgress يمنع التكرار عند الطلبات المتزامنة
+const resolveLearningItem = async (rawItemId) => {
+    const key = String(rawItemId || '').trim();
+    if (!SAFE_ITEM_ID_RE.test(key)) return null;
+
+    const isObjId = isValidObjectId(key);
+    let doc = null;
+
+    if (isObjId) {
+        doc = await Article.findOne({ _id: key, status: { $ne: 'draft' } })
+            .select(LEARNING_SELECT)
+            .lean();
+        if (!doc) {
+            doc = await Deck.findOne({ _id: key, status: { $ne: 'draft' } })
+                .select(LEARNING_SELECT)
+                .lean();
+        }
+    }
+
+    if (!doc) {
+        doc = await Article.findOne({ slug: key, status: { $ne: 'draft' } })
+            .select(LEARNING_SELECT)
+            .lean();
+    }
+    if (!doc) {
+        doc = await Deck.findOne({ slug: key, status: { $ne: 'draft' } })
+            .select(LEARNING_SELECT)
+            .lean();
+    }
+
+    return formatResolvedLearningDoc(doc);
+};
+
 const upsertCourseProgressEntry = async (userId, entry) => {
     let updated = await User.findOneAndUpdate(
         { _id: userId, 'courseProgress.itemId': entry.itemId },
@@ -420,7 +505,6 @@ const upsertCourseProgressEntry = async (userId, entry) => {
         ).select('courseProgress');
     }
 
-    // في حالة سباق نادر جداً بين طلبي إنشاء أوليين لنفس itemId
     if (!updated) {
         updated = await User.findOneAndUpdate(
             { _id: userId, 'courseProgress.itemId': entry.itemId },
@@ -516,14 +600,17 @@ const summarizeAcademyProgress = (allItems, progressList) => {
 
 // ========================= Routes =========================
 
-// 1. النظرة الشاملة الموحدة للداشبورد (الخطوة 2 + إثراء الخطوة 3)
+// 1. النظرة الشاملة الموحدة للداشبورد
 router.get('/overview', async (req, res) => {
     try {
-const userDoc = await User.findById(req.user.id).populate({
-    path: 'savedArticles',
-    select:
-        'articleTitle title articleExcerpt excerpt category tags readingTime contentType views createdAt publishedAt slug status authorName'
-});
+        const userDoc = await User.findById(req.user.id)
+            .select('+password +googleId')
+            .populate({
+                path: 'savedArticles',
+                match: { status: { $ne: 'draft' } },
+                select:
+                    'articleTitle title articleExcerpt excerpt category tags readingTime contentType views createdAt publishedAt slug status authorName'
+            });
 
         if (!userDoc || userDoc.isActive === false) {
             return res.status(403).json({
@@ -532,16 +619,15 @@ const userDoc = await User.findById(req.user.id).populate({
             });
         }
 
-        const [systems, pulseArticles, forgeCourses, mergedDecks] = await Promise.all([
+        const [allSystems, pulseArticles, forgeCourses, mergedDecks] = await Promise.all([
             System.find().sort({ createdAt: -1 }).lean(),
             loadPulseArticlesLean(),
             loadForgeCourses(100),
             loadMergedDecks(100)
         ]);
 
-        const systemsByTitle = new Map(
-            systems.map((sys) => [normalizeKey(sys.title), sys])
-        );
+        const systemsByTitle = new Map(allSystems.map((sys) => [normalizeKey(sys.title), sys]));
+        const publishedSystems = allSystems.filter((sys) => sys.status !== 'draft');
 
         const enrichedLicenses = (userDoc.licenses || []).map((lic) =>
             mapLicenseWithSystem(lic, systemsByTitle)
@@ -551,7 +637,7 @@ const userDoc = await User.findById(req.user.id).populate({
         const suspendedLicenses = enrichedLicenses.filter((l) => l.status === 'suspended').length;
 
         const validSavedArticles = (userDoc.savedArticles || [])
-            .filter((art) => art && art._id)
+            .filter((art) => art && art._id && art.status !== 'draft')
             .map((art) => {
                 const raw = art.toObject ? art.toObject() : art;
                 return {
@@ -577,16 +663,25 @@ const userDoc = await User.findById(req.user.id).populate({
         );
 
         const userSafe = userDoc.toObject();
+        const hasPassword = Boolean(userSafe.password);
+        const hasGoogle = Boolean(userSafe.googleId);
+
+        // إزالة جميع الحقول الحساسة والداخلية قبل الإرسال للعميل
+        delete userSafe.password;
+        delete userSafe.googleId;
+        delete userSafe.tokenVersion;
+        delete userSafe.failedLoginAttempts;
+        delete userSafe.lockUntil;
+        delete userSafe.__v;
+
+        userSafe.hasPassword = hasPassword;
+        userSafe.hasGoogle = hasGoogle;
         userSafe.savedArticles = savedArticleIds;
         userSafe.readArticles = readArticleIds;
         userSafe.courseProgress = courseProgress;
         userSafe.licenses = enrichedLicenses;
-const hasPassword = Boolean(userSafe.password);
-const hasGoogle = Boolean(userSafe.googleId);
-delete userSafe.password;
-userSafe.hasPassword = hasPassword;
-userSafe.hasGoogle = hasGoogle;
-        res.json({
+
+        return res.json({
             success: true,
             user: userSafe,
             stats: {
@@ -598,7 +693,7 @@ userSafe.hasGoogle = hasGoogle;
                 availableArticlesCount: pulseArticles.length,
                 availableCoursesCount: forgeCourses.length,
                 availableDecksCount: mergedDecks.length,
-                availableSystemsCount: systems.length,
+                availableSystemsCount: publishedSystems.length,
                 startedLearningCount: academyBundle.summary.startedCount,
                 completedLearningCount: academyBundle.summary.completedCount,
                 avgLearningProgress: academyBundle.summary.avgProgress
@@ -612,64 +707,67 @@ userSafe.hasGoogle = hasGoogle;
             recentArticles: pulseArticles.slice(0, 6),
             recentCourses: forgeCourses.slice(0, 4),
             recentDecks: mergedDecks.slice(0, 6),
-            systems
+            systems: publishedSystems
         });
     } catch (error) {
         console.error('❌ Dashboard Overview Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر تحميل بيانات لوحة التحكم.' });
+        return res.status(500).json({ success: false, error: 'تعذر تحميل بيانات لوحة التحكم.' });
     }
 });
 
 // 2. إدارة التراخيص مع الفلترة
-router.get('/licenses', async (req, res) => {
-    try {
-        const authCheck = await ensureActiveUser(req.user.id, 'licenses isActive');
-        if (!authCheck.ok) {
-            return res.status(authCheck.status).json({ success: false, error: authCheck.error });
-        }
+router.get(
+    '/licenses',
+    createZodValidator({ query: licensesQuerySchema }),
+    async (req, res) => {
+        try {
+            const authCheck = await ensureActiveUser(req.user.id, 'licenses isActive');
+            if (!authCheck.ok) {
+                return res.status(authCheck.status).json({ success: false, error: authCheck.error });
+            }
 
-        const systems = await System.find().lean();
-        const systemsByTitle = new Map(
-            systems.map((sys) => [normalizeKey(sys.title), sys])
-        );
+            const systems = await System.find().lean();
+            const systemsByTitle = new Map(systems.map((sys) => [normalizeKey(sys.title), sys]));
 
-        const allLicenses = (authCheck.userDoc.licenses || []).map((lic) =>
-            mapLicenseWithSystem(lic, systemsByTitle)
-        );
-
-        const summary = {
-            total: allLicenses.length,
-            active: allLicenses.filter((l) => l.status === 'active').length,
-            suspended: allLicenses.filter((l) => l.status === 'suspended').length
-        };
-
-        const statusFilter = String(req.query.status || 'all').toLowerCase();
-        const q = normalizeKey(req.query.q);
-
-        const filtered = allLicenses.filter((lic) => {
-            if (statusFilter !== 'all' && lic.status !== statusFilter) return false;
-            if (!q) return true;
-            return (
-                normalizeKey(lic.systemName).includes(q) ||
-                normalizeKey(lic.licenseKey).includes(q) ||
-                normalizeKey(lic.matchedSystem?.category).includes(q)
+            const allLicenses = (authCheck.userDoc.licenses || []).map((lic) =>
+                mapLicenseWithSystem(lic, systemsByTitle)
             );
-        });
 
-        res.json({ success: true, summary, data: filtered });
-    } catch (error) {
-        console.error('❌ Dashboard Licenses Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر جلب التراخيص الخاصة بك.' });
+            const summary = {
+                total: allLicenses.length,
+                active: allLicenses.filter((l) => l.status === 'active').length,
+                suspended: allLicenses.filter((l) => l.status === 'suspended').length
+            };
+
+            const { status: statusFilter, q: rawQ } = req.validatedQuery;
+            const q = normalizeKey(rawQ);
+
+            const filtered = allLicenses.filter((lic) => {
+                if (statusFilter !== 'all' && lic.status !== statusFilter) return false;
+                if (!q) return true;
+                return (
+                    normalizeKey(lic.systemName).includes(q) ||
+                    normalizeKey(lic.licenseKey).includes(q) ||
+                    normalizeKey(lic.matchedSystem?.category).includes(q)
+                );
+            });
+
+            return res.json({ success: true, summary, data: filtered });
+        } catch (error) {
+            console.error('❌ Dashboard Licenses Error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر جلب التراخيص الخاصة بك.' });
+        }
     }
-});
+);
 
-// 3. جلب المقالات المحفوظة من MongoDB
+// 3. جلب المقالات المحفوظة المنشورة فقط من MongoDB
 router.get('/saved-articles', async (req, res) => {
     try {
         const userDoc = await User.findById(req.user.id)
             .select('savedArticles isActive')
             .populate({
                 path: 'savedArticles',
+                match: { status: { $ne: 'draft' } },
                 select:
                     'articleTitle title articleExcerpt excerpt category tags readingTime contentType views createdAt publishedAt slug status authorName'
             });
@@ -681,66 +779,79 @@ router.get('/saved-articles', async (req, res) => {
             });
         }
 
-        const validArticles = (userDoc.savedArticles || []).filter((art) => art && art._id);
+        const validArticles = (userDoc.savedArticles || []).filter(
+            (art) => art && art._id && art.status !== 'draft'
+        );
 
-        res.json({
+        return res.json({
             success: true,
             data: validArticles,
             savedArticleIds: validArticles.map((art) => String(art._id))
         });
     } catch (error) {
         console.error('❌ Saved Articles Fetch Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر جلب المقالات المحفوظة.' });
+        return res.status(500).json({ success: false, error: 'تعذر جلب المقالات المحفوظة.' });
     }
 });
 
 // 4. إضافة أو إزالة مقال من المحفوظات بشكل ذرّي
-router.post('/saved-articles/:articleId/toggle', async (req, res) => {
-    try {
-        const { articleId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(articleId)) {
-            return res.status(400).json({ success: false, error: 'معرّف المقال غير صالح.' });
+router.post(
+    '/saved-articles/:articleId/toggle',
+    dashboardWriteLimiter,
+    async (req, res) => {
+        try {
+            const articleId = String(req.params.articleId || '').trim();
+            if (!isValidObjectId(articleId)) {
+                return res.status(400).json({ success: false, error: 'معرّف المقال غير صالح.' });
+            }
+
+            const authCheck = await ensureActiveUser(req.user.id, 'savedArticles isActive');
+            if (!authCheck.ok) {
+                return res.status(authCheck.status).json({ success: false, error: authCheck.error });
+            }
+
+            const alreadySaved = (authCheck.userDoc.savedArticles || []).some(
+                (id) => String(id) === articleId
+            );
+
+            // السماح بإزالة مقال محفوظ حتى لو أُخفي أو حُذف لاحقاً، ومنع إضافة مسودة جديدة
+            if (!alreadySaved) {
+                const articleExists = await Article.exists({
+                    _id: articleId,
+                    status: { $ne: 'draft' }
+                });
+                if (!articleExists) {
+                    return res.status(404).json({
+                        success: false,
+                        error: 'المقال غير موجود أو تم حذفه.'
+                    });
+                }
+            }
+
+            const updateOp = alreadySaved
+                ? { $pull: { savedArticles: articleId } }
+                : { $addToSet: { savedArticles: articleId } };
+
+            const updatedUser = await User.findByIdAndUpdate(req.user.id, updateOp, {
+                returnDocument: 'after'
+            }).select('savedArticles');
+
+            const savedArticleIds = (updatedUser?.savedArticles || []).map((id) => String(id));
+
+            return res.json({
+                success: true,
+                saved: !alreadySaved,
+                savedArticleIds,
+                count: savedArticleIds.length
+            });
+        } catch (error) {
+            console.error('❌ Toggle Saved Article Error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر تحديث قائمة المحفوظات.' });
         }
-
-        const [authCheck, articleExists] = await Promise.all([
-            ensureActiveUser(req.user.id, 'savedArticles isActive'),
-            Article.exists({ _id: articleId })
-        ]);
-
-        if (!authCheck.ok) {
-            return res.status(authCheck.status).json({ success: false, error: authCheck.error });
-        }
-        if (!articleExists) {
-            return res.status(404).json({ success: false, error: 'المقال غير موجود أو تم حذفه.' });
-        }
-
-        const alreadySaved = (authCheck.userDoc.savedArticles || []).some(
-            (id) => String(id) === String(articleId)
-        );
-
-        const updateOp = alreadySaved
-            ? { $pull: { savedArticles: articleId } }
-            : { $addToSet: { savedArticles: articleId } };
-
-        const updatedUser = await User.findByIdAndUpdate(req.user.id, updateOp, {
-            returnDocument: 'after'
-        }).select('savedArticles');
-
-        const savedArticleIds = (updatedUser?.savedArticles || []).map((id) => String(id));
-
-        res.json({
-            success: true,
-            saved: !alreadySaved,
-            savedArticleIds,
-            count: savedArticleIds.length
-        });
-    } catch (error) {
-        console.error('❌ Toggle Saved Article Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر تحديث قائمة المحفوظات.' });
     }
-});
+);
 
-// 5. [جديد - الخطوة 3] مركز Pulse مع الفلاتر وحالة القراءة والتصنيفات والوسوم
+// 5. مركز Pulse مع الفلاتر وحالة القراءة والتصنيفات والوسوم
 router.get('/reading', async (req, res) => {
     try {
         const [authCheck, articles] = await Promise.all([
@@ -784,7 +895,7 @@ router.get('/reading', async (req, res) => {
             saved: enriched.filter((a) => a.isSaved).length
         };
 
-        res.json({
+        return res.json({
             success: true,
             data: enriched,
             savedArticleIds: Array.from(savedSet),
@@ -802,113 +913,133 @@ router.get('/reading', async (req, res) => {
         });
     } catch (error) {
         console.error('❌ Dashboard Reading Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر جلب أرشيف Pulse وحالة القراءة.' });
+        return res.status(500).json({ success: false, error: 'تعذر جلب أرشيف Pulse وحالة القراءة.' });
     }
 });
 
-// 6. [جديد - الخطوة 3] مزامنة سجل القراءة من localStorage إلى MongoDB
-router.post('/read-articles/sync', async (req, res) => {
-    try {
-        const authCheck = await ensureActiveUser(req.user.id, 'readArticles isActive');
-        if (!authCheck.ok) {
-            return res.status(authCheck.status).json({ success: false, error: authCheck.error });
+// 6. مزامنة سجل القراءة من localStorage إلى MongoDB
+router.post(
+    '/read-articles/sync',
+    dashboardSyncLimiter,
+    createZodValidator({ body: syncReadArticlesSchema }),
+    async (req, res) => {
+        try {
+            const authCheck = await ensureActiveUser(req.user.id, 'readArticles isActive');
+            if (!authCheck.ok) {
+                return res.status(authCheck.status).json({ success: false, error: authCheck.error });
+            }
+
+            const validIds = Array.from(
+                new Set(
+                    req.validatedBody.articleIds
+                        .map((id) => String(id || '').trim())
+                        .filter((id) => isValidObjectId(id))
+                )
+            ).slice(0, MAX_SYNC_READ_IDS);
+
+            if (validIds.length === 0) {
+                const currentIds = (authCheck.userDoc.readArticles || []).map((id) => String(id));
+                return res.json({ success: true, syncedCount: 0, readArticleIds: currentIds });
+            }
+
+            const existingArticles = await Article.find({
+                _id: { $in: validIds },
+                status: { $ne: 'draft' }
+            })
+                .select('_id')
+                .lean();
+            const verifiedIds = existingArticles.map((doc) => doc._id);
+
+            let updatedDoc = authCheck.userDoc;
+            if (verifiedIds.length > 0) {
+                updatedDoc = await User.findByIdAndUpdate(
+                    req.user.id,
+                    { $addToSet: { readArticles: { $each: verifiedIds } } },
+                    { returnDocument: 'after' }
+                ).select('readArticles');
+            }
+
+            const readArticleIds = Array.from(
+                new Set((updatedDoc?.readArticles || []).filter(Boolean).map((id) => String(id)))
+            );
+
+            return res.json({
+                success: true,
+                syncedCount: verifiedIds.length,
+                readArticleIds,
+                count: readArticleIds.length
+            });
+        } catch (error) {
+            console.error('❌ Sync Read Articles Error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر مزامنة سجل القراءة.' });
         }
-
-        const rawIds = Array.isArray(req.body?.articleIds) ? req.body.articleIds : [];
-        const validIds = Array.from(
-            new Set(
-                rawIds
-                    .map((id) => String(id || '').trim())
-                    .filter((id) => mongoose.Types.ObjectId.isValid(id))
-            )
-        ).slice(0, MAX_SYNC_READ_IDS);
-
-        if (validIds.length === 0) {
-            const currentIds = (authCheck.userDoc.readArticles || []).map((id) => String(id));
-            return res.json({ success: true, syncedCount: 0, readArticleIds: currentIds });
-        }
-
-        const existingArticles = await Article.find({ _id: { $in: validIds } })
-            .select('_id')
-            .lean();
-        const verifiedIds = existingArticles.map((doc) => doc._id);
-
-        let updatedDoc = authCheck.userDoc;
-        if (verifiedIds.length > 0) {
-            updatedDoc = await User.findByIdAndUpdate(
-                req.user.id,
-                { $addToSet: { readArticles: { $each: verifiedIds } } },
-                { returnDocument: 'after' }
-            ).select('readArticles');
-        }
-
-        const readArticleIds = Array.from(
-            new Set((updatedDoc?.readArticles || []).filter(Boolean).map((id) => String(id)))
-        );
-
-        res.json({
-            success: true,
-            syncedCount: verifiedIds.length,
-            readArticleIds,
-            count: readArticleIds.length
-        });
-    } catch (error) {
-        console.error('❌ Sync Read Articles Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر مزامنة سجل القراءة.' });
     }
-});
+);
 
-// 7. [جديد - الخطوة 3] تعليم مقال كمقروء / غير مقروء ذرياً
-router.post('/read-articles/:articleId/toggle', async (req, res) => {
-    try {
-        const { articleId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(articleId)) {
-            return res.status(400).json({ success: false, error: 'معرّف المقال غير صالح.' });
+// 7. تعليم مقال كمقروء / غير مقروء ذرياً
+router.post(
+    '/read-articles/:articleId/toggle',
+    dashboardWriteLimiter,
+    createZodValidator({ body: toggleReadArticleSchema }),
+    async (req, res) => {
+        try {
+            const articleId = String(req.params.articleId || '').trim();
+            if (!isValidObjectId(articleId)) {
+                return res.status(400).json({ success: false, error: 'معرّف المقال غير صالح.' });
+            }
+
+            const authCheck = await ensureActiveUser(req.user.id, 'readArticles isActive');
+            if (!authCheck.ok) {
+                return res.status(authCheck.status).json({ success: false, error: authCheck.error });
+            }
+
+            const alreadyRead = (authCheck.userDoc.readArticles || []).some(
+                (id) => String(id) === articleId
+            );
+            const targetState =
+                typeof req.validatedBody.read === 'boolean'
+                    ? req.validatedBody.read
+                    : !alreadyRead;
+
+            if (targetState) {
+                const articleExists = await Article.exists({
+                    _id: articleId,
+                    status: { $ne: 'draft' }
+                });
+                if (!articleExists) {
+                    return res.status(404).json({
+                        success: false,
+                        error: 'المقال غير موجود أو تم حذفه.'
+                    });
+                }
+            }
+
+            const updateOp = targetState
+                ? { $addToSet: { readArticles: articleId } }
+                : { $pull: { readArticles: articleId } };
+
+            const updatedUser = await User.findByIdAndUpdate(req.user.id, updateOp, {
+                returnDocument: 'after'
+            }).select('readArticles');
+
+            const readArticleIds = Array.from(
+                new Set((updatedUser?.readArticles || []).filter(Boolean).map((id) => String(id)))
+            );
+
+            return res.json({
+                success: true,
+                isRead: targetState,
+                readArticleIds,
+                count: readArticleIds.length
+            });
+        } catch (error) {
+            console.error('❌ Toggle Read Article Error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر تحديث حالة قراءة المقال.' });
         }
-
-        const [authCheck, articleExists] = await Promise.all([
-            ensureActiveUser(req.user.id, 'readArticles isActive'),
-            Article.exists({ _id: articleId })
-        ]);
-
-        if (!authCheck.ok) {
-            return res.status(authCheck.status).json({ success: false, error: authCheck.error });
-        }
-        if (!articleExists) {
-            return res.status(404).json({ success: false, error: 'المقال غير موجود أو تم حذفه.' });
-        }
-
-        const alreadyRead = (authCheck.userDoc.readArticles || []).some(
-            (id) => String(id) === String(articleId)
-        );
-        const targetState =
-            typeof req.body?.read === 'boolean' ? req.body.read : !alreadyRead;
-
-        const updateOp = targetState
-            ? { $addToSet: { readArticles: articleId } }
-            : { $pull: { readArticles: articleId } };
-
-        const updatedUser = await User.findByIdAndUpdate(req.user.id, updateOp, {
-            returnDocument: 'after'
-        }).select('readArticles');
-
-        const readArticleIds = Array.from(
-            new Set((updatedUser?.readArticles || []).filter(Boolean).map((id) => String(id)))
-        );
-
-        res.json({
-            success: true,
-            isRead: targetState,
-            readArticleIds,
-            count: readArticleIds.length
-        });
-    } catch (error) {
-        console.error('❌ Toggle Read Article Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر تحديث حالة قراءة المقال.' });
     }
-});
+);
 
-// 8. [جديد - الخطوة 3] مركز التعلّم الموحد (Forge & Decks) مع التقدّم الفعلي
+// 8. مركز التعلّم الموحد (Forge & Decks) مع التقدّم الفعلي
 router.get('/academy', async (req, res) => {
     try {
         const [authCheck, forgeCourses, mergedDecks] = await Promise.all([
@@ -934,7 +1065,7 @@ router.get('/academy', async (req, res) => {
             }
         });
 
-        res.json({
+        return res.json({
             success: true,
             data: bundle.items,
             summary: bundle.summary,
@@ -947,159 +1078,212 @@ router.get('/academy', async (req, res) => {
         });
     } catch (error) {
         console.error('❌ Dashboard Academy Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر تحميل بيانات التعلّم والتقدّم.' });
+        return res.status(500).json({ success: false, error: 'تعذر تحميل بيانات التعلّم والتقدّم.' });
     }
 });
 
-// 9. [جديد - الخطوة 3] مزامنة تقدّم الكورسات من localStorage إلى MongoDB بدمج Union آمن
+// 9. مزامنة تقدّم الكورسات بدفعة استعلامات موحدة (بدون N+1) ودمج Union آمن
 // ملاحظة: يجب إبقاؤه قبل مسار /progress/:itemId حتى لا يُعامَل sync كـ itemId
-router.post('/progress/sync', async (req, res) => {
-    try {
-        const authCheck = await ensureActiveUser(req.user.id, 'courseProgress isActive');
-        if (!authCheck.ok) {
-            return res.status(authCheck.status).json({ success: false, error: authCheck.error });
-        }
-
-        const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
-        if (rawItems.length === 0) {
-            return res.json({
-                success: true,
-                syncedCount: 0,
-                courseProgress: authCheck.userDoc.courseProgress || []
-            });
-        }
-
-        const currentMap = new Map(
-            (authCheck.userDoc.courseProgress || []).map((p) => [String(p.itemId), p])
-        );
-
-        let syncedCount = 0;
-        let latestProgress = authCheck.userDoc.courseProgress || [];
-
-        for (const raw of rawItems.slice(0, MAX_SYNC_PROGRESS_ITEMS)) {
-            const rawId = String(raw?.itemId || '').trim();
-            if (!SAFE_ITEM_ID_RE.test(rawId)) continue;
-
-            const resolved = await resolveLearningItem(rawId);
-            if (!resolved || resolved.totalModules <= 0) continue;
-
-            const existing = currentMap.get(resolved.canonicalId);
-            const existingModules = sanitizeModuleIndexes(
-                existing?.completedModules,
-                resolved.totalModules
-            );
-            const incomingModules = sanitizeModuleIndexes(
-                raw?.completedModules,
-                resolved.totalModules
-            );
-
-            // دمج Union لمنع محو أي تقدّم قادم من جهاز آخر
-            const mergedModules = Array.from(new Set([...existingModules, ...incomingModules])).sort(
-                (a, b) => a - b
-            );
-
-            if (
-                existing &&
-                mergedModules.length === existingModules.length &&
-                mergedModules.every((val, i) => val === existingModules[i])
-            ) {
-                continue;
+router.post(
+    '/progress/sync',
+    dashboardSyncLimiter,
+    createZodValidator({ body: syncProgressSchema }),
+    async (req, res) => {
+        try {
+            const authCheck = await ensureActiveUser(req.user.id, 'courseProgress isActive');
+            if (!authCheck.ok) {
+                return res.status(authCheck.status).json({ success: false, error: authCheck.error });
             }
 
-            const percent = computeProgressPercent(mergedModules, resolved.totalModules);
+            const rawItems = req.validatedBody.items;
+            const dedupedInputs = new Map();
+            for (const raw of rawItems) {
+                const rawId = String(raw.itemId || '').trim();
+                if (!SAFE_ITEM_ID_RE.test(rawId)) continue;
+                if (!dedupedInputs.has(rawId)) dedupedInputs.set(rawId, []);
+                dedupedInputs.get(rawId).push(...raw.completedModules);
+            }
+
+            const keys = Array.from(dedupedInputs.keys());
+            if (keys.length === 0) {
+                return res.json({
+                    success: true,
+                    syncedCount: 0,
+                    courseProgress: authCheck.userDoc.courseProgress || []
+                });
+            }
+
+            const objIds = keys.filter((k) => isValidObjectId(k));
+            const queryOr = [...(objIds.length ? [{ _id: { $in: objIds } }] : []), { slug: { $in: keys } }];
+
+            const [articleDocs, deckDocs] = await Promise.all([
+                Article.find({ status: { $ne: 'draft' }, $or: queryOr })
+                    .select(LEARNING_SELECT)
+                    .lean(),
+                Deck.find({ status: { $ne: 'draft' }, $or: queryOr })
+                    .select(LEARNING_SELECT)
+                    .lean()
+            ]);
+
+            const articleById = new Map();
+            const articleBySlug = new Map();
+            for (const doc of articleDocs) {
+                articleById.set(String(doc._id), doc);
+                if (doc.slug) articleBySlug.set(String(doc.slug), doc);
+            }
+
+            const deckById = new Map();
+            const deckBySlug = new Map();
+            for (const doc of deckDocs) {
+                deckById.set(String(doc._id), doc);
+                if (doc.slug) deckBySlug.set(String(doc.slug), doc);
+            }
+
+            const currentMap = new Map(
+                (authCheck.userDoc.courseProgress || []).map((p) => [String(p.itemId), p])
+            );
+
+            let syncedCount = 0;
+            let latestProgress = authCheck.userDoc.courseProgress || [];
+
+            for (const [rawId, incomingRawModules] of dedupedInputs.entries()) {
+                const matchedDoc =
+                    (isValidObjectId(rawId)
+                        ? articleById.get(rawId) || deckById.get(rawId)
+                        : null) ||
+                    articleBySlug.get(rawId) ||
+                    deckBySlug.get(rawId) ||
+                    null;
+
+                const resolved = formatResolvedLearningDoc(matchedDoc);
+                if (!resolved || resolved.totalModules <= 0) continue;
+
+                const existing = currentMap.get(resolved.canonicalId);
+                const existingModules = sanitizeModuleIndexes(
+                    existing?.completedModules,
+                    resolved.totalModules
+                );
+                const incomingModules = sanitizeModuleIndexes(
+                    incomingRawModules,
+                    resolved.totalModules
+                );
+
+                const mergedModules = Array.from(
+                    new Set([...existingModules, ...incomingModules])
+                ).sort((a, b) => a - b);
+
+                if (
+                    existing &&
+                    mergedModules.length === existingModules.length &&
+                    mergedModules.every((val, i) => val === existingModules[i])
+                ) {
+                    continue;
+                }
+
+                const percent = computeProgressPercent(mergedModules, resolved.totalModules);
+                const entry = {
+                    itemId: resolved.canonicalId,
+                    itemSlug: resolved.itemSlug,
+                    itemType: resolved.itemType,
+                    completedModules: mergedModules,
+                    totalModules: resolved.totalModules,
+                    percent,
+                    lastAccessedAt: new Date(),
+                    completedAt: percent >= 100 ? existing?.completedAt || new Date() : null
+                };
+
+                latestProgress = await upsertCourseProgressEntry(req.user.id, entry);
+                currentMap.set(resolved.canonicalId, entry);
+                syncedCount += 1;
+            }
+
+            return res.json({
+                success: true,
+                syncedCount,
+                courseProgress: latestProgress
+            });
+        } catch (error) {
+            console.error('❌ Sync Course Progress Error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر مزامنة تقدّم الكورسات.' });
+        }
+    }
+);
+
+// 10. تحديث تقدّم الوحدات لعنصر تعلّمي واحد بشكل ذرّي
+router.post(
+    '/progress/:itemId',
+    dashboardWriteLimiter,
+    createZodValidator({ body: saveProgressSchema }),
+    async (req, res) => {
+        try {
+            const rawItemId = String(req.params.itemId || '').trim();
+            if (!SAFE_ITEM_ID_RE.test(rawItemId)) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'معرّف الكورس أو الدليل غير صالح.'
+                });
+            }
+
+            const [authCheck, resolved] = await Promise.all([
+                ensureActiveUser(req.user.id, 'courseProgress isActive'),
+                resolveLearningItem(rawItemId)
+            ]);
+
+            if (!authCheck.ok) {
+                return res.status(authCheck.status).json({ success: false, error: authCheck.error });
+            }
+            if (!resolved) {
+                return res.status(404).json({
+                    success: false,
+                    error: 'الكورس أو الدليل غير موجود.'
+                });
+            }
+
+            const existing = (authCheck.userDoc.courseProgress || []).find(
+                (p) =>
+                    String(p.itemId) === resolved.canonicalId ||
+                    (resolved.itemSlug && String(p.itemSlug) === resolved.itemSlug)
+            );
+
+            const bodyTotal = Number(req.validatedBody.totalModules);
+            const effectiveTotal =
+                resolved.totalModules > 0
+                    ? resolved.totalModules
+                    : Number.isInteger(bodyTotal) && bodyTotal > 0 && bodyTotal <= MAX_MODULES_LIMIT
+                    ? bodyTotal
+                    : 0;
+
+            const completedModules = sanitizeModuleIndexes(
+                req.validatedBody.completedModules,
+                effectiveTotal
+            );
+            const percent = computeProgressPercent(completedModules, effectiveTotal);
+
             const entry = {
                 itemId: resolved.canonicalId,
                 itemSlug: resolved.itemSlug,
                 itemType: resolved.itemType,
-                completedModules: mergedModules,
-                totalModules: resolved.totalModules,
+                completedModules,
+                totalModules: effectiveTotal,
                 percent,
                 lastAccessedAt: new Date(),
                 completedAt: percent >= 100 ? existing?.completedAt || new Date() : null
             };
 
-            latestProgress = await upsertCourseProgressEntry(req.user.id, entry);
-            currentMap.set(resolved.canonicalId, entry);
-            syncedCount += 1;
-        }
+            const courseProgress = await upsertCourseProgressEntry(req.user.id, entry);
 
-        res.json({
-            success: true,
-            syncedCount,
-            courseProgress: latestProgress
-        });
-    } catch (error) {
-        console.error('❌ Sync Course Progress Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر مزامنة تقدّم الكورسات.' });
+            return res.json({
+                success: true,
+                item: entry,
+                courseProgress
+            });
+        } catch (error) {
+            console.error('❌ Save Course Progress Error:', error.message);
+            return res.status(500).json({ success: false, error: 'تعذر حفظ تقدّم الوحدات.' });
+        }
     }
-});
-
-// 10. [جديد - الخطوة 3] تحديث تقدّم الوحدات لعنصر تعلّمي واحد بشكل ذرّي
-router.post('/progress/:itemId', async (req, res) => {
-    try {
-        const rawItemId = String(req.params.itemId || '').trim();
-        if (!SAFE_ITEM_ID_RE.test(rawItemId)) {
-            return res.status(400).json({ success: false, error: 'معرّف الكورس أو الدليل غير صالح.' });
-        }
-
-        const [authCheck, resolved] = await Promise.all([
-            ensureActiveUser(req.user.id, 'courseProgress isActive'),
-            resolveLearningItem(rawItemId)
-        ]);
-
-        if (!authCheck.ok) {
-            return res.status(authCheck.status).json({ success: false, error: authCheck.error });
-        }
-        if (!resolved) {
-            return res.status(404).json({ success: false, error: 'الكورس أو الدليل غير موجود.' });
-        }
-
-        const existing = (authCheck.userDoc.courseProgress || []).find(
-            (p) =>
-                String(p.itemId) === resolved.canonicalId ||
-                (resolved.itemSlug && String(p.itemSlug) === resolved.itemSlug)
-        );
-
-        const bodyTotal = Number(req.body?.totalModules);
-        const effectiveTotal =
-            resolved.totalModules > 0
-                ? resolved.totalModules
-                : Number.isInteger(bodyTotal) && bodyTotal > 0 && bodyTotal <= MAX_MODULES_LIMIT
-                ? bodyTotal
-                : 0;
-
-        const completedModules = sanitizeModuleIndexes(
-            req.body?.completedModules,
-            effectiveTotal
-        );
-        const percent = computeProgressPercent(completedModules, effectiveTotal);
-
-        const entry = {
-            itemId: resolved.canonicalId,
-            itemSlug: resolved.itemSlug,
-            itemType: resolved.itemType,
-            completedModules,
-            totalModules: effectiveTotal,
-            percent,
-            lastAccessedAt: new Date(),
-            completedAt: percent >= 100 ? existing?.completedAt || new Date() : null
-        };
-
-        const courseProgress = await upsertCourseProgressEntry(req.user.id, entry);
-
-        res.json({
-            success: true,
-            item: entry,
-            courseProgress
-        });
-    } catch (error) {
-        console.error('❌ Save Course Progress Error:', error.message);
-        res.status(500).json({ success: false, error: 'تعذر حفظ تقدّم الوحدات.' });
-    }
-});
-
+);
 
 router.use('/account', require('./accountRoutes'));
-
 
 module.exports = router;

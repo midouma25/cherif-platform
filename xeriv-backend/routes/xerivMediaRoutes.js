@@ -144,8 +144,13 @@ const writeManifestAtomic = async (data) => {
     const serialized = JSON.stringify(safePayload, null, 2);
     const tmpPath = `${MANIFEST_PATH}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
 
-    await fs.promises.writeFile(tmpPath, serialized, 'utf8');
-    await fs.promises.rename(tmpPath, MANIFEST_PATH);
+    try {
+        await fs.promises.writeFile(tmpPath, serialized, 'utf8');
+        await fs.promises.rename(tmpPath, MANIFEST_PATH);
+    } catch (err) {
+        await fs.promises.unlink(tmpPath).catch(() => {});
+        throw err;
+    }
     broadcastManifestUpdate(safePayload.activeSlots);
     return safePayload;
 };

@@ -22,6 +22,8 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
 const GOOGLE_HTTP_TIMEOUT_MS = 5000;
 const GENERIC_AUTH_ERROR = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+const SAVED_ARTICLE_PROJECTION =
+    'articleTitle title articleExcerpt excerpt category tags readingTime contentType views createdAt publishedAt slug status authorName';
 
 let cachedGoogleClient = null;
 let cachedGoogleClientId = '';
@@ -101,6 +103,14 @@ const formatUserResponse = (userDoc, { hasPassword, hasGoogle } = {}) => {
     delete raw.lockUntil;
     delete raw.tokenVersion;
 
+    if (Array.isArray(raw.savedArticles)) {
+        raw.savedArticles = raw.savedArticles.filter((art) => {
+            if (!art) return false;
+            if (typeof art === 'object' && art.status === 'draft') return false;
+            return true;
+        });
+    }
+
     return {
         ...raw,
         hasPassword: resolvedHasPassword,
@@ -110,7 +120,11 @@ const formatUserResponse = (userDoc, { hasPassword, hasGoogle } = {}) => {
 
 const safePopulateSavedArticles = async (userDoc) => {
     try {
-        await userDoc.populate('savedArticles');
+        await userDoc.populate({
+            path: 'savedArticles',
+            match: { status: { $ne: 'draft' } },
+            select: SAVED_ARTICLE_PROJECTION
+        });
     } catch {
         // تجاوز خطأ populate إذا كان الحساب يشير إلى مقال محذوف
     }
@@ -130,8 +144,7 @@ const verifyGoogleCredential = async (credential) => {
     }
 
     // مسار انتقالي محصّن ضد Confused Deputy: نتحقق أولاً من tokeninfo قبل استدعاء userinfo
-    // (سيُزال بعد تأكيد إرسال idToken حصراً من Auth.jsx في الشطر 4)
-    const tokenInfoUrl = `[https://oauth2.googleapis.com/tokeninfo?access_token=$](https://oauth2.googleapis.com/tokeninfo?access_token=$){encodeURIComponent(credential)}`;
+    const tokenInfoUrl = `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(credential)}`;
     const infoRes = await fetch(tokenInfoUrl, {
         method: 'GET',
         signal: AbortSignal.timeout(GOOGLE_HTTP_TIMEOUT_MS)
@@ -147,7 +160,7 @@ const verifyGoogleCredential = async (credential) => {
         throw new Error('tokeninfo_mismatch');
     }
 
-    const userInfoRes = await fetch('[https://www.googleapis.com/oauth2/v3/userinfo](https://www.googleapis.com/oauth2/v3/userinfo)', {
+    const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
         method: 'GET',
         headers: { Authorization: `Bearer ${credential}` },
         signal: AbortSignal.timeout(GOOGLE_HTTP_TIMEOUT_MS)
@@ -238,7 +251,7 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
                 actor: { fullName: 'Anonymous', role: 'guest' },
                 action: 'auth.login_failed',
                 target: normalizedEmail,
-                status: 'failed',
+                status: 'failure',
                 metadata: { reason: 'user_not_found' }
             });
             return res.status(401).json({ success: false, error: GENERIC_AUTH_ERROR });
@@ -251,7 +264,7 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
                 actor: user,
                 action: 'auth.login_blocked_locked',
                 target: normalizedEmail,
-                status: 'blocked'
+                status: 'denied'
             });
             return res.status(429).json({
                 success: false,
@@ -267,7 +280,7 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
                 actor: user,
                 action: 'auth.login_failed',
                 target: normalizedEmail,
-                status: 'failed',
+                status: 'failure',
                 metadata: { reason: 'no_local_password' }
             });
             return res.status(401).json({ success: false, error: GENERIC_AUTH_ERROR });
@@ -275,20 +288,28 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
 
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
-            if (user.lockUntil && new Date(user.lockUntil).getTime() <= now) {
-                await User.updateOne(
-                    { _id: user._id },
-                    { $set: { failedLoginAttempts: 0, lockUntil: null } }
-                );
+            const lockExpired = Boolean(user.lockUntil && new Date(user.lockUntil).getTime() <= now);
+            let updatedAttempts = null;
+
+            if (lockExpired) {
+                updatedAttempts = await User.findOneAndUpdate(
+                    { _id: user._id, lockUntil: { $lte: new Date(now) } },
+                    { $set: { failedLoginAttempts: 1, lockUntil: null } },
+                    { returnDocument: 'after' }
+                )
+                    .select('failedLoginAttempts')
+                    .lean();
             }
 
-            const updatedAttempts = await User.findByIdAndUpdate(
-                user._id,
-                { $inc: { failedLoginAttempts: 1 } },
-                { returnDocument: 'after' }
-            )
-                .select('failedLoginAttempts')
-                .lean();
+            if (!updatedAttempts) {
+                updatedAttempts = await User.findByIdAndUpdate(
+                    user._id,
+                    { $inc: { failedLoginAttempts: 1 } },
+                    { returnDocument: 'after' }
+                )
+                    .select('failedLoginAttempts')
+                    .lean();
+            }
 
             const attempts = Number(updatedAttempts?.failedLoginAttempts || 0);
             if (attempts >= MAX_FAILED_ATTEMPTS) {
@@ -299,7 +320,7 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
                     actor: user,
                     action: 'auth.account_locked',
                     target: normalizedEmail,
-                    status: 'blocked',
+                    status: 'denied',
                     metadata: { attempts }
                 });
                 return res.status(429).json({
@@ -314,13 +335,20 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
                 actor: user,
                 action: 'auth.login_failed',
                 target: normalizedEmail,
-                status: 'failed',
+                status: 'failure',
                 metadata: { attempts }
             });
             return res.status(401).json({ success: false, error: GENERIC_AUTH_ERROR });
         }
 
         if (user.isActive === false) {
+            await writeAuditLog(AuditLog, {
+                req,
+                actor: user,
+                action: 'auth.login_blocked_suspended',
+                target: normalizedEmail,
+                status: 'denied'
+            });
             return res.status(403).json({
                 success: false,
                 code: 'ACCOUNT_SUSPENDED',
@@ -331,8 +359,16 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
         const hasPassword = Boolean(user.password);
         const hasGoogle = Boolean(user.googleId);
 
-        const refreshedUser = await User.findByIdAndUpdate(
-            user._id,
+        const refreshedUser = await User.findOneAndUpdate(
+            {
+                _id: user._id,
+                isActive: { $ne: false },
+                $or: [
+                    { lockUntil: null },
+                    { lockUntil: { $exists: false } },
+                    { lockUntil: { $lte: new Date() } }
+                ]
+            },
             {
                 $set: {
                     failedLoginAttempts: 0,
@@ -342,6 +378,22 @@ router.post('/login', authLimiter, createZodValidator({ body: loginSchema }), as
             },
             { returnDocument: 'after' }
         );
+
+        if (!refreshedUser) {
+            const recheck = await User.findById(user._id).select('isActive').lean();
+            if (!recheck || recheck.isActive === false) {
+                return res.status(403).json({
+                    success: false,
+                    code: 'ACCOUNT_SUSPENDED',
+                    error: 'تم تعليق هذا الحساب من قبل الإدارة.'
+                });
+            }
+            return res.status(429).json({
+                success: false,
+                code: 'ACCOUNT_LOCKED',
+                error: 'تم قفل المحاولات مؤقتاً لأسباب أمنية. يرجى المحاولة بعد 15 دقيقة.'
+            });
+        }
 
         await safePopulateSavedArticles(refreshedUser);
         const token = signUserToken(refreshedUser);
@@ -389,7 +441,7 @@ router.post('/google', authLimiter, createZodValidator({ body: googleSchema }), 
                 actor: { fullName: 'Anonymous', role: 'guest' },
                 action: 'auth.google_verify_failed',
                 target: 'google_oauth',
-                status: 'failed'
+                status: 'failure'
             });
             return res.status(401).json({
                 success: false,
@@ -421,7 +473,15 @@ router.post('/google', authLimiter, createZodValidator({ body: googleSchema }), 
         let hasGoogle = true;
 
         if (user) {
+            const existingUserId = user._id;
             if (user.isActive === false) {
+                await writeAuditLog(AuditLog, {
+                    req,
+                    actor: user,
+                    action: 'auth.google_login_blocked_suspended',
+                    target: normalizedEmail,
+                    status: 'denied'
+                });
                 return res.status(403).json({
                     success: false,
                     code: 'ACCOUNT_SUSPENDED',
@@ -436,7 +496,7 @@ router.post('/google', authLimiter, createZodValidator({ body: googleSchema }), 
                     actor: user,
                     action: 'auth.google_link_blocked_admin',
                     target: normalizedEmail,
-                    status: 'blocked'
+                    status: 'denied'
                 });
                 return res.status(403).json({
                     success: false,
@@ -469,11 +529,34 @@ router.post('/google', authLimiter, createZodValidator({ body: googleSchema }), 
                 updates.fullName = safeName || normalizedEmail.split('@')[0];
             }
 
-            user = await User.findByIdAndUpdate(
-                user._id,
+            const linkFilter = user.googleId
+                ? { _id: existingUserId, isActive: { $ne: false }, googleId: user.googleId }
+                : {
+                      _id: existingUserId,
+                      isActive: { $ne: false },
+                      $or: [{ googleId: null }, { googleId: { $exists: false } }]
+                  };
+
+            user = await User.findOneAndUpdate(
+                linkFilter,
                 { $set: updates },
                 { returnDocument: 'after' }
             );
+
+            if (!user) {
+                const recheck = await User.findById(existingUserId).select('isActive').lean();
+                if (!recheck || recheck.isActive === false) {
+                    return res.status(403).json({
+                        success: false,
+                        code: 'ACCOUNT_SUSPENDED',
+                        error: 'تم تعليق هذا الحساب من قبل الإدارة.'
+                    });
+                }
+                return res.status(409).json({
+                    success: false,
+                    error: 'تغيّرت حالة ربط Google بالتزامن مع طلبك. أعد المحاولة.'
+                });
+            }
         } else {
             user = await User.create({
                 fullName: safeName || normalizedEmail.split('@')[0],
@@ -513,6 +596,12 @@ router.post('/google', authLimiter, createZodValidator({ body: googleSchema }), 
             user: formatUserResponse(user, { hasPassword, hasGoogle })
         });
     } catch (error) {
+        if (error?.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                error: 'تعارض في ربط الحساب أو البريد الإلكتروني. أعد المحاولة.'
+            });
+        }
         console.error('❌ Google Auth DB Error:', error.message);
         return res.status(500).json({
             success: false,

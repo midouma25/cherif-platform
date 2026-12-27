@@ -164,8 +164,7 @@ async function test(name, fn) {
         for (let i = 0; i < cases.length; i += 1) {
             const [input, expected] = cases[i];
             assert.strictEqual(captured[i].status, expected, `${input} يجب أن تتحول إلى ${expected} لكنها ${captured[i].status}`);
-            const validationError = new AuditLog(captured[i]).validateSync();
-            assert.strictEqual(validationError, undefined, `خطأ تحقق Mongoose: ${validationError?.message}`);
+            await new AuditLog(captured[i]).validate();
         }
     });
 

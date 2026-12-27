@@ -164,13 +164,23 @@ router.patch(
                 });
             }
 
-            const user = await User.findByIdAndUpdate(
-                req.params.id,
+            const user = await User.findOneAndUpdate(
+                { _id: req.params.id, role: { $ne: 'superadmin' } },
                 { $set: { role }, $inc: { tokenVersion: 1 } },
                 { returnDocument: 'after' }
             )
                 .select(USER_PUBLIC_PROJECTION)
                 .lean();
+
+            if (!user) {
+                const stillExists = await User.exists({ _id: req.params.id });
+                return res.status(stillExists ? 403 : 404).json({
+                    success: false,
+                    error: stillExists
+                        ? 'تعديل رتبة السوبر أدمن متاح فقط عبر لوحة القيادة المركزية.'
+                        : 'المستخدم غير موجود.'
+                });
+            }
 
             const actor = await getAuditActor(req);
             await writeAuditLog(AuditLog, {
@@ -237,7 +247,11 @@ router.post(
                         {
                             _id: req.params.id,
                             isActive: { $ne: false },
-                            exp: { $lte: MAX_EXP - incBy }
+                            $or: [
+                                { exp: { $lte: MAX_EXP - incBy } },
+                                { exp: { $exists: false } },
+                                { exp: null }
+                            ]
                         },
                         updateOps,
                         { returnDocument: 'after' }
@@ -294,6 +308,15 @@ router.delete('/articles/:id', async (req, res) => {
 
         const isOwner = article.author && String(article.author) === String(req.user.id);
         if (!isOwner && req.user.role !== 'superadmin') {
+            const actor = await getAuditActor(req);
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: 'محاولة حذف محتوى غير مملوك (Admin)',
+                target: article.articleTitle,
+                status: 'denied',
+                metadata: { articleId: req.params.id }
+            });
             return res.status(403).json({
                 success: false,
                 error: 'لا تملك صلاحية حذف محتوى لم تقم بنشره.'
@@ -336,6 +359,15 @@ router.delete('/decks/:id', async (req, res) => {
 
         const isOwner = targetDoc.author && String(targetDoc.author) === String(req.user.id);
         if (!isOwner && req.user.role !== 'superadmin') {
+            const actor = await getAuditActor(req);
+            await writeAuditLog(AuditLog, {
+                req,
+                actor,
+                action: 'محاولة حذف كورس غير مملوك (Admin)',
+                target: targetDoc.articleTitle || targetDoc.title || req.params.id,
+                status: 'denied',
+                metadata: { deckId: req.params.id }
+            });
             return res.status(403).json({
                 success: false,
                 error: 'لا تملك صلاحية حذف كورس لم تقم بنشره.'
