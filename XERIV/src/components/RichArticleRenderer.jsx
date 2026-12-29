@@ -3,9 +3,13 @@ import { ExternalLink, Copy, Check, Lightbulb, Sparkles, Terminal, Quote } from 
 import { useTheme } from '../contexts/ThemeContext';
 
 function isSafeHttpUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed || /[\u0000-\u001f\\]/.test(trimmed)) return false;
   try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return false;
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
   } catch {
     return false;
   }
@@ -13,9 +17,9 @@ function isSafeHttpUrl(url) {
 
 function getCleanDomain(url) {
   try {
-    const normalized = url.startsWith('http') ? url : `https://${url}`;
-    const parts = new URL(normalized).hostname.replace(/^www\./, '').split('.');
-    return parts.length > 2 ? parts.slice(-2).join('.') : parts.join('.');
+    const normalized = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    const host = new URL(normalized).hostname.replace(/^www\./i, '').toLowerCase();
+    return /^[a-z0-9.-]+$/.test(host) ? host : '';
   } catch {
     return '';
   }
@@ -76,8 +80,10 @@ function renderInlineContent(text, isLight = false) {
         >
           {domain && (
             <img
-              src={`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}
+              src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`}
               alt=""
+              referrerPolicy="no-referrer"
+              loading="lazy"
               className="w-3.5 h-3.5 rounded-sm"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
@@ -281,7 +287,7 @@ function TableCellContent({ cell, headerText, colIdx, isLight = false }) {
   const rawUrl = cleanCell.match(/(https?:\/\/[^\s|]+)/);
 
   if (mdLink || rawUrl) {
-    const href = mdLink ? mdLink[2] : rawUrl[1];
+    const href = mdLink ? mdLink[2] : rawUrl[1].replace(/[.,،؛:!?)]+$/, '');
     if (isSafeHttpUrl(href)) {
       const domain = getCleanDomain(href);
       const label = mdLink ? mdLink[1] : domain || 'الرابط الرسمي';
@@ -299,8 +305,10 @@ function TableCellContent({ cell, headerText, colIdx, isLight = false }) {
         >
           {domain && (
             <img
-              src={`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}
+              src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`}
               alt=""
+              referrerPolicy="no-referrer"
+              loading="lazy"
               className="w-4 h-4 rounded-sm bg-white p-0.5"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
@@ -386,13 +394,17 @@ function TerminalCodeBox({ code, label = 'Production Code' }) {
       } else {
         const textArea = document.createElement('textarea');
         textArea.value = code;
+        textArea.setAttribute('readonly', '');
         textArea.style.position = 'fixed';
         textArea.style.opacity = '0';
         document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
+        try {
+          textArea.focus();
+          textArea.select();
+          document.execCommand('copy');
+        } finally {
+          document.body.removeChild(textArea);
+        }
       }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);

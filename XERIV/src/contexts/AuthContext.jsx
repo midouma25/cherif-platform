@@ -108,16 +108,23 @@ const isValidSessionUser = (candidate) =>
       ALLOWED_ROLES.has(candidate.role)
   );
 
-const isSameApiOrigin = (url) => {
+const isSameApiOrigin = (url, requestBaseUrl = API_URL) => {
   if (!url || typeof window === 'undefined') return true;
   const trimmed = String(url).trim();
-  if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed) && !trimmed.startsWith('//')) {
-    return true;
+  const rawBase = String(requestBaseUrl || API_URL).trim();
+  if (/[\u0000-\u001f\\]/.test(trimmed) || /[\u0000-\u001f\\]/.test(rawBase)) {
+    return false;
   }
+
   try {
-    const targetOrigin = new URL(trimmed, window.location.origin).origin;
+    const resolvedBase = new URL(rawBase, window.location.origin);
     const apiOrigin = new URL(API_URL, window.location.origin).origin;
-    return targetOrigin === apiOrigin;
+    if (resolvedBase.origin !== apiOrigin) return false;
+
+    if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed) && !trimmed.startsWith('//')) {
+      return true;
+    }
+    return new URL(trimmed, resolvedBase).origin === apiOrigin;
   } catch {
     return false;
   }
@@ -276,7 +283,7 @@ export const AuthProvider = ({ children }) => {
 
     instance.interceptors.request.use((config) => {
       const currentToken = tokenRef.current;
-      if (currentToken && isSameApiOrigin(config?.url)) {
+      if (currentToken && isSameApiOrigin(config?.url, config?.baseURL)) {
         if (config.headers && typeof config.headers.set === 'function') {
           config.headers.set('Authorization', `Bearer ${currentToken}`);
         } else {

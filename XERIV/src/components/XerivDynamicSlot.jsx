@@ -2,8 +2,10 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpLeft, Volume2, VolumeX, Sparkles } from 'lucide-react';
 
-const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:5001';
-const XERIV_API = RAW_API.replace(/\/api\/?$/, '');
+const RAW_API = String(import.meta.env.VITE_API_URL || '').trim();
+const XERIV_API = RAW_API
+  ? RAW_API.replace(/\/+$/, '').replace(/\/api$/i, '')
+  : (import.meta.env.PROD ? '' : 'http://localhost:5001');
 
 let cachedSlots = null;
 let isFetchingManifest = false;
@@ -24,7 +26,9 @@ function ensureMediaSync() {
       })
       .then((data) => {
         cachedSlots =
-          data?.activeSlots && typeof data.activeSlots === 'object'
+          data?.activeSlots &&
+          typeof data.activeSlots === 'object' &&
+          !Array.isArray(data.activeSlots)
             ? data.activeSlots
             : {};
         notifySubscribers();
@@ -44,7 +48,12 @@ function ensureMediaSync() {
       sharedEventSource.onmessage = (event) => {
         try {
           const parsed = JSON.parse(event.data);
-          if (parsed.type === 'MANIFEST_UPDATED' && parsed.activeSlots) {
+          if (
+            parsed?.type === 'MANIFEST_UPDATED' &&
+            parsed.activeSlots &&
+            typeof parsed.activeSlots === 'object' &&
+            !Array.isArray(parsed.activeSlots)
+          ) {
             cachedSlots = parsed.activeSlots;
             notifySubscribers();
           }
@@ -58,10 +67,14 @@ function ensureMediaSync() {
   }
 }
 
+const SAFE_DATA_URI_RE =
+  /^data:(image\/(png|jpeg|jpg|webp|gif|avif)|video\/(mp4|webm|ogg));base64,/i;
+
 const resolveAssetUrl = (url) => {
   if (!url || typeof url !== 'string') return null;
   const trimmed = url.trim();
-  if (!trimmed) return null;
+  if (!trimmed || /[\u0000-\u001f\\]/.test(trimmed)) return null;
+  if (trimmed.startsWith('//')) return null;
 
   if (
     trimmed.includes('coverr.co') ||
@@ -71,15 +84,55 @@ const resolveAssetUrl = (url) => {
     return null;
   }
 
-  if (
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('data:')
-  ) {
-    return trimmed;
+  if (trimmed.startsWith('data:')) {
+    return SAFE_DATA_URI_RE.test(trimmed) ? trimmed : null;
+  }
+
+  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.username || parsed.password) return null;
+      const allowed = import.meta.env.PROD
+        ? parsed.protocol === 'https:'
+        : parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      return allowed ? parsed.href : null;
+    } catch {
+      return null;
+    }
   }
 
   return `${XERIV_API}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+};
+
+const resolveSafeActionUrl = (ctaLink, linkedCourseSlug) => {
+  const candidate = typeof ctaLink === 'string' ? ctaLink.trim() : '';
+  if (candidate && !/[\u0000-\u001f\\]/.test(candidate)) {
+    if (candidate.startsWith('/') && !candidate.startsWith('//')) {
+      return { url: candidate, external: false };
+    }
+    try {
+      const parsed = new URL(candidate);
+      if (!parsed.username && !parsed.password) {
+        const allowed = import.meta.env.PROD
+          ? parsed.protocol === 'https:'
+          : parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        if (allowed) {
+          return { url: parsed.href, external: true };
+        }
+      }
+    } catch {
+      // تجاهل الرابط غير الصالح
+    }
+  }
+
+  if (typeof linkedCourseSlug === 'string' && linkedCourseSlug.trim()) {
+    const slug = linkedCourseSlug.trim();
+    if (/^[\p{L}\p{N}_-]+$/u.test(slug)) {
+      return { url: `/forge/${encodeURIComponent(slug)}`, external: false };
+    }
+  }
+
+  return null;
 };
 
 const isVideoMedia = (asset, resolvedUrl) => {
@@ -217,7 +270,10 @@ export default function XerivDynamicSlot({
     };
   }, []);
 
-  const asset = slotId && slotsMap ? slotsMap[slotId] || null : null;
+  const asset =
+    slotId && slotsMap && Object.prototype.hasOwnProperty.call(slotsMap, slotId)
+      ? slotsMap[slotId] || null
+      : null;
 
   useEffect(() => {
     setHasError(false);
@@ -264,9 +320,7 @@ export default function XerivDynamicSlot({
     );
   }
 
-  const actionUrl =
-    asset.ctaLink ||
-    (asset.linkedCourseSlug ? `/forge/${asset.linkedCourseSlug}` : '');
+  const safeAction = resolveSafeActionUrl(asset.ctaLink, asset.linkedCourseSlug);
 
   const isCompactCard = variant === 'card';
 
@@ -326,7 +380,7 @@ export default function XerivDynamicSlot({
         </div>
       )}
 
-      {(asset.title || actionUrl) && (
+      {(asset.title || safeAction) && (
         <div
           onClick={(e) => e.stopPropagation()}
           className={`absolute z-20 flex flex-wrap items-center justify-between gap-3 bg-slate-950/85 backdrop-blur-xl border border-white/10 ${
@@ -343,12 +397,12 @@ export default function XerivDynamicSlot({
             {asset.title}
           </span>
 
-          {actionUrl &&
-            (actionUrl.startsWith('http') ? (
+          {safeAction &&
+            (safeAction.external ? (
               <a
-                href={actionUrl}
+                href={safeAction.url}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-[11px] font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 px-3.5 py-1.5 rounded-xl transition shrink-0 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
               >
                 <span>{asset.ctaText || 'استكشف الآن'}</span>
@@ -356,7 +410,7 @@ export default function XerivDynamicSlot({
               </a>
             ) : (
               <Link
-                to={actionUrl}
+                to={safeAction.url}
                 className="inline-flex items-center gap-1 text-[11px] font-black bg-cyan-400 hover:bg-cyan-300 text-slate-950 px-3.5 py-1.5 rounded-xl transition shrink-0 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
               >
                 <span>{asset.ctaText || 'استكشف الآن'}</span>

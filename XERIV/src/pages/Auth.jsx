@@ -16,13 +16,11 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GoogleOAuthProvider, useGoogleLogin } from '@react-oauth/google';
-import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import XerivDynamicSlot from '../components/XerivDynamicSlot';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
 
 const getHomeRouteByRole = (role) => {
   if (role === 'superadmin') return '/super-admin';
@@ -147,7 +145,7 @@ const AuthContent = () => {
       setErrorMsg(
         err.response?.data?.error ||
           err.response?.data?.message ||
-          'تعذر الاتصال بسيرفر المصادقة (تأكد من تشغيل الخادم على المنفذ 5001).'
+          'تعذر الاتصال بسيرفر المصادقة. يرجى المحاولة لاحقاً.'
       );
     } finally {
       setIsLoading(false);
@@ -165,13 +163,7 @@ const AuthContent = () => {
         const loggedUser = await loginWithGoogle(googleToken);
         navigate(getHomeRouteByRole(loggedUser?.role), { replace: true });
       } else {
-        const res = await axios.post(`${API_BASE_URL}/api/auth/google`, {
-          credential: googleToken
-        });
-        if (res.data?.token) {
-          localStorage.setItem('xeriv_token', res.data.token);
-          window.location.href = getHomeRouteByRole(res.data?.user?.role);
-        }
+        throw new Error('خدمة المصادقة عبر Google غير متاحة حالياً.');
       }
     } catch (err) {
       setErrorMsg(
@@ -475,7 +467,7 @@ const AuthContent = () => {
                   name="password"
                   autoComplete={isLogin ? 'current-password' : 'new-password'}
                   required
-                  minLength={6}
+                  minLength={isLogin ? undefined : 6}
                   dir="ltr"
                   placeholder="••••••••"
                   className={`w-full border rounded-xl py-3.5 pl-11 pr-12 text-sm text-left focus:outline-none focus:ring-2 transition-all ${
