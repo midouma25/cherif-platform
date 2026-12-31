@@ -203,7 +203,7 @@ const Navbar = () => {
             }`}
           >
             <User size={16} className="text-cyan-400" />
-            <span className="tracking-wide">بوابة العملاء</span>
+            <span className="tracking-wide" >بوابة العملاء </span>
             <ChevronLeft
               size={14}
               className="text-slate-400 group-hover:text-white group-hover:-translate-x-1 transition-all"
